@@ -177,8 +177,10 @@
     const c = document.createElement("canvas"); c.className = "deep-view"; c.setAttribute("aria-hidden", "true");
     try {
       if (!window.THREE) await script("vendor/three.min.js");
-      if (!window.makeCorridor) await script("corridor3d.js");
-      const view = makeCorridor(c, matchMedia("(max-width:1024px),(pointer:coarse)").matches);
+      if (!window.CAVE_TEX) await script("cave-textures.js");
+      if (!window.makeCave) await script("cave3d.js");
+      const view = await makeCave(c, matchMedia("(max-width:1024px),(pointer:coarse)").matches);
+      if (still.matches) { view.stop(); loading = false; return; }
       shade = document.createElement("div"); shade.className = "shade";
       canvas.after(c, shade);
       view.canvas = c; view.resize(W, H, stacked.matches); deep = view;
