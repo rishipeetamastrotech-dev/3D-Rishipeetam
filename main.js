@@ -25,6 +25,8 @@
   const ctx = canvas.getContext("2d");
   const lamp = new Image();
   lamp.src = "img/lamp.svg";
+  // Phones and upright tablets: words above, lamp below. Keep in step with style.css.
+  const stacked = matchMedia("(max-width:760px),(max-aspect-ratio:1/1)");
   const GATES = 9, GAP = 1.5, LAMP_Z = GATES * GAP + 1.6;
   let W = 0, H = 0, cam = 0, visible = true, queued = false;
 
@@ -80,8 +82,9 @@
 
   const draw = (t) => {
     queued = false;
-    const p = progress(), narrow = W <= 760;
-    cam = p * (LAMP_Z - 2.3);
+    const p = progress(), narrow = stacked.matches;
+    // Reach the lamp at 82%, hold it bright, then fade from 92%.
+    cam = Math.min(1, p / .82) * (LAMP_Z - 2.3);
     // The vanishing point starts beside the text, then moves to the centre.
     const c = Math.min(1, p * 1.7), ease = c * c * (3 - 2 * c);
     const vx = W * ((narrow ? .5 : .72) + (narrow ? 0 : -.22) * ease);
@@ -137,7 +140,7 @@
     const sh = narrow ? ctx.createLinearGradient(0, 0, 0, H * .74) : ctx.createLinearGradient(0, 0, W * .64, 0);
     sh.addColorStop(0, `rgba(18,4,8,${.95 * fade})`); sh.addColorStop(.7, `rgba(18,4,8,${.82 * fade})`); sh.addColorStop(1, "rgba(18,4,8,0)");
     ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
-    const out = Math.max(0, (p - .88) / .12);
+    const out = Math.max(0, (p - .92) / .08);
     if (out) { ctx.fillStyle = `rgba(22,6,10,${out})`; ctx.fillRect(0, 0, W, H); }
 
     hero.style.opacity = fade;
