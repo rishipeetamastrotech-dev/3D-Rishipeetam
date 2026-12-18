@@ -93,7 +93,7 @@
     const F = (narrow ? Math.max(W * .95, H * .4) : Math.min(H, W * .62)) * 1.05;
     const flick = still.matches ? 0 : Math.sin(t / 130) * .5 + Math.sin(t / 47) * .3;
 
-    const fade = Math.max(0, 1 - p * 3.6), out = Math.max(0, (p - .95) / .05);
+    const fade = Math.max(0, 1 - p * 6.5), out = Math.max(0, (p - .95) / .05);
     hero.style.opacity = fade;
     hero.style.transform = fade < 1 ? `translateY(${-(1 - fade) * 40}px)` : "";
     hero.style.visibility = fade === 0 ? "hidden" : "";

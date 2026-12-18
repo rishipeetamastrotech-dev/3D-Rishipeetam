@@ -106,7 +106,7 @@ window.makeCave = async (canvas, small) => {
           normal=normalize((viewMatrix*vec4(n1.zyx*tw.x+n2.xzy*tw.y+n3*tw.z,0.)).xyz);`)
         .replace("#include <aomap_fragment>", `
           reflectedLight.indirectDiffuse*=vAo*mix(vec3(.17,.23,.28),vec3(1.),smoothstep(-10.,1.5,vW.z));
-          reflectedLight.directDiffuse*=mix(.4,1.,vAo); reflectedLight.directSpecular*=vAo*mix(.4,1.,smoothstep(-8.,0.,vW.z));`);
+          reflectedLight.directDiffuse*=mix(.4,1.,vAo); reflectedLight.directDiffuse/=1.+1.5*smoothstep(1.,-3.,vW.z)*max(reflectedLight.directDiffuse.r,reflectedLight.directDiffuse.g); reflectedLight.directSpecular*=vAo*mix(.4,1.,smoothstep(-8.,0.,vW.z));`);
     };
     return m;
   };
@@ -340,19 +340,16 @@ window.makeCave = async (canvas, small) => {
   const plinth = lump(small ? 9 : 16, .32, .6, 70);
   { const p = plinth.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), .42 + noise(p.getX(i) * 4, 0, p.getZ(i) * 4) * .02)); weld(plinth); }
   many(plinth, boulderMat, [{ x: lampX, y: LY - .56, z: lampZ, s: 1.35 }], true);
+  many(shapes[0], boulderMat, Array.from({ length: 11 }, (_, i) => { // smaller stones packed round its foot
+    const a = i / 11 * 6.283 + rnd(-.2, .2), k = rnd(1.15, 1.5), x = lampX + Math.sin(a) * k, z = lampZ + Math.cos(a) * k, s = rnd(.24, .46); return { x, y: ground(x, z) + s * .15, z, s, ry: rnd(0, 6), rx: rnd(-.3, .3) };
+  }), true);
 
-  // ---- Clay lamps along the way, and around the deepam ----
-  const diyas = [];
-  [6, 10.5, 15, 19.5, 24, 28.5, 33, 37].forEach((d, i) => [-1, 1].forEach((s) => {
-    if (i === 0 && s < 0) return; const z = -d + s * .4, x = bend(d) + s * (1.35 + .2 * Math.sin(i * 3)); diyas.push({ x, y: Math.max(.04, ground(x, z)), z, s: 1, d, i });
-  }));
-  for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + .2, r = 1.95 + .16 * Math.sin(i * 5), x = lampX + Math.sin(a) * r, z = lampZ + Math.cos(a) * r; diyas.push({ x, y: Math.max(.03, ground(x, z)), z, s: 1.05, at: .56 + .1 * Math.abs(Math.sin(a / 2)) }); }
-  many(turned([[0, 0], [.07, 0], [.13, .05], [.15, .09], [.135, .09], [.11, .06], [0, .05]], 20, 2), new T.MeshStandardMaterial({ color: 0x8a4522, roughness: .75, side: T.DoubleSide }), diyas);
-  const flames = diyas.map((d) => ({ ...d, y: d.y + .07 * d.s, s: .2 * d.s }));
-  for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; flames.push({ x: lampX + Math.sin(a) * .5, y: LY + 1.39, z: lampZ + Math.cos(a) * .5, s: .25, main: true }); }
+  // ---- Flames of the deepam ----
+  const flames = [];
+  for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; flames.push({ x: lampX + Math.sin(a) * .5, y: LY + 1.39, z: lampZ + Math.cos(a) * .5, s: .25 }); }
   const fgeo = new T.InstancedBufferGeometry(), quad = new T.PlaneGeometry(1, 1); fgeo.index = quad.index; fgeo.attributes.position = quad.attributes.position;
-  const fpos = new Float32Array(flames.length * 4), fon = new Float32Array(flames.length); flames.forEach((f, i) => { fpos.set([f.x, f.y, f.z, f.s], i * 4); fon[i] = f.main ? 1 : 0; });
-  const onAttr = new T.InstancedBufferAttribute(fon, 1).setUsage(T.DynamicDrawUsage);
+  const fpos = new Float32Array(flames.length * 4), fon = new Float32Array(flames.length); flames.forEach((f, i) => { fpos.set([f.x, f.y, f.z, f.s], i * 4); fon[i] = 1; });
+  const onAttr = new T.InstancedBufferAttribute(fon, 1);
   fgeo.setAttribute("at", new T.InstancedBufferAttribute(fpos, 4)); fgeo.setAttribute("on", onAttr); fgeo.instanceCount = flames.length;
   const fm = new T.Mesh(fgeo, new T.ShaderMaterial({ uniforms: { t: time }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     vertexShader: `attribute vec4 at; attribute float on; varying vec2 p; varying float o,ph,dist,aura; void main(){ aura=at.w>.24?.2:1.; p=position.xy*9.; o=on; ph=at.x*7.+at.z*3.1;
@@ -378,6 +375,43 @@ window.makeCave = async (canvas, small) => {
   };
   const M = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => { dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz, "YXZ"); dummy.scale.set(sx, sy, sz); dummy.updateMatrix(); return dummy.matrix.clone(); };
   const ball = () => new T.SphereGeometry(1, 14, 10), ear = () => new T.ConeGeometry(.012, .04, 6);
+  // ---- Flambeaus: burning torches held to the walls by iron brackets ----
+  const IRON = 0x16130f, WOOD = 0x4a2f1a, lean = .34, rod = (r0, r1, h, n = 8) => new T.CylinderGeometry(r0, r1, h, n), hoop = (r, w) => new T.TorusGeometry(r, w, 6, 20);
+  const along = (h, up = 0) => [.2 + Math.sin(lean) * h, Math.cos(lean) * h + up]; // a point on the leaning shaft: [out from the wall, up]
+  const part = (g, col, h, sx = 1, sy = sx, rx = 0) => { const [z, y] = along(h); return [g, col, M(0, y, z, sx, sy, sx, lean + rx)]; };
+  const torchGeo = merge([
+    part(rod(.034, .022, .95, 10), WOOD, 0), part(hoop(.04, .008), IRON, -.2, 1, 1, Math.PI / 2), part(hoop(.04, .008), IRON, .16, 1, 1, Math.PI / 2),
+    part(lump(3, .35, 1.5, 33), 0x1c120b, .52, .07), part(hoop(.085, .007), IRON, .45, 1, 1, Math.PI / 2), part(hoop(.105, .008), IRON, .6, 1, 1, Math.PI / 2),
+    ...[0, 1, 2, 3, 4, 5].map((i) => { const a = i / 6 * 6.283, m = new T.Matrix4().multiplyMatrices(M(0, along(.52)[1], along(.52)[0], 1, 1, 1, lean), M(Math.sin(a) * .09, 0, Math.cos(a) * .09, 1, 1, 1, .12, a)); return [rod(.005, .007, .26, 5), IRON, m]; }),
+    ...[-.2, .16].map((h) => { const [z, y] = along(h); return [rod(.012, .014, z + .35, 6), IRON, M(0, y, (z - .35) / 2, 1, 1, 1, Math.PI / 2)]; }),
+    [new T.BoxGeometry(.09, .56, .03), IRON, M(0, 0, .02)],
+  ]);
+  const torches = [[4, -1], [4, 1], [8.5, 1], [12.5, -1], [17, 1], [21.5, -1], [25.5, -1], [30, 1], [34, -1], [38.5, 1], [42.5, -1], [46, 1], [50.5, -1]].map(([d, side], i) => {
+    const up = Math.asin(Math.min(.6, .85 / size(d)[1])), w = wall(d, side > 0 ? up : Math.PI - up), ry = -side * 1.2, [z, y] = along(.62);
+    return { x: w.x, y: w.y, z: w.z, ry, d, i, fx: w.x + Math.sin(ry) * z, fy: w.y + y, fz: w.z + Math.cos(ry) * z, nx: Math.sin(ry), nz: Math.cos(ry) };
+  });
+  many(torchGeo, new T.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), torches).receiveShadow = false;
+  {
+    const g = new T.InstancedBufferGeometry(); g.index = quad.index; g.attributes.position = quad.attributes.position;
+    g.setAttribute("at", new T.InstancedBufferAttribute(new Float32Array(torches.flatMap((o) => [o.fx, o.fy, o.fz, o.i * 3.7])), 4)); g.instanceCount = torches.length;
+    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { t: time }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      vertexShader: "attribute vec4 at; varying vec2 p; varying float ph,dist; void main(){ p=position.xy*4.4; ph=at.w; vec4 c=modelViewMatrix*vec4(at.xyz,1.); dist=-c.z; c.xy+=p*.62+vec2(0.,.12); c.xyz*=1.-min(.4,.45/max(.3,dist)); gl_Position=projectionMatrix*c; }",
+      fragmentShader: `uniform float t; varying vec2 p; varying float ph,dist; ${N2}
+        void main(){ float h=p.y+.3, k=t*1.9+ph;
+          float n=vn(vec2(p.x*3.2+ph,h*2.3-k*1.5))*.55+vn(vec2(p.x*7.+ph*2.,h*4.6-k*2.6))*.3+vn(vec2(p.x*15.,h*9.-k*4.2))*.15;
+          float x=p.x+(vn(vec2(ph,h*1.6-k))-.5)*.62*max(0.,h), w=.27*smoothstep(-.14,.16,h)*(1.+.25*sin(min(1.,max(0.,h))*3.14));
+          float f=1.-abs(x)/max(w,.001)-max(0.,h-.1)*1.02+(n-.5)*2.5*clamp(h+.15,0.,1.), b=smoothstep(0.,.35,f)*smoothstep(-.14,-.02,h)*smoothstep(1.75,1.,h);
+          vec3 c=mix(vec3(.9,.13,.015),vec3(1.,.42,.07),smoothstep(.05,.45,f)); c=mix(c,vec3(1.,.8,.36),smoothstep(.4,1.,f-h*.2));
+          c*=b*(.9+1.9*smoothstep(.1,1.,f)); float e=max(0.,1.-length(p-vec2(0.,.12))/2.05);
+          c+=vec3(1.,.45,.13)*(pow(e,4.)*.2+e*e*.03)*(.9+.2*vn(vec2(t*5.,ph)))*smoothstep(.6,3.5,dist);
+          gl_FragColor=vec4(c*smoothstep(.2,1.2,dist),1.); }` }));
+    m.frustumCulled = false; m.renderOrder = 8; scene.add(m);
+    const each = small ? 9 : 18; // sparks
+    cloud(pts(torches.length * each, (i, a, b, p) => { const o = torches[Math.floor(i / each)]; p.set([o.fx + rnd(-.06, .06), o.fy + .1, o.fz + rnd(-.06, .06)], i * 3); a.set([rnd(0, 6), rnd(.3, .75), rnd(.5, 1.1), rnd(.7, 1.7)], i * 4); b[i * 4] = rnd(); }),
+      "uniform float t,px; attribute vec4 a,b; varying float o; void main(){ float k=fract(t*a.y+b.x); vec3 q=position; q.y+=a.w*k; q.xz+=vec2(sin(k*7.+a.x*5.),cos(k*6.+a.x*3.))*.16*k; vec4 c=modelViewMatrix*vec4(q,1.); o=(1.-k)*(1.-k)*smoothstep(0.,.1,k)*smoothstep(.4,1.5,-c.z); gl_PointSize=max(1.5,px*a.z*.42/-c.z); gl_Position=projectionMatrix*c; }",
+      "varying float o; void main(){ gl_FragColor=vec4(vec3(3.,1.1,.25)*smoothstep(.5,.1,length(gl_PointCoord-.5))*o,1.); }", true);
+  }
+
   // Bats: scalloped wings that beat in the shader
   const wing = (s) => { // skin stretched between finger bones: straight in front, scalloped behind
     const P = [], n = 18, at = (i, j) => {
@@ -432,7 +466,7 @@ window.makeCave = async (canvas, small) => {
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 60; sun.shadow.bias = -.0015; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
   const lampLight = new T.PointLight(0xffc684, 50, 30, 1.6); lampLight.position.set(lampX, LY + 2, lampZ); scene.add(lampLight);
   const own = new T.PointLight(0xffd2a0, 0, 12, 1.5); scene.add(own); // the visitor's own lamp
-  const pool = [0, 1, 2].map(() => { const l = new T.PointLight(0xffb56c, 0, 9, 1.6); scene.add(l); return l; });
+  const pool = [0, 1, 2, 3].map(() => { const l = new T.PointLight(0xffb674, 0, 12, 1.5); scene.add(l); return l; });
   let inside = null;
   const sunAt = (deep) => { // one light serves as daylight at the mouth, then as the shaft in the cavern
     if (deep === inside) return; inside = deep;
@@ -495,13 +529,12 @@ window.makeCave = async (canvas, small) => {
       gl.toneMappingExposure = mix(mix(.95, 1.75, dark), 1.05, gold); sunAt(dep > 24);
       const fl = .5 * Math.sin(s * 7.7) + .3 * Math.sin(s * 17.3) + .2 * Math.sin(s * 29);
       lampLight.intensity = 50 * (1 + .06 * fl); own.position.set(cam.position.x + .45, cam.position.y - .25, z - .35); own.intensity = 5 * smooth((dep + .5) / 5) * (1 - .75 * here) * (1 + .05 * fl);
-      const lit = (dd) => dd < 11 ? 1 : clamp((10 - (dd - dep)) / 2);
-      flames.forEach((f, i) => { if (!f.main) fon[i] = f.at ? smooth((q - f.at) / .05) : smooth(lit(f.d)); }); onAttr.needsUpdate = true;
       pool.forEach((l) => l.intensity = 0);
-      for (let i = 0; i < 8; i++) {
-        const two = diyas.filter((k) => k.i === i), dd = two[0].d, k = smooth(lit(dd)) * clamp((dd - dep + 2.8) / 1.5), l = pool[i % 3]; if (k <= 0 || l.intensity > 0) continue;
-        l.position.set((two[0].x + (two[1] || two[0]).x) / 2, .6, -dd); l.intensity = mix(15, 7, dark) * k * (1 + .12 * Math.sin(s * 9 + i * 2));
-      }
+      torches.forEach((o) => { // the nearest torches light the rock around them
+        const k = smooth((14 - (o.d - Math.max(0, dep))) / 5) * smooth((o.d - dep + 3) / 2), l = pool[o.i % 4]; if (k <= 0 || l.intensity > 0) return;
+        const g = Math.sin(s * 11 + o.i * 2) * .5 + Math.sin(s * 23.7 + o.i * 5) * .3 + Math.sin(s * 5.3 + o.i) * .4;
+        l.position.set(o.fx + o.nx * .75 + g * .03, o.fy + .35 + g * .03, o.fz + o.nz * .75); l.intensity = 10 * k * mix(.45, 1, smooth((o.d - dep) / 3.5)) * (1 + .13 * g);
+      });
 
       // Bats: some circle the cavern; the rest burst past the visitor near the first bend
       const zone = dep > 9 && dep < 17; if (zone && !wasNear) startled = s; wasNear = zone;
