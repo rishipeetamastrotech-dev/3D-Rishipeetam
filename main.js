@@ -1,4 +1,4 @@
-// Rishipeetam: the walk to the lamp. Plain JavaScript, no libraries.
+// Rishipeetam: the walk to the lamp. Plain JavaScript; the 3D corridor is added once the page is showing.
 (() => {
   const root = document.documentElement;
 
@@ -28,13 +28,14 @@
   // Phones and upright tablets: words above, lamp below. Keep in step with style.css.
   const stacked = matchMedia("(max-width:760px),(max-aspect-ratio:1/1)");
   const GATES = 9, GAP = 1.5, LAMP_Z = GATES * GAP + 1.6;
-  let W = 0, H = 0, cam = 0, visible = true, queued = false;
+  let W = 0, H = 0, cam = 0, visible = true, queued = false, deep = null, shade = null;
 
   const resize = () => {
     const d = Math.min(devicePixelRatio || 1, 2);
     W = canvas.clientWidth; H = canvas.clientHeight;
     canvas.width = Math.round(W * d); canvas.height = Math.round(H * d);
     ctx.setTransform(d, 0, 0, d, 0, 0);
+    if (deep) deep.resize(W, H, stacked.matches);
     ask();
   };
   const progress = () => {
@@ -92,6 +93,18 @@
     const F = (narrow ? Math.max(W * .95, H * .4) : Math.min(H, W * .62)) * 1.05;
     const flick = still.matches ? 0 : Math.sin(t / 130) * .5 + Math.sin(t / 47) * .3;
 
+    const fade = Math.max(0, 1 - p * 3.6), out = Math.max(0, (p - .95) / .05);
+    hero.style.opacity = fade;
+    hero.style.transform = fade < 1 ? `translateY(${-(1 - fade) * 40}px)` : "";
+    hero.style.visibility = fade === 0 ? "hidden" : "";
+    if (deep && deep.lost) end3d();
+    if (deep) {
+      deep.render(p, t, ease);
+      shade.style.opacity = fade; deep.canvas.style.opacity = 1 - out;
+      if (visible) ask();
+      return;
+    }
+
     ctx.fillStyle = "#120408"; ctx.fillRect(0, 0, W, H);
     const ls = F / (LAMP_Z - cam), floor = (s) => vy + .62 * s;
     glow(vx, vy - .25 * ls, ls * 4.2 + F * .35, .7);
@@ -136,25 +149,45 @@
     }
 
     // A quiet shade behind the words, gone once the walk begins
-    const fade = Math.max(0, 1 - p * 3.6);
     const sh = narrow ? ctx.createLinearGradient(0, 0, 0, H * .74) : ctx.createLinearGradient(0, 0, W * .64, 0);
     sh.addColorStop(0, `rgba(18,4,8,${.95 * fade})`); sh.addColorStop(.7, `rgba(18,4,8,${.82 * fade})`); sh.addColorStop(1, "rgba(18,4,8,0)");
     ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
-    const out = Math.max(0, (p - .92) / .08);
     if (out) { ctx.fillStyle = `rgba(22,6,10,${out})`; ctx.fillRect(0, 0, W, H); }
-
-    hero.style.opacity = fade;
-    hero.style.transform = fade < 1 ? `translateY(${-(1 - fade) * 40}px)` : "";
-    hero.style.visibility = fade === 0 ? "hidden" : "";
     if (visible && !still.matches) ask();
   };
   function ask() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) ask(); }).observe(walk);
   addEventListener("resize", resize);
-  still.addEventListener("change", () => { applyMotion(); resize(); });
+  still.addEventListener("change", () => { applyMotion(); if (still.matches) end3d(); else begin3d(); resize(); });
   lamp.onload = ask;
   resize();
+
+  // ---- The 3D corridor ----
+  // Loaded last. With reduced motion, data saver, or no working 3D, the drawn corridor above simply stays.
+  let loading = false;
+  const script = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+  function end3d() {
+    if (!deep) return;
+    deep.stop(); deep.canvas.remove(); shade.remove(); deep = null; root.classList.remove("deep"); ask();
+  }
+  async function begin3d() {
+    if (deep || loading || still.matches || navigator.connection?.saveData || !window.WebGL2RenderingContext) return;
+    loading = true;
+    const c = document.createElement("canvas"); c.className = "deep-view"; c.setAttribute("aria-hidden", "true");
+    try {
+      if (!window.THREE) await script("vendor/three.min.js");
+      if (!window.makeCorridor) await script("corridor3d.js");
+      const view = makeCorridor(c, matchMedia("(max-width:1024px),(pointer:coarse)").matches);
+      shade = document.createElement("div"); shade.className = "shade";
+      canvas.after(c, shade);
+      view.canvas = c; view.resize(W, H, stacked.matches); deep = view;
+      root.classList.add("deep"); ask();
+    } catch (e) { c.remove(); deep = null; console.info("3D corridor not available; using the drawn one.", e && e.message); }
+    loading = false;
+  }
+  if (matchMedia("(hover:hover) and (pointer:fine)").matches) addEventListener("pointermove", (e) => { if (deep) deep.point(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
+  if (document.readyState === "complete") begin3d(); else addEventListener("load", begin3d);
 
   // ---- Questions light up; palm leaves open ----
   const lit = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("lit", e.isIntersecting)), { rootMargin: "-36% 0px -44% 0px" });
