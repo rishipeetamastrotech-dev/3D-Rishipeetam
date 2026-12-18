@@ -19,6 +19,12 @@ a{color:inherit}
 .brand{font:400 1.75rem/1.4 var(--display);color:var(--gold);text-decoration:none}
 .lang{font:500 1rem/1.4 var(--body);color:var(--cream);background:rgba(22,6,10,.6);border:1px solid var(--soft);border-radius:6px;min-height:44px;padding:.4rem 1rem;cursor:pointer}
 .lang:hover{border-color:var(--gold);color:var(--gold)}
+.sound{display:flex;gap:.45rem;align-items:center;margin:0 .6rem 0 auto}
+.sound[hidden]{display:none}
+.sound .waves,.sound[aria-pressed=true] .mute{display:none}
+.sound[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.sound[aria-pressed=true] .waves{display:inline}
+@media (max-width:480px){.sound{padding:.4rem .75rem}.sound span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 
 .stage{position:relative;min-height:100vh;min-height:100svh;overflow:hidden;background:radial-gradient(circle at 70% 58%,#8a3a12 0,#3a0d14 26%,var(--night) 62%)}
 .walking .walk{height:620vh}

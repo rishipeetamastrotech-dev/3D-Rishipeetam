@@ -3,7 +3,7 @@
   const root = document.documentElement;
 
   // ---- Language switch ----
-  const langBtn = document.querySelector(".lang");
+  const langBtn = document.querySelector(".lang:not(.sound)");
   const titles = { te: document.title, en: "Rishipeetam | What does scripture say about your question?" };
   const setLang = (l) => { root.dataset.lang = l; root.lang = l; document.title = titles[l]; };
   try { if (localStorage.getItem("lang") === "en") setLang("en"); } catch {}
@@ -28,7 +28,7 @@
   // Phones and upright tablets: words above, lamp below. Keep in step with style.css.
   const stacked = matchMedia("(max-width:760px),(max-aspect-ratio:1/1)");
   const GATES = 9, GAP = 1.5, LAMP_Z = GATES * GAP + 1.6;
-  let W = 0, H = 0, cam = 0, visible = true, queued = false, deep = null, shade = null;
+  let W = 0, H = 0, cam = 0, visible = true, queued = false, deep = null, shade = null, sound = null, soundOn = false;
 
   const resize = () => {
     const d = Math.min(devicePixelRatio || 1, 2);
@@ -100,6 +100,7 @@
     if (deep && deep.lost) end3d();
     if (deep) {
       deep.render(p, t, ease);
+      if (soundOn && sound) sound.update(deep.now);
       shade.style.opacity = fade; deep.canvas.style.opacity = 1 - out;
       if (visible) ask();
       return;
@@ -157,18 +158,31 @@
   };
   function ask() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) ask(); }).observe(walk);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; hush(); if (visible) ask(); }).observe(walk);
   addEventListener("resize", resize);
   still.addEventListener("change", () => { applyMotion(); if (still.matches) end3d(); else begin3d(); resize(); });
   lamp.onload = ask;
   resize();
 
-  // ---- The 3D corridor ----
+  // ---- Sound of the cave: silent until the visitor asks for it ----
+  const soundBtn = document.querySelector(".sound");
+  function hush() { if (sound) soundOn && visible && !document.hidden ? sound.on() : sound.off(); }
+  soundBtn.addEventListener("click", async () => {
+    soundOn = !soundOn; soundBtn.setAttribute("aria-pressed", soundOn);
+    try {
+      if (!window.makeCaveSound) await script("cave-sound.js");
+      sound = sound || makeCaveSound(); hush();
+    } catch { soundOn = false; soundBtn.hidden = true; }
+  });
+  document.addEventListener("visibilitychange", hush);
+
+  // ---- The 3D cave ----
   // Loaded last. With reduced motion, data saver, or no working 3D, the drawn corridor above simply stays.
   let loading = false;
   const script = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
   function end3d() {
     if (!deep) return;
+    soundOn = false; soundBtn.setAttribute("aria-pressed", false); soundBtn.hidden = true; hush();
     deep.stop(); deep.canvas.remove(); shade.remove(); deep = null; root.classList.remove("deep"); ask();
   }
   async function begin3d() {
@@ -184,7 +198,7 @@
       shade = document.createElement("div"); shade.className = "shade";
       canvas.after(c, shade);
       view.canvas = c; view.resize(W, H, stacked.matches); deep = view;
-      root.classList.add("deep"); ask();
+      root.classList.add("deep"); soundBtn.hidden = !(window.AudioContext || window.webkitAudioContext); ask();
     } catch (e) { c.remove(); deep = null; console.info("3D corridor not available; using the drawn one.", e && e.message); }
     loading = false;
   }
