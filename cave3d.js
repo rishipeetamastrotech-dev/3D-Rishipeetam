@@ -403,9 +403,43 @@ window.makeCave = async (canvas, small) => {
   const ledge = (x, y, z, s, o, dry) => { const m = add(crag(small ? 9 : 20, .8, o), dry ? dryMat : ledgeMat, true); m.position.set(x, y, z); m.scale.setScalar(s); return { x, y, z, s, o }; };
   const gapTo = (r, x, y, z) => { const a = (x - r.x) / r.s, b = (y - r.y) / r.s / .8, c = (z - r.z) / r.s, m = Math.hypot(a, b, c) || 1e-4; return m > 1.6 ? 1 : (m - cragR(a / m, b / m, c / m, r.o)) * r.s; };
   const DT = .014, ROWS2 = small ? 44 : 84;
+  // How far forward the stone stands at a given place, looking in from the front
+  const faceAt = (rocks, x, y) => {
+    let best = -1e9;
+    for (const q of rocks) {
+      if (Math.abs(x - q.x) > q.s * 1.4 || Math.abs(y - q.y) > q.s * 1.15) continue;
+      let z = q.z + q.s * 1.4; const end = Math.max(best, q.z - q.s * .7);
+      for (let i = 0; i < 40 && z > end; i++) { const e = gapTo(q, x, y, z); if (e < .006) { best = Math.max(best, z); break; } z -= Math.max(.012, Math.min(e, .3) * .6); }
+    }
+    return best;
+  };
+  // A slim stream: falls free, meets a stone, runs over its face, winds a little, falls again; never broken
+  const ribbon = (o, cols) => {
+    const C = 8, dy = .035, top = (o.a[1] + o.b[1]) / 2, n = Math.ceil((top + .08) / dy), lines = [];
+    for (let c = 0; c <= C; c++) {
+      const u = c / C; let x = mix(o.a[0], o.b[0], u), z = mix(o.a[2], o.b[2], u), fall = 0, on = 0; const L = [];
+      for (let i = 0; i <= n; i++) {
+        const y = top - i * dy, face = faceAt(o.rocks, x, y) + .06, touch = face >= z - .004; z = Math.max(z, face);
+        on += ((touch ? 1 : 0) - on) * .3; fall = touch ? 0 : fall + dy;
+        const neck = 1 - .42 * Math.min(1, fall / 1.2) + .35 * on + .75 * noise(y * 2.2, o.seed, 3) + .3 * noise(y * 6, o.seed, 7), want = o.lane(y) + (u - .5) * o.w * neck; x += (want - x) * (.012 + .15 * on) + noise(u * 2.2 + 5, y * 3.4, o.seed) * .022 * on; L.push([x, y, z, on]);
+      }
+      for (let k = 0; k < 2; k++) { const Z = L.map((p) => p[2]); for (let i = 1; i < n; i++) L[i][2] = Math.max(Z[i], (Z[i - 1] + Z[i] * 2 + Z[i + 1]) / 4); }
+      lines.push(L);
+    }
+    return Array.from({ length: cols + 1 }, (_, j) => {
+      const e = j / cols * C, k = Math.min(C - 1, Math.floor(e)), w = e - k; let far = 0, imp = 0, was = 0, from = 0, prev = null; const path = [];
+      for (let i = 0; i <= n; i++) {
+        const p = lines[k][i].map((v, q) => mix(v, lines[k + 1][i][q], w)), touch = p[3] > .25; if (prev) far += Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
+        if (touch && !was) { const h = path.length ? path[from][1] - p[1] : 0; if (h > .12) { const v = Math.sqrt(19.6 * h), g = path[from]; imp = Math.min(1, v / 5); for (let q = 0; q < 4; q++) hits.push([p[0], p[1], p[2], rnd(-.3, .3), .6, .7, v]); segs.push({ x: g[0], y: g[1], z: g[2], vx: 0, vy: -.4, vz: 0, n: 0, T: Math.sqrt(h / 4.9) * .93, k: .5 }); } }
+        if (!touch && was) from = i; was = touch; imp *= .93; path.push([p[0], p[1], p[2], p[3], imp, far]); prev = p;
+      }
+      lands.push([prev[0], prev[2] + .05, o.flux, o.id]); return path;
+    });
+  };
   const stream = (o) => {
     const cols = small ? Math.ceil(o.cols * .55) : o.cols, paths = []; let longest = 0;
-    for (let j = 0; j <= cols; j++) {
+    if (o.lane) ribbon(o, cols).forEach((p) => { paths.push(p); longest = Math.max(longest, p[p.length - 1][5]); });
+    else for (let j = 0; j <= cols; j++) {
       const u = j / cols, wide = (u - .5) * 1.5 + .5, laneX = mix(o.a[0], o.b[0], wide) + noise(u * 9, o.seed, 8) * .35, laneZ = mix(o.a[2], o.b[2], wide) + 1.15; let x = mix(o.a[0], o.b[0], u), y = mix(o.a[1], o.b[1], u), z = mix(o.a[2], o.b[2], u) + noise(u * 2.5, o.seed, 2) * .16;
       let vx = o.v[0] + noise(u * 2.5, o.seed, 5) * .16 + (u - .5) * (o.fan || 0), vy = -.5, vz = o.v[1] + noise(u * 2.5, 9, o.seed) * .22, con = 0, imp = 0, n = 0; if (o.rim) [x, y, z, vx, vy, vz] = o.rim(u); let free = { x, y, z, vx, vy, vz, n: 0 };
       const path = [[x, y, z, 0, 0, 0]]; let far = 0;
@@ -463,16 +497,16 @@ window.makeCave = async (canvas, small) => {
           float al=body*mix(.97,.8,front)*smoothstep(4.1,1.9,B.y+(grain-.35)*2.2+(fineG-.3)*1.6-(plumes-.3)*2.)*smoothstep(.02,.4,abs(dot(normalize(vN),v)))*smoothstep(.2,1.3,dist)*smoothstep(lip,lip+.35,A.y+(b.a-.5)*.4)*smoothstep(0.,.1,B.x)*smoothstep(3.4,2.2,B.y)*smoothstep(0.,.35,B.x+(1.-slide)*.35);
           // the narrow falls are clear: you look through ropes of glass, edged with light, whitening only where they break
           float gls=big>1.01?1.:.28;
-          vec4 o1=texture2D(tO,p*vec2(.36,.062)), o2=texture2D(tO,p*vec2(.71,.105)+vec2(.43,-go*.012)), lu=cf(p*vec2(.95,.6)+.2); float H=o1.r*.6+o2.r*.5, rim=1.-smoothstep(.1,.46,B.x+(o1.r-.4)*.3);
-          vec2 rip=cf(p*vec2(1.5,.5)).yz; vec2 sl=(o1.gb-.5)*1.45+(o2.gb-.5)*.95+rip*.28; sl=mix(sl,lu.yz*1.5,rim*.7);
+          vec4 o1=texture2D(tO,p*vec2(.62,.04)), o2=texture2D(tO,p*vec2(1.35,.06)+vec2(.43,-go*.006)), lu=cf(p*vec2(.95,.6)+.2); float H=o1.r*.6+o2.r*.5, rim=1.-smoothstep(.04,.3,B.x), foot=smoothstep(.3,.0,vW.y+(ln.r-.35)*.2);
+          vec2 rip=cf(p*vec2(1.5,.5)).yz; vec2 sl=(o1.gb-.5)*1.45+(o2.gb-.5)*.95+rip*(.2+.5*foot+.6*A.w+.38*slide); sl=mix(sl,lu.yz*1.3,foot*.6);
           vec3 tx=normalize(cross(vec3(0.,1.,0.),n)+1e-5), ty=cross(n,tx), gn=normalize(n-tx*sl.x*1.5+ty*sl.y*.8); float nv=max(dot(gn,v),0.), F=.03+.97*pow(1.-nv,4.);
           vec3 thr=texture2D(tG,clamp(gl_FragCoord.xy/res+vec2(sl.x,sl.y*.5)*.045*min(1.,3./dist),.001,.999)).rgb; thr=mix(vec3(.03,.06,.07),thr,1.-mir);
           float band=smoothstep(.34,.56,sl.x)*smoothstep(1.15,.75,sl.x), back=smoothstep(.3,.5,-sl.x)*smoothstep(.95,.62,-sl.x), tip=smoothstep(.3,.6,abs(sl.y)), live=.3+.9*smoothstep(.25,.75,ln.a+(ln.b-.3)*.5);
-          vec3 wtr=thr*vec3(.66,.8,.82)+L*vec3(.02,.035,.04)+lit*vec3(.88,.96,1.)*(band*.9+back*.45+tip*.3+.1*H+.16*smoothstep(.3,.8,plumes))*live+min(glaze(reflect(-v,gn),vW,L),vec3(1.5))*F*.55;
-          float froth=smoothstep(.52,.95,plumes*.75+ln.r*.45+A.w*.5+rim*.16+far*.035+(c.b-.35)*.25);
-          float blob=smoothstep(.46,.56,lu.x+(1.-rim)*.6+(B.x-.12)*.8), film=mix(.5,1.,smoothstep(.06,.3,H));
+          vec3 wtr=thr*vec3(.78,.92,.94)+L*vec3(.02,.035,.04)+lit*vec3(.88,.96,1.)*(band*.72+back*.34+tip*.12+.05*H+.38*smoothstep(.02,.1,B.x)*smoothstep(.24,.12,B.x))*live+min(glaze(reflect(-v,gn),vW,L),vec3(1.5))*F*.55;
+          float froth=smoothstep(.5,1.,ln.r*.55+(c.b-.35)*.4+A.w*.75+foot*.8+slide*.12*smoothstep(.4,.7,lu.x));
+          float blob=smoothstep(0.,.1,B.x-.04+(o2.r-.4)*.14+(lu.x-.62)*.5*clamp(slide*.6+A.w+foot*.5,0.,1.)), film=mix(.62,1.,smoothstep(.06,.3,H));
           float ag=blob*film*smoothstep(0.,.05,B.x)*mix(1.,.62,front)*smoothstep(4.,2.,B.y+(1.-H)*1.2)*smoothstep(.2,1.3,dist)*smoothstep(lip,lip+.35,A.y+(b.a-.5)*.4)*smoothstep(.02,.3,abs(dot(normalize(vN),v)));
-          float k=gls*(1.-froth*.85)*(big>1.01?1.:1.-hollow*.7); col=mix(col,wtr,k); al=mix(al,ag,gls);
+          float k=gls*(1.-froth*.85)*(big>1.01?1.:1.-hollow*.7); col=mix(col,wtr,k); al=mix(al,ag*mix(1.,.35+.65*smoothstep(.25,.6,ln.r+c.b*.4),foot),gls);
           gl_FragColor=vec4(col,al); }` }));
     return on(m, 1, o.order || 5);
   };
@@ -492,19 +526,17 @@ window.makeCave = async (canvas, small) => {
     stream({ id: 0, a: [-2.2, 12.6, 1.95], b: [2.3, 12.6, 1.95], v: [0, .1], out: [0, 1], rocks: [], cols: 30, seed: 9.6, flux: .1, order: 4 });
     // Inside: springs break from the roof and tumble down stacked rock
     FALLS.forEach((f, i) => {
-      const s = i ? 1 : -1, K = [ledge(f.x + s * .3, 1.45, f.z - .1, .78, 101 + i * 7), ledge(f.x + s * .28, .42, f.z + .12, .92, 112 + i * 5), ledge(f.x - s * .3, .02, f.z + .3, .42, 119 + i)];
-      ledge(f.x + s * .42, f.y + .28, f.z - .1, .5, 131 + i, 1); ledge(f.x - s * .5, f.y + .42, f.z + .05, .46, 141 + i, 1);
-      spill(K[0], K.slice(1), i + 1, -s * .55, 52 + i * 4); spill(K[1], K.slice(2), i + 1, -s * .55, 54 + i * 4);
-      const o = { id: i + 1, v: [s * .1, .1], out: [-s * .35, 1], rocks: K, fan: .7 };
-      stream({ ...o, a: [f.x - .46, f.y + .35, f.z + .06], b: [f.x + .46, f.y + .35, f.z + .22], cols: 30, seed: 11.2 + i * 3, flux: 1, order: 3 });
-      stream({ ...o, a: [f.x - .34, f.y + .35, f.z + .18], b: [f.x + .38, f.y + .35, f.z + .34], cols: 22, seed: 12.9 + i * 3, flux: .66, order: 5 });
+      const s = i ? 1 : -1, K = [ledge(f.x + s * .22, 2.45, f.z - .46, .7, 141 + i * 3), ledge(f.x + s * .5, 1.5, f.z - .14, .9, 101 + i * 7), ledge(f.x + s * .12, .5, f.z + .2, .95, 112 + i * 5), ledge(f.x + s * .5, .05, f.z + .5, .5, 119 + i)];
+      ledge(f.x + s * .5, f.y + .28, f.z - .1, .5, 131 + i, 1); ledge(f.x - s * .52, f.y + .4, f.z + .02, .46, 145 + i, 1);
+      const lane = (y) => f.x + s * (.1 + .2 * Math.sin(y * 2.4 + .6) - (i ? 0 : .5) * Math.min(1, Math.max(0, 1.25 - y))), o = { id: i + 1, v: [0, .1], out: [0, 1], rocks: K, lane };
+      stream({ ...o, w: .3, a: [f.x - .15, f.y + .35, f.z - .02], b: [f.x + .15, f.y + .35, f.z + .06], cols: 20, seed: 11.2 + i * 3, flux: 1, order: 3 });
+      stream({ ...o, w: .09, lane: (y) => lane(y) - s * .34, a: [f.x - s * .24, f.y + .35, f.z], b: [f.x - s * .17, f.y + .35, f.z + .03], cols: 8, seed: 12.9 + i * 3, flux: .9, order: 5 });
     });
     // The cavern: the tallest, down three steps into the tarn
     const cx = lampX - 3.7, cz = lampZ - 1.8, top2 = wall(46.5, Math.PI * .68).y, K = [ledge(cx - .55, 3.1, cz - .35, 1.05, 151), ledge(cx - .35, 1.5, cz - .05, 1.2, 157), ledge(cx + .1, .25, cz + .45, 1.15, 163), ledge(cx + 1.15, 0, cz + .75, .55, 168)];
-    [0, 1, 2].forEach((i) => spill(K[i], K.slice(i + 1), 3, .35, 61 + i * 2.3));
-    const o = { id: 3, v: [-.1, .12], out: [.55, .8], rocks: K, fan: .5 };
-    stream({ ...o, a: [cx - 1, top2 + .6, cz - .1], b: [cx + .55, top2 + .6, cz + .1], cols: 44, seed: 18.3, flux: 1, order: 3 });
-    stream({ ...o, a: [cx - .75, top2 + .6, cz + .12], b: [cx + .35, top2 + .6, cz + .3], cols: 32, seed: 21.7, flux: .64, order: 5 });
+    const lane = (y) => cx - .2 + .34 * Math.sin(y * 1.45 + 1), o = { id: 3, v: [0, .12], out: [.2, .9], rocks: K, lane };
+    stream({ ...o, w: .48, a: [cx - .46, top2 + .6, cz - .04], b: [cx + .04, top2 + .6, cz + .06], cols: 28, seed: 18.3, flux: 1, order: 3 });
+    stream({ ...o, w: .12, lane: (y) => lane(y) + .52, a: [cx + .14, top2 + .6, cz], b: [cx + .24, top2 + .6, cz + .05], cols: 10, seed: 21.7, flux: .9, order: 5 });
     const bits = [[], []]; [...FALLS.map((f, i) => [f.x + (i ? .2 : -.2), f.z + .15, 1.05]), [cx - .1, cz + .4, 1.55], [-3.9, 2, 1.7], [3.9, 2.1, 1.7]].forEach(([x, z, w], k) => { for (let i = 0; i < 13; i++) {
       const h = (n) => { const v = Math.sin(k * 91.7 + i * 47.3 + n * 19.1) * 43758.5453; return v - Math.floor(v); }, a = h(1) * Math.PI * 2, d = w * (.8 + h(2) * .65), q = .1 + h(3) * h(4) * .34, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d;
       bits[i % 2].push({ x: X, y: Math.max(ground(X, Z), -.16) + q * .12, z: Z, s: q, ry: h(5) * 6, rx: (h(6) - .5) * .9 });
@@ -535,7 +567,7 @@ window.makeCave = async (canvas, small) => {
   {
     const P = [], V = [], K = [], G = 9.8, drop = (x, y, z, vx, vy, vz, life, sz, br) => { P.push(x, y, z); V.push(vx, vy, vz); K.push(life, rnd(), sz, br); };
     const n = (k) => Math.round(k * (small ? .38 : 1));
-    for (let i = 0; i < n(1700); i++) { const s = pick(segs); drop(s.x + rnd(-.16, .16), s.y, s.z + rnd(-.1, .25), s.vx + rnd(-.3, .3), s.vy, s.vz + rnd(-.1, .35), s.T, s.z < -3 ? rnd(.004, .02) : rnd(.003, .011), rnd(.8, 1.3)); }
+    for (let i = 0; i < n(1700); i++) { const s = pick(segs); if (s.z < -3 && rnd() > .3) continue; drop(s.x + rnd(-.16, .16), s.y, s.z + rnd(-.1, .25), s.vx + rnd(-.3, .3), s.vy, s.vz + rnd(-.1, .35), s.T, s.z < -3 ? rnd(.004, .02) : rnd(.003, .011), rnd(.8, 1.3)); }
     for (let i = 0; i < n(1900); i++) { const h = pick(hits), f = Math.min(1, h[6] / 8), v = rnd(.5, 3.4) * (.45 + .6 * f); drop(h[0], h[1] + .03, h[2], h[3] * v + rnd(-.9, .9), h[4] * v + rnd(0, .9), h[5] * v + rnd(-.5, 1), rnd(.35, .8), rnd(.003, .014), rnd(.8, 1.3)); }
     for (let i = 0; i < n(2100); i++) { const l = pick(lands); if (rnd() > l[2] + .2) continue; const a = rnd(0, 6.283), v = rnd(.15, 1.3), up = rnd(.7, 3.2); drop(l[0] + rnd(-.15, .15), .02, l[1] + rnd(-.15, .15), Math.cos(a) * v, up, Math.sin(a) * v, up / G * 2.05 + rnd(0, .2), rnd(.003, .012), rnd(.8, 1.3)); }
     drips.forEach(([x, y, z]) => drop(x, y, z, 0, 0, 0, Math.sqrt(2 * y / G) + rnd(1, 4), .005, 1));
