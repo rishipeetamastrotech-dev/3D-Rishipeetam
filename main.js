@@ -87,13 +87,13 @@
     // Reach the lamp at 82%, hold it bright, then fade from 92%.
     cam = Math.min(1, p / .82) * (LAMP_Z - 2.3);
     // The vanishing point starts beside the text, then moves to the centre.
-    const c = Math.min(1, p * 1.7), ease = c * c * (3 - 2 * c);
+    const c = Math.min(1, p * 5), ease = c * c * (3 - 2 * c);
     const vx = W * ((narrow ? .5 : .72) + (narrow ? 0 : -.22) * ease);
     const vy = H * ((narrow ? .79 : .56) + (narrow ? -.23 : 0) * ease);
     const F = (narrow ? Math.max(W * .95, H * .4) : Math.min(H, W * .62)) * 1.05;
     const flick = still.matches ? 0 : Math.sin(t / 130) * .5 + Math.sin(t / 47) * .3;
 
-    const fade = Math.max(0, 1 - p * 6.5), out = Math.max(0, (p - .95) / .05);
+    const fade = Math.max(0, 1 - p * 10.5), out = Math.max(0, (p - .95) / .05);
     hero.style.opacity = fade;
     hero.style.transform = fade < 1 ? `translateY(${-(1 - fade) * 40}px)` : "";
     hero.style.visibility = fade === 0 ? "hidden" : "";
@@ -192,6 +192,7 @@
     try {
       if (!window.THREE) await script("vendor/three.min.js");
       if (!window.CAVE_TEX) await script("cave-textures.js");
+      if (!window.makeRishis) await script("cave-rishis.js");
       if (!window.makeCave) await script("cave3d.js");
       const view = await makeCave(c, matchMedia("(max-width:1024px),(pointer:coarse)").matches);
       if (still.matches) { view.stop(); loading = false; return; }

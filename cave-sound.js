@@ -33,7 +33,7 @@ window.makeCaveSound = () => {
     const at = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain(); s.buffer = hard; g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.0001, at + len); g.connect(pan(x, master)); if (wet) g.connect(gain(wet, echo)); s.connect(filter(type, f, q, g)); s.start(at, Math.random() * .8, len + .02);
   };
 
-  const r = Math.random, FALLS = [[15.5, .5], [27.5, .5], [46.5, .95]], TORCH = [4, 8.5, 12.5, 17, 21.5, 25.5, 30, 34, 38.5, 42.5];
+  const r = Math.random, FALLS = [[24, .5], [54, .5], [82.5, .95]], TORCH = [3.5, 7.1, 10.9, 14, 17.1, 20.9, 27.1, 30.9, 32.4, 37.1, 40.9, 44, 47.1, 50.9, 57.1, 60.9, 64, 67.1, 70.9, 75.5, 79.3, 83, 87.5];
   let last = 0, foot = 0, drip = 0, flew = false;
   return {
     on() { ac.resume(); near(master.gain, .8, .5); },
@@ -48,7 +48,7 @@ window.makeCaveSound = () => {
       if (r() < fire * 9 * dt) puff("bandpass", 1500 + r() * 3500, 1.2, .012 + r() * .03, .05 + r() * .22, r() * 1.4 - .7, .2);
       if (r() < 9 * dt) { const f = 380 + r() * 900; tone(f, f * (1.25 + r() * .5), .03 + r() * .06, .008 + r() * .022, r() * 1.2 - .8, .1); }
       if (dep > 2 && now > drip) { drip = now + .7 + r() * 3.2; const f = 900 + r() * 1300; tone(f * 1.5, f, .09, .07 + r() * .08, r() * 1.6 - .8, .9); }
-      const in2 = dep > 9 && dep < 17; if (in2 && !flew) for (let i = 0; i < 26; i++) { const f = 4200 + r() * 3200; tone(f, f * (.7 + r() * .5), .03 + r() * .04, .012 + r() * .02, r() * 1.8 - .9, .5, now + .2 + r() * 2.8); } flew = in2;
+      const in2 = dep > 11.5 && dep < 19; if (in2 && !flew) for (let i = 0; i < 26; i++) { const f = 4200 + r() * 3200; tone(f, f * (.7 + r() * .5), .03 + r() * .04, .012 + r() * .02, r() * 1.8 - .9, .5, now + .2 + r() * 2.8); } flew = in2;
       const s = Math.floor(step / Math.PI); if (s !== foot) { foot = s; const x = s % 2 ? .18 : -.18; puff("lowpass", 330 + r() * 160, .6, .11, .5, x, .25); puff("bandpass", 1700 + r() * 900, .7, .07, .09, x, .2); if (z < 3 && r() > .5) puff("bandpass", 900, .9, .16, .12, x, .2); }
     },
     stop() { ac.close(); },

@@ -41,25 +41,27 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const ridge = (x, y, z) => 1 - Math.abs(noise(x, y, z)) * 2;
 
   // ---- The shape of the cave. Depth d = metres in from the mouth. ----
-  const END = 57, LAMP_D = 45, CY = 1.25;
-  const keys = [[0, 4.3, 4.1], [2, 3.6, 3.7], [8, 2.6, 3], [14, 3.2, 3.7], [20, 2.45, 2.8], [27, 3.6, 4.4], [33, 2.7, 3.1], [38, 5.2, 5], [44, 8, 7.2], [50, 7.4, 6.6], [55, 4, 4], [END, .2, .2]];
+  const END = 94, LAMP_D = 82, CY = 1.25, BENDS = 7, apex = (k) => 9 + 10 * k, outer = (k) => k % 2 ? -1 : 1; // seven bends, ten metres apart; at the outside of each a rishi sits
+  const keys = [[0, 4.3, 4.1], [2, 3.6, 3.7], [5, 2.9, 3.2], ...Array.from({ length: BENDS }, (_, k) => [[apex(k), 3.35, 3.3 + (k % 3) * .25], [apex(k) + 5, [2.75, 3.3, 2.7, 3.1, 3.3, 2.7, 2.9][k], [2.9, 3.6, 2.8, 3.1, 4, 2.8, 3.1][k]]]).flat(), [LAMP_D - 6, 5.2, 5], [LAMP_D - 1, 8, 7.2], [LAMP_D + 5, 7.4, 6.6], [LAMP_D + 10, 4, 4], [END, .2, .2]];
   const size = (d) => { let i = 0; while (i < keys.length - 2 && d > keys[i + 1][0]) i++; const a = keys[i], b = keys[i + 1], t = smooth((d - a[0]) / (b[0] - a[0])); return [mix(a[1], b[1], t), mix(a[2], b[2], t)]; };
-  const bend = (d) => smooth(d / 9) * (1.7 * Math.sin(d * .135) + .5 * Math.sin(d * .31));
+  const bend = (d) => 2.55 * Math.sin((d - 4) * Math.PI / 10) * smooth((d - .5) / 7) * (1 - smooth((d - 68.5) / 7.5));
+  const alcove = (d, side) => { let n = 0; for (let k = 0; k < BENDS; k++) if (outer(k) === side) n = Math.max(n, smooth((2.5 - Math.abs(d - apex(k))) / 1.5)); return n; };
   // u < 0 is the cliff outside (0 = mouth, -1 = far edge); u >= 0 is depth in metres.
   const wall = (u, a) => {
     let rx, ry, z, x0 = 0, amp = 1;
     if (u < 0) { const e = -u, r = Math.pow(9, e); rx = 4.3 * r; ry = 4.1 * r; z = 5.5 * Math.pow(e, 1.4); amp = 1 + e * 2.4; }
-    else { [rx, ry] = size(u); z = -u; x0 = bend(u); if (u > 36) amp = 1.5 * clamp((END - u) / 6); }
+    else { [rx, ry] = size(u); z = -u; x0 = bend(u); if (u > LAMP_D - 9) amp = 1.5 * clamp((END - u) / 6); }
     const ca = Math.cos(a), sa = Math.sin(a), x = x0 + ca * rx, y = CY + sa * ry;
     const big = noise(x * .33, y * .33, z * .33) * 1.5, mid = ridge(x * .85 + 9, y * .85, z * .85) * .42 - .2;
     const crack = Math.pow(Math.max(0, ridge(x * .55, y * .9 + 4, z * .55)), 6) * .5;
     const layer = Math.sin(y * 4.3 + noise(x * .5, y * .5, z * .5) * 5) * .07, fine = noise(x * 2.9, y * 2.9, z * 2.9) * .17;
-    const k = Math.max((big - mid + layer + fine + crack) * amp, -.24 * Math.min(rx, ry));
+    let k = Math.max((big - mid + layer + fine + crack) * amp, -.24 * Math.min(rx, ry));
+    if (u > 5 && u < 74) { const side = ca > 0 ? 1 : -1, n = alcove(u, side) * smooth((.95 - Math.abs(Math.atan2(sa, Math.abs(ca)) - .12)) / .7); k = mix(k, 1.05 + fine + layer - crack * .4, n); }
     return { x: x + ca * k, y: y + sa * k, z: z - (u < 0 ? k * .7 : 0), ao: clamp(1 - (crack * 1.5 + Math.max(0, fine) * 2.2 + Math.max(0, -mid) * 1.2)) };
   };
-  const FALLS = [[15.5, 2.35, .35], [27.5, .75, -.45]].map(([d, a, o]) => { const w = wall(d, a); return { x: w.x + o, y: w.y, z: w.z }; });
+  const FALLS = [[24, 2.35, .35], [54, .75, -.45]].map(([d, a, o]) => { const w = wall(d, a); return { x: w.x + o, y: w.y, z: w.z }; });
   const ground = (x, z) => {
-    const d = -z, c = d > 0 ? bend(d) : 0, off = x - c, stream = Math.exp(-Math.pow((off + 1.3) / 1.02, 2)) * (d > 36 ? .4 : 1);
+    const d = -z, c = d > 0 ? bend(d) : 0, off = x - c, stream = Math.exp(-Math.pow((off + 1.3) / 1.02, 2)) * (d > LAMP_D - 9 ? .4 : 1);
     const pool = Math.exp(-Math.pow((z - 1.8) / 2.1, 2) - Math.pow(x / 5, 2)) * .5;
     const tarn = Math.exp(-(Math.pow((x - bend(LAMP_D) + 3.6) / 2, 2) + Math.pow((z + LAMP_D + .5) / 3, 2))) * .7;
     return .14 + noise(x * .6, 3, z * .6) * .2 + noise(x * 1.9, 8, z * 1.9) * .1 + noise(x * 5, 1, z * 5) * .03 + Math.min(1.6, off * off * .018) - stream * .46 - pool - tarn - FALLS.reduce((k, f) => k + Math.exp(-(Math.pow(x - f.x, 2) + Math.pow(z - f.z, 2)) / .8) * .45, 0);
@@ -74,10 +76,11 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const [wc, wn, fc, fn] = await Promise.all([load(CAVE_TEX.wall_c, 1), load(CAVE_TEX.wall_n), load(CAVE_TEX.floor_c, 1), load(CAVE_TEX.floor_n)]);
   // Cheap moving noise, shared by water, mist and fire
   const N2 = "float h21(vec2 p){p=mod(p,289.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}";
-  const rock = ({ c = wc, n = wn, scale = .42, tint = 0xffffff, moss = 0, wet = .5, bump = 1.25, ao = false, run = null, ...rest }) => {
+  const rock = ({ c = wc, n = wn, scale = .42, tint = 0xffffff, moss = 0, wet = .5, bump = 1.25, ao = false, run = null, calm = 0, ...rest }) => {
     const m = new T.MeshStandardMaterial({ color: tint, roughness: .9, metalness: 0, ...rest });
     if (ao) m.defines = { ...m.defines, HAS_AO: 1 };
     if (!small) m.defines = { ...m.defines, RICH: 1 };
+    if (calm) m.defines = { ...m.defines, CALM: calm.toFixed(2) };
     if (run) m.defines = { ...m.defines, RUN: 1 };
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { ...run, tt: time, tC: { value: c }, tN: { value: n }, sc: { value: scale }, moss: { value: moss }, wet: { value: wet }, bmp: { value: bump } });
@@ -115,6 +118,9 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
           rc=mix(vec3(dot(rc,vec3(.3,.55,.15))),rc,.42);
           #ifdef RICH
           rc*=.5+2.2*dot(triC(tp*3.9+.2,tw),vec3(.333));
+          #endif
+          #ifdef CALM
+          rc=mix(rc,vec3(.175,.163,.15)*(.82+rc.g*1.1),CALM);
           #endif
           float damp=clamp(wet*(smoothstep(.75,.0,vW.y)*.8+smoothstep(.2,.09,broad)*.9+smoothstep(-5.,2.,vW.z)*.45),0.,1.);
           float green=moss*smoothstep(-15.,-1.,vW.z)*smoothstep(-.05,.6,gN.y+(broad-.2)*3.+rc.g*.6);
@@ -155,21 +161,25 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   };
   const add = (geo, mat, cast = false) => { const m = new T.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; };
   const dummy = new T.Object3D();
+  const strips = [], stretches = []; // only the stretch of cave round the visitor is drawn
   const many = (geo, mat, list, cast = false) => {
+    const zs = list.map((o) => o.z), lo = Math.min(...zs), hi = Math.max(...zs), still = list.length && list[0].y > -5;
+    if (still && list.length > 40 && hi - lo > 30) { const n = Math.ceil((hi - lo) / 15), part = Array.from({ length: n }, () => []); list.forEach((o) => part[Math.min(n - 1, Math.floor((o.z - lo) / (hi - lo) * n))].push(o)); return part.filter((l) => l.length).map((l) => many(geo, mat, l, cast))[0]; }
     const m = new T.InstancedMesh(geo, mat, Math.max(1, list.length)); m.count = list.length;
     list.forEach((o, i) => {
       dummy.position.set(o.x, o.y, o.z); dummy.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0, "YXZ");
       dummy.scale.set(o.sx || o.s || 1, o.sy || o.s || 1, o.sz || o.s || 1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
     });
-    m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m;
+    m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); if (still && hi - lo < 30) stretches.push([m, lo - 2, hi + 2]); return m;
   };
   const grid = (us, n, at, ao) => {
     const P = [], A = [], I = [];
     us.forEach((u) => { for (let j = 0; j <= n; j++) { const p = at(u, j / n); P.push(p.x, p.y, p.z); A.push(p.ao ?? 1); } });
     for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j, b = a + n + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); if (ao) g.setAttribute("ao", new T.Float32BufferAttribute(A, 1));
-    g.setIndex(I); g.computeVertexNormals(); return g;
+    g.setIndex(I); g.computeVertexNormals(); strips.push({ g, row: n * 6, zs: us.map((_, i) => P[(i * (n + 1) + (n >> 1)) * 3 + 2]) }); return g;
   };
+  let near2 = [];
   const pause = () => new Promise((r) => setTimeout(r)); // let the page breathe between heavy steps
 
   // ---- Cliff and tunnel as one skin of rock ----
@@ -222,17 +232,19 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = cragR(x, y, z, o); p.setXYZ(i, x * q, y * q * sy, z * q); }
     return weld(g);
   };
+  // Where the seven sit, each turned to face whoever is coming
+  const SC = 1.28, seats7 = Array.from({ length: BENDS }, (_, k) => { const d = apex(k), side = outer(k), x = bend(d) + side * (size(d)[0] - .02), z = -d, ex = bend(d - 2.9) + side * .5, ez = -(d - 2.9), y = Math.max(ground(x - side * .5, z), -.05) + .74 * SC; return { k, d, side, x, y, z, ry: Math.atan2(ex - x, ez - z) }; });
   const boulderMat = rock({ scale: .62, tint: 0xcfc4b8, moss: 1, wet: .9 });
   const det = small ? 4 : 8, shapes = [lump(det, .55, .75, 0), lump(det, .7, .6, 20), lump(det, .5, 1, 40)], piles = [[], [], []], pebbles = [];
-  for (let i = 0; i < (small ? 90 : 150); i++) {
-    const out = i < 34, z = out ? rnd(.2, 10) : -rnd(1, 52), c = out ? 0 : bend(-z), rx = out ? 7 : size(-z)[0], side = rnd() > .5 ? 1 : -1;
+  for (let i = 0; i < (small ? 130 : 230); i++) {
+    const out = i < 34, z = out ? rnd(.2, 10) : -rnd(1, LAMP_D + 7), c = out ? 0 : bend(-z), rx = out ? 7 : size(-z)[0], side = rnd() > .5 ? 1 : -1;
     const off = out ? rnd(2.7, 10) : mix(1.5, rx * 1.05, Math.sqrt(rnd())), s = out ? rnd(.2, 1.15) * clamp(off / 5, .35, 1.2) : rnd(.1, .55) * clamp(off / 2.2, .4, 1.3);
-    const x = c + side * off; if (z < -LAMP_D + 4.6 && Math.hypot(x - bend(LAMP_D), z + LAMP_D) < 4.4) continue;
+    const x = c + side * off; if (z < -LAMP_D + 4.6 && Math.hypot(x - bend(LAMP_D), z + LAMP_D) < 4.4 || seats7.some((o) => Math.hypot(o.x - x, o.z - z) < 1.25 + s)) continue;
     piles[i % 3].push({ x, y: ground(x, z) + s * .12, z, s, ry: rnd(0, 6), rx: rnd(-.3, .3) });
   }
-  for (let i = 0; i < 130; i++) { const z = rnd(-40, 8), x = (z < 0 ? bend(-z) : 0) + rnd(-2.2, 2.2); pebbles.push({ x, y: ground(x, z), z, s: rnd(.02, .085), ry: rnd(0, 6) }); }
+  for (let i = 0; i < 230; i++) { const z = rnd(-LAMP_D + 5, 8), x = (z < 0 ? bend(-z) : 0) + rnd(-2.2, 2.2); pebbles.push({ x, y: ground(x, z), z, s: rnd(.02, .085), ry: rnd(0, 6) }); }
   many(lump(2, .5, .7, 9), boulderMat, pebbles);
-  for (let i = 0, z = 4.6; z > -37; i++) { // stones standing in the stream, for the water to break on
+  for (let i = 0, z = 4.6; z > -LAMP_D + 8; i++) { // stones standing in the stream, for the water to break on
     const h = (k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, q = .15 + .2 * h(1) * h(2) + .06 * h(3);
     z -= .55 + h(4) * 1.5; const x = (z < 0 ? bend(-z) : 0) - 1.3 + (h(5) - .5) * 1.7; if (FALLS.some((f) => Math.hypot(f.x - x, f.z - z) < 1.1)) continue;
     piles[i % 3].push({ x, y: Math.max(ground(x, z) + q * .1, -q * .42), z, s: q, ry: h(6) * 6, rx: (h(7) - .5) * .5, wake: 1 });
@@ -250,12 +262,12 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   };
   const spikes = [spike(1), spike(5), spike(11)], hang = [[], [], []], drips = [];
   const spikeMat = rock({ scale: .8, tint: 0xd9cbb8, wet: 1.3, moss: .5, bump: .7 });
-  for (let i = 0; i < (small ? 150 : 270); i++) {
-    const cavern = i % 3 === 0, d = cavern ? rnd(37, 53) : rnd(.6, 37), a = Math.PI / 2 + rnd(-.85, .85), w = wall(d, a), big = Math.pow(rnd(), 2.2);
-    const clear = Math.abs(w.x - bend(d)) < 1.25 ? 2.75 : 1.5, len = Math.min(mix(.18, cavern ? 2.9 : 1.5, big), w.y - clear); if (len < .12) continue;
+  for (let i = 0; i < (small ? 230 : 420); i++) {
+    const cavern = i % 4 === 0, d = cavern ? rnd(LAMP_D - 8, LAMP_D + 8) : rnd(.6, LAMP_D - 8), a = Math.PI / 2 + rnd(-.85, .85), w = wall(d, a), big = Math.pow(rnd(), 2.2);
+    const clear = Math.abs(w.x - bend(d)) < 1.25 ? 2.75 : 1.5, len = Math.min(mix(.18, cavern ? 2.9 : 1.5, big), w.y - clear); if (len < .12 || seats7.some((o) => Math.hypot(o.x - w.x, o.z - w.z) < 1.7)) continue;
     hang[i % 3].push({ x: w.x, y: w.y + .12, z: w.z, sx: .55 + len * .62, sz: .55 + len * .62, sy: len + .12, ry: rnd(0, 6) });
     if (len > .5 && drips.length < 26) drips.push([w.x, w.y - len, w.z]);
-    if (big > .25 && (Math.abs(w.x - bend(d)) > 1.7 || d > 48) && Math.hypot(w.x - bend(LAMP_D), w.z + LAMP_D) > 4.4) {
+    if (big > .25 && (Math.abs(w.x - bend(d)) > 1.7 || d > LAMP_D + 3) && Math.hypot(w.x - bend(LAMP_D), w.z + LAMP_D) > 4.4) {
       const h = len * rnd(.35, .75); hang[(i + 1) % 3].push({ x: w.x, y: ground(w.x, w.z) - .1, z: w.z, sx: .9 + h, sz: .9 + h, sy: h, rx: Math.PI, ry: rnd(0, 6) });
     }
   }
@@ -306,7 +318,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const on = (m, layer, order) => { m.layers.set(layer); m.renderOrder = order; m.frustumCulled = false; scene.add(m); return m; };
   const landings = [0, 1, 2].map(() => new T.Vector2());
   const grab = { value: null }, mirror = { value: null }, res = { value: new T.Vector2(1, 1) }, inMirror = { value: 0 };
-  const LIT = 14, lampPos = { value: Array.from({ length: LIT }, () => new T.Vector3(0, -99, 0)) }, lampCol = { value: Array.from({ length: LIT }, () => new T.Vector3()) };
+  const LIT = 13, lampPos = { value: Array.from({ length: LIT }, () => new T.Vector3(0, -99, 0)) }, lampCol = { value: Array.from({ length: LIT }, () => new T.Vector3()) };
   // How bright the air is at a point: daylight at the mouth, fire within.
   const AIR = `uniform sampler2D tF,tP,tL,tO; vec4 cf(vec2 p){ vec4 a=texture2D(tF,p); return vec4(a.x,(a.yz-.5)*2.,a.w); } uniform vec3 lp[${LIT}], lc[${LIT}]; vec3 airLight(vec3 w){ float day=smoothstep(-8.,3.,w.z); vec3 l=vec3(0.); for(int i=0;i<${LIT};i++){ vec3 d=lp[i]-w; float q=dot(d,d); l+=lc[i]/(1.2+q)*smoothstep(64.,16.,q); }
     l=l*mix(.03+.97*smoothstep(3.9,2.2,w.y),1.,day)+vec3(.74,.9,1.)*(day*.9)+vec3(.0085,.008,.0078); return l/(1.+.42*max(l.g,l.b)); }
@@ -365,7 +377,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
 
   // ---- The stream and pools: they mirror the cave, bend what lies beneath, and carry foam ----
   {
-    const wz = []; for (let z = 14; z > -54; z -= small ? .3 : .13) wz.push(z);
+    const wz = []; for (let z = 14; z > -LAMP_D - 9; z -= small ? .3 : .13) wz.push(z);
     const stones = piles.flat().filter((o) => o.s > .16), n = small ? 56 : 120, A = [];
     const g = grid(wz, n, (z, t) => {
       const half = z > 0 ? 13 : 9, x = (z < 0 ? bend(-z) : 0) + Math.sign(t - .5) * Math.pow(Math.abs(t * 2 - 1), 1.4) * half; let rk = 0, wake = 0;
@@ -407,13 +419,13 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
           // foam rides the current, curling as it goes; webs when thin, solid white where the falls beat and behind stones
           vec2 go=vec2(s.x,s.y-t*1.05), curl=(wv(go*.21+t*.013).xy+wv(go*.47-t*.02).yx*.5)*.11; vec4 l1=texture2D(tL,go*vec2(.3,.2)+curl), l2=texture2D(tL,go*vec2(.78,.55)+curl*1.7+.31), l3=texture2D(tL,go*vec2(1.9,1.45)+curl*2.6+.63);
           float web=l1.r*.45+l2.r*.33+l3.r*.3, drift=smoothstep(.5,.85,vn(go*vec2(1.1,.3)+curl*4.)), patchy=.6+.75*vn(go*1.4+curl*6.);
-          float beat=(turb*.95+vI.w*.62+vI.y*.4+drift*.4+smoothstep(.16,.03,d)*.14+.1)*mix(patchy,1.,turb*.7), foam=smoothstep(1.06-beat*.92,1.4-beat*.92,web+(l3.g-.35)*.3)*smoothstep(.005,.05,d), air2=smoothstep(.25,1.1,beat);
+          float beat=(turb*.95+vI.w*.62+vI.y*.4+drift*.4+smoothstep(.16,.03,d)*.14+.1)*mix(patchy,1.,turb*.7), foam=smoothstep(1.06-beat*.92,1.4-beat*.92,web+(l3.g-.35)*.3)*smoothstep(.005,.05,d)*mix(.6,1.,smoothstep(-9.,0.,vW.z)), air2=smoothstep(.25,1.1,beat);
           vec3 silt=mix(vec3(1.15,.72,.52),vec3(1.),smoothstep(-9.,0.,vW.z)); under+=silt*mix(vec3(.012,.05,.052),vec3(.03,.12,.125),smoothstep(.25,.75,hh))*L*(1.-exp(-thick*1.3)); under=mix(under,silt*L*vec3(.2,.34,.36),air2*.5*smoothstep(.02,.2,d));
           // above: the cave upside down
           vec2 ru=vec2(1.-uv.x,uv.y)+vec2(-g.x,-abs(g.y)*1.3)*.13; vec3 refl=texture2D(tR,clamp(ru,.001,.999)).rgb;
           float F=.025+.975*pow(1.-nv,4.2); vec3 col=mix(under,refl,clamp(F*1.25,0.,1.));
           col+=vec3(.5,.62,.68)*smoothstep(-3.,4.,vW.z)*pow(1.-nv,3.)*(.25+.75*smoothstep(-.1,.5,g.y+b.z*.5))*.35; // open sky behind the visitor
-          float fl2=pow(dot(normalize(n+vec3(l3.r-l2.r,0.,l3.b-.35)*1.1),normalize(vec3(-.42,.66,.62)))*.5+.5,2.); col=mix(col,L*mix(vec3(.62,.73,.77),vec3(.97,1.,1.),l3.b)*(.3+.75*fl2)*(.62+.5*l3.g+.25*l2.b)*mix(.5,1.,smoothstep(-9.,0.,vW.z)),foam*(.72+.24*air2));
+          float fl2=pow(dot(normalize(n+vec3(l3.r-l2.r,0.,l3.b-.35)*1.1),normalize(vec3(-.42,.66,.62)))*.5+.5,2.); col=mix(col,L*mix(vec3(.62,.73,.77),vec3(.97,1.,1.),l3.b)*(.3+.75*fl2)*(.62+.5*l3.g+.25*l2.b)*mix(.2,1.,smoothstep(-9.,0.,vW.z)),foam*(.72+.24*air2));
           // tiny glints where a ripple catches the light
           col+=L*pow(max(0.,dot(n,normalize(normalize(vec3(-.42,.5,-.62))+v))),140.)*1.1*(1.-foam);
           gl_FragColor=vec4(col,smoothstep(-.015,.03,d));
@@ -605,7 +617,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
       braid(o, [f.x, f.y + .35, f.z + .02], s, 11.2 + i * 3, 20);
     });
     // The cavern: the tallest, down three steps into the tarn
-    const cx = lampX - 3.7, cz = lampZ - 1.8, top2 = wall(46.5, Math.PI * .68).y, K = [ledge(cx - .55, 3.1, cz - .35, 1.05, 151), ledge(cx - .35, 1.5, cz - .05, 1.2, 157), ledge(cx + .1, .25, cz + .45, 1.15, 163), ledge(cx + 1.15, 0, cz + .75, .55, 168)];
+    const cx = lampX - 3.7, cz = lampZ - 1.8, top2 = wall(LAMP_D + 1.5, Math.PI * .68).y, K = [ledge(cx - .55, 3.1, cz - .35, 1.05, 151), ledge(cx - .35, 1.5, cz - .05, 1.2, 157), ledge(cx + .1, .25, cz + .45, 1.15, 163), ledge(cx + 1.15, 0, cz + .75, .55, 168)];
     const lane = (y) => cx - .2 + .34 * Math.sin(y * 1.45 + 1), o = { id: 3, v: [0, .12], out: [.2, .9], rocks: K, lane };
     braid(o, [cx - .2, top2 + .6, cz + .02], 1, 18.3, 26, 1.45);
     const bits = [[], []]; [...FALLS.map((f, i) => [f.x + (i ? .2 : -.2), f.z + .15, 1.05]), [cx - .1, cz + .4, 1.55], [-3.9, 2, 1.7], [3.9, 2.1, 1.7]].forEach(([x, z, w], k) => { for (let i = 0; i < 13; i++) {
@@ -760,15 +772,18 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     ...[[-.045, .019], [-.38, .015]].flatMap(([h, w]) => { const [z, y] = along(h); const b = h > -.1 ? .35 : .02; return [[rod(w, w * 1.25, z + b, 10), DARK, M(0, y, (z - b) / 2, 1, 1, 1, Math.PI / 2)], [hoop(.055, .014), DARK, M(0, y, z, 1, 1, 1, lean + Math.PI / 2)], [ball(), DARK, M(0, y, .09, w * 2.1, w * 2.1, w * 1.1)], [ball(), METAL, M(0, y, .13, w * 1.5, w * 1.5, w * .8)]]; }),
     [new T.BoxGeometry(.13, .62, .05, 2, 8, 1), DARK, M(0, -.2, .03)], ...[-.47, .07].flatMap((y) => [-.04, .04].map((x) => [ball(), METAL, M(x, y, .056, .013)])),
   ]);
-  const torches = [[4, -1], [4, 1], [8.5, 1], [12.5, -1], [17, 1], [21.5, -1], [25.5, -1], [30, -1], [34, 1], [38.5, 1], [42.5, -1], [46, 1], [50.5, -1]].map(([d0, side], i) => {
+  const clear = (l) => { for (let i = 0; i < 12; i++) { const c = bend(-l.lz), X = l.lx - c, Y = l.ly - CY, R = Math.hypot(X, Y); let room = 9; for (const e of [-.5, 0, .5]) for (const q of [-.3, 0, .3]) { const v = wall(-l.lz + e, Math.atan2(Y, X) + q); room = Math.min(room, Math.hypot(v.x - c, v.y - CY) - R); } if (room > .8) break; l.lx -= X / R * .14; l.ly -= Y / R * .14; } return l; };
+  // where a torch's light stands: a little out from its flame, and at a shrine drawn towards the face it is there to show
+  const flare = (w, ry, z, y, o) => { const p = [w.x + Math.sin(ry) * (z + .85), w.y + y + .35, w.z + Math.cos(ry) * (z + .85)]; if (!o) return clear({ lx: p[0], ly: p[1], lz: p[2], k: 1 }); const c = Math.sin(o.ry), e = Math.cos(o.ry); return clear({ lx: mix(p[0], o.x + c * 1.5, .42), ly: mix(p[1], o.y + 1.05, .6), lz: mix(p[2], o.z + e * 1.5, .42), k: w.z > o.z ? 1.9 : .38 }); };
+  const torches = [[3.2, -1], [4.4, 1], ...seats7.flatMap((o) => [[o.d - 2.1, o.side, -1, o], [o.d + 2.1, o.side, 1, o]]), [14, -1], [33.2, -1], [36.1, 1], [44, 1], [64, 1], [75.5, 1], [79.3, -1], [LAMP_D + 1, 1], [LAMP_D + 5.5, -1]].sort((a, b) => a[0] - b[0]).map(([d0, side, away, for7], i) => {
     // fix each one where the rock leaves its flame room to stand
     const ry = -side * 1.2, [z, y] = along(.6); let best = null;
-    for (const dd of [0, .35, -.35, .7, -.7, 1.05, -1.05]) for (const h of [.85, .6, .35]) {
+    for (const dd of away ? [0, .3, .6, .9].map((v) => v * away) : [0, .35, -.35, .7, -.7, 1.05, -1.05]) for (const h of [.85, .6, .35]) {
       const d = d0 + dd, up = Math.asin(Math.min(.6, h / size(d)[1])), w = wall(d, side > 0 ? up : Math.PI - up), x0 = bend(d), fx = w.x + Math.sin(ry) * z, fz = w.z + Math.cos(ry) * z; let room = 9;
       for (const k of [0, .45, .9, 1.2]) for (const e of [-.35, 0, .35, .8]) for (const q of [-.12, 0, .12]) { const Y = w.y + y + k - CY, X = fx - x0, v = wall(-fz + e, Math.atan2(Y, X) + q); room = Math.min(room, Math.hypot(v.x - bend(-fz + e), v.y - CY) - Math.hypot(X, Y)); }
       const score = Math.min(room, .3) - Math.abs(dd) * .06 - (.85 - h) * .12; if (!best || score > best.score) best = { score, d, w };
     }
-    const { d, w } = best; return { x: w.x, y: w.y, z: w.z, ry, d, i, fx: w.x + Math.sin(ry) * z, fy: w.y + y, fz: w.z + Math.cos(ry) * z, nx: Math.sin(ry), nz: Math.cos(ry) };
+    const { d, w } = best; return { x: w.x, y: w.y, z: w.z, ry, d, i, fx: w.x + Math.sin(ry) * z, fy: w.y + y, fz: w.z + Math.cos(ry) * z, nx: Math.sin(ry), nz: Math.cos(ry), ...flare(w, ry, z, y, for7) };
   });
   const bronze = new T.MeshStandardMaterial({ vertexColors: true, roughness: .46, metalness: .8, envMap, envMapIntensity: .4 });
   bronze.onBeforeCompile = (s) => { // hammered, sooted towards the fire, its lip lit by the flame it holds
@@ -824,7 +839,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   bats.receiveShadow = moths.receiveShadow = false; // they move, the stored shadows do not
   const fly = Array.from({ length: BATS }, (_, i) => ({ a: rnd(0, 6.3), r: rnd(1.6, 4.6), h: rnd(3.4, 5.4), v: rnd(.5, .9) * (i % 2 ? 1 : -1), o: rnd(0, 1.3), x: rnd(-1.1, 1.1), y: rnd(-.35, .9), home: i < 6 }));
   // Roosting bats
-  const roost = []; for (let i = 0; i < 26; i++) { const w = wall([11.5, 22, 26, 31][i % 4] + rnd(-.5, .5), Math.PI / 2 + [.35, -.4, .5, -.3][i % 4] + rnd(-.13, .13)); roost.push({ x: w.x, y: w.y - .02, z: w.z, s: rnd(.8, 1.15), ry: rnd(0, 6) }); }
+  const roost = []; for (let i = 0; i < 26; i++) { const w = wall([13.5, 33.5, 43, 62.5][i % 4] + rnd(-.5, .5), Math.PI / 2 + [.35, -.4, .5, -.3][i % 4] + rnd(-.13, .13)); roost.push({ x: w.x, y: w.y - .02, z: w.z, s: rnd(.8, 1.15), ry: rnd(0, 6) }); }
   many(merge([[ball(), 0x1f1512, M(0, -.11, 0, .045, .1, .035)], [ball(), 0x4a3222, M(0, -.17, .012, .03, .05, .03)], [ball(), 0x54392a, M(0, -.225, .012, .026)], [ear(), 0x1f1512, M(.016, -.255, .01, 1, 1, 1, Math.PI)], [ear(), 0x1f1512, M(-.016, -.255, .01, 1, 1, 1, Math.PI)]]), new T.MeshStandardMaterial({ vertexColors: true, roughness: .75 }), roost);
   // Frogs by the water, with blotched skin
   const G1 = 0x4a4522, G2 = 0x80744a, G3 = 0x332f17;
@@ -832,11 +847,11 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     ...[-1, 1].flatMap((s) => [[ball(), G1, M(s * .03, .118, -.068, .0165)], [ball(), 0x0a0804, M(s * .038, .12, -.076, .0115)], [ball(), G3, M(s * .062, .036, .045, .022, .027, .052, 0, s * .5)], [ball(), G1, M(s * .078, .014, .03, .012, .011, .05, 0, s * -.5)],
       [ball(), G1, M(s * .048, .032, -.055, .0115, .034, .0115, .3, 0, s * .35)], [ball(), G1, M(s * .06, .006, -.075, .019, .005, .022)], [ball(), G1, M(s * .07, .006, -.005, .016, .005, .034, 0, s * .4)]])]);
   { const p = frogGeo.attributes.position, c = frogGeo.attributes.color; for (let i = 0; i < p.count; i++) { const k = .5 + smooth(noise(p.getX(i) * 45, p.getY(i) * 45, p.getZ(i) * 45) * 2.2 + .5) * .75; c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); } }
-  const seats = [[1.75, 3.1, 2.6], [-2.1, -4.2, 1], [1.25, -12.2, 3.4], [-1.5, -21.5, .6], [lampX - 1.9, lampZ + 1.9, 2.6]].map(([x, z, ry]) => ({ x, y: Math.max(ground(x, z), 0) + .02, z, sx: .24, sy: .16, sz: .22, ry }));
+  const seats = [[1.75, 3.1, 2.6], [bend(4.2) - 1.9, -4.2, 1], [bend(13) + 1, -13, 3.4], [bend(43) - 1.8, -43, .6], [lampX - 1.9, lampZ + 1.9, 2.6]].map(([x, z, ry]) => ({ x, y: Math.max(ground(x, z), 0) + .02, z, sx: .24, sy: .16, sz: .22, ry }));
   many(shapes[1], boulderMat, seats);
   const frogs = seats.map((o) => { const m = add(frogGeo, new T.MeshStandardMaterial({ vertexColors: true, roughness: .42 })); m.receiveShadow = false; m.position.set(o.x, o.y + .085, o.z); m.rotation.y = o.ry; m.userData = { y: o.y + .085, p: rnd(0, 9) }; return m; });
   // A black cobra, coiled on a stone at the edge of the firelight, hood half raised
-  const DEN = 22.4, snake = { x: bend(DEN) + 1.5, z: -DEN }, denY = Math.max(ground(snake.x, snake.z), 0) + .42;
+  const DEN = 34.6, snake = { x: bend(DEN) + 1.2, z: -DEN }, denY = Math.max(ground(snake.x, snake.z), 0) + .42;
   many(plinth, boulderMat, [{ x: snake.x + .12, y: denY - .42 * .78, z: snake.z - .05, s: .78, ry: 1.1 }, { x: snake.x + .75, y: denY - .5, z: snake.z - .5, s: .9, ry: 4 }], true);
   {
     const V = (x, y, z) => new T.Vector3(x, y, z), line = [], turns = 2.65;
@@ -868,19 +883,40 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
         .replace("#include <aomap_fragment>", "reflectedLight.directDiffuse*=lum; reflectedLight.directSpecular*=lum*mix(1.4,.5,vRise);"); };
     const cobra = add(g, m, true); cobra.position.set(snake.x - .08, denY - .008, snake.z + .06); cobra.rotation.y = -.5; cobra.scale.setScalar(1.3);
   }
+  // ---- The seven rishis: one at every bend, carved from the cave's own stone ----
+  if (window.makeRishis) {
+    const K = makeRishis(T, small), stone = rock({ scale: 1.15, tint: 0xd9d6d0, moss: 0, wet: .12, bump: .42, ao: true, calm: .45 }), figureStone = rock({ scale: 1.6, tint: 0xe6e2da, moss: 0, wet: .05, bump: .2, ao: true, calm: .82, roughness: .5 }), base = K.shrine(); stone.color.multiplyScalar(1.15); figureStone.color.multiplyScalar(1.6);
+    try { await Promise.race([Promise.all([document.fonts.load("80px Ramaraja", "క"), document.fonts.load("80px 'Noto Sans Telugu'", "క")]), new Promise((ok) => setTimeout(ok, 2500))]); } catch { /* a system face will do */ }
+    const slab = new T.PlaneGeometry(.985, .288);
+    const raise = async (o) => {
+      const at = new T.Group(); at.position.set(o.x, o.y, o.z); at.rotation.y = o.ry; at.scale.setScalar(SC); scene.add(at);
+      const set = (g, m, cast) => { const e = new T.Mesh(g, m); e.castShadow = cast; e.receiveShadow = true; at.add(e); return e; };
+      set(base, stone, true);
+      const tex = K.plaque(K.RISHIS[o.k]), m = new T.MeshStandardMaterial({ color: 0xffffff, map: wc, roughness: .8, metalness: 0, envMap, envMapIntensity: .5 });
+      m.onBeforeCompile = (s) => { // letters cut by a chisel, a little old gold still in them
+        s.uniforms.cutT = { value: tex }; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vC; varying vec3 vT;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvC=uv; vT=normalMatrix*vec3(1.,0.,0.);");
+        s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vC; varying vec3 vT; uniform sampler2D cutT;")
+          .replace("#include <map_fragment>", "vec4 ct=texture2D(cutT,vC); vec3 sa=texture2D(map,vC*vec2(1.1,.33)+.13).rgb, sb=texture2D(map,vC*vec2(3.7,1.1)).rgb; float worn=smoothstep(.1,.32,dot(sb,vec3(.4))); diffuseColor.rgb=mix(vec3(dot(sa,vec3(.33))),sa,.45)*(.55+1.6*sb.g)*.8*(1.-.55*ct.a*(1.-ct.b)); float gilt=smoothstep(.35,.8,ct.b)*(.55+.45*worn); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.6,.2),gilt);")
+          .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.78,.36,gilt);").replace("#include <metalnessmap_fragment>", "float metalnessFactor=gilt*.72;")
+          .replace("#include <normal_fragment_maps>", "{ vec2 cn=(ct.xy*2.-1.)*1.5+(sb.rg-.16)*.5; vec3 tx=normalize(vT); normal=normalize(normal+tx*cn.x+cross(normal,tx)*cn.y); }"); };
+      m.customProgramCacheKey = () => "plaque"; set(slab, m, false).position.set(0, -.405, .3335);
+      const body = set(await K.figure(K.RISHIS[o.k]), figureStone, true); near2.forEach((n) => { if (n.of) n.l.shadow.needsUpdate = gl.shadowMap.needsUpdate = true; }); stretches.push([at, o.z - 1.5, o.z + 1.5]); return body;
+    };
+    seats7.forEach((o) => { raise(o).catch((e) => console.info("rishi", e && e.message)); });
+  }
   // Spiders on their threads
   const leg = (s, k) => new T.TubeGeometry(new T.CatmullRomCurve3([[.012 * s, 0, 0], [.05 * s, .035, (k - 1.5) * .022], [.085 * s, .012, (k - 1.5) * .042], [.1 * s, -.045, (k - 1.5) * .055]].map((p) => new T.Vector3(...p))), 8, .0028, 5);
   const spiderGeo = merge([[ball(), 0x1b1410, M(0, .005, .035, .026, .023, .034)], [ball(), 0x33261c, M(0, 0, -.012, .016, .013, .018)], ...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((k) => [leg(s, k), 0x2a1f17]))]);
-  const spiders = [[8.2, 1.95], [18, 1.15], [30.5, 1.9]].map(([d, a], i) => {
+  const spiders = [[13, 1.95], [33.5, 1.15], [62, 1.9]].map(([d, a], i) => {
     const w = wall(d, a), m = add(spiderGeo, new T.MeshStandardMaterial({ vertexColors: true, roughness: .5 })), line = add(new T.CylinderGeometry(.0016, .0016, 1, 4).translate(0, -.5, 0), new T.MeshBasicMaterial({ color: 0x6f6a62, transparent: true, opacity: .4 }));
     line.position.set(w.x, w.y, w.z); m.position.copy(line.position); m.rotation.x = Math.PI / 2; m.scale.setScalar(1.2); return { m, line, y: w.y, p: i * 2.1 };
   });
   // Fireflies
-  cloud(pts(small ? 46 : 90, (i, a, b, p) => { const z = i % 4 ? -rnd(1, 40) : rnd(0, 7); p.set([(z < 0 ? bend(-z) : 0) + rnd(-2.6, 2.6) * (z > 0 ? 2 : 1), rnd(.4, 2.6), z], i * 3); a.set([rnd(0, 6), rnd(.4, 1), rnd(.5, 1.1), 0], i * 4); }),
+  cloud(pts(small ? 70 : 140, (i, a, b, p) => { const z = i % 4 ? -rnd(1, LAMP_D - 6) : rnd(0, 7); p.set([(z < 0 ? bend(-z) : 0) + rnd(-2.6, 2.6) * (z > 0 ? 2 : 1), rnd(.4, 2.6), z], i * 3); a.set([rnd(0, 6), rnd(.4, 1), rnd(.5, 1.1), 0], i * 4); }),
     "uniform float t,px; attribute vec4 a,b; varying float o; void main(){ vec3 q=position+vec3(sin(t*.31*a.y+a.x*3.),sin(t*.43+a.x*5.)*.5,cos(t*.27+a.x*2.))*.7; vec4 c=modelViewMatrix*vec4(q,1.); o=pow(max(0.,sin(t*a.y*1.3+a.x*4.)),3.)*smoothstep(.4,1.5,-c.z); gl_PointSize=px*a.z*2.2/-c.z; gl_Position=projectionMatrix*c; }",
     "varying float o; void main(){ float e=max(0.,1.-length(gl_PointCoord-.5)*2.); gl_FragColor=vec4(vec3(.75,1.,.28)*(pow(e,8.)*3.+e*e*.12)*o,1.); }", true);
   // Dust in lamplight
-  cloud(pts(small ? 120 : 300, (i, a, b, p) => { const z = -rnd(3, 52); p.set([bend(-z) + rnd(-3, 3), rnd(.2, 4), z], i * 3); a.set([rnd(0, 6), rnd(.5, 1), rnd(.3, 1), 0], i * 4); }),
+  cloud(pts(small ? 190 : 480, (i, a, b, p) => { const z = -rnd(3, LAMP_D + 7); p.set([bend(-z) + rnd(-3, 3), rnd(.2, 4), z], i * 3); a.set([rnd(0, 6), rnd(.5, 1), rnd(.3, 1), 0], i * 4); }),
     "uniform float t,px; attribute vec4 a,b; varying float o; void main(){ vec3 q=position+vec3(sin(t*.2+a.x*3.)*.25,sin(t*.16+a.x*5.)*.2,0.); vec4 c=modelViewMatrix*vec4(q,1.); o=smoothstep(.4,1.8,-c.z)*smoothstep(9.,3.,-c.z); gl_PointSize=px*a.z*.7/-c.z; gl_Position=projectionMatrix*c; }",
     "varying float o; void main(){ gl_FragColor=vec4(vec3(1.,.72,.42)*smoothstep(.5,0.,length(gl_PointCoord-.5))*o*.28,1.); }", true);
   await pause();
@@ -890,9 +926,9 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const sun = new T.SpotLight(0xe4eff2, 4.8, 62, .62, .9, 0); sun.castShadow = true; sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
   sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true; sun.shadow.camera.near = 1; sun.shadow.camera.far = 60; sun.shadow.bias = -.0015; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
   const lampLight = new T.PointLight(0xffc684, 50, 30, 1.6); lampLight.position.set(lampX, LY + 2, lampZ); scene.add(lampLight);
-  const pool = torches.map(() => { const l = new T.PointLight(0xffba7c, 11, 7.6, 1.9); scene.add(l); return l; });
+  const pool = Array.from({ length: LIT - 1 }, () => { const l = new T.PointLight(0xffba7c, 11, 7.6, 1.9); scene.add(l); return l; });
   // The two nearest flames throw true shadows: each takes over from its torch as the visitor comes close
-  const near2 = small ? [] : [0, 1].map(() => { const l = new T.PointLight(0xffba7c, 0, 7.6, 1.9); l.castShadow = true; l.shadow.mapSize.set(768, 768); l.shadow.camera.near = .12; l.shadow.bias = -.014; l.shadow.normalBias = 0; l.shadow.radius = 2.2; l.shadow.autoUpdate = false; scene.add(l); return { l, of: null }; });
+  near2 = small ? [] : [0, 1].map(() => { const l = new T.PointLight(0xffba7c, 0, 7.6, 1.9); l.castShadow = true; l.shadow.mapSize.set(768, 768); l.shadow.camera.near = .12; l.shadow.bias = -.014; l.shadow.normalBias = 0; l.shadow.radius = 2.2; l.shadow.autoUpdate = false; scene.add(l); return { l, of: null }; });
   scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); });
   sun.position.set(-9, 17, 21); sun.target.position.set(.5, 2, -2);
   gl.shadowMap.needsUpdate = true;
@@ -927,7 +963,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const soften = (x, y) => { blur.uniforms.a.value = x.texture; blur.uniforms.s.value.set(1 / x.width, 0); run(blur, y); blur.uniforms.a.value = y.texture; blur.uniforms.s.value.set(0, 1 / x.height); run(blur, x); };
 
   // ---- The walk ----
-  const sights = [...FALLS.map((f) => [-f.z, f.x, 1.75, f.z + .2, .3]), [DEN, snake.x, denY + .3, snake.z, .26]]; let seeing = 0, pace = 0, lastZ = null;
+  const sights = [...seats7.map((o) => [o.d + .75, o.x, o.y + .28 * SC, o.z, .86]), ...FALLS.map((f) => [-f.z, f.x, 1.75, f.z + .2, .3]), [DEN, snake.x, denY + .3, snake.z, .26]]; let seeing = 0, pace = 0, lastZ = null;
   let W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, wasZ = 99;
   const look = new T.Vector3(), under = new T.PerspectiveCamera(), fwd = new T.Vector3(), clipAt = new T.Plane(), clip4 = new T.Vector4(), q4 = new T.Vector4();
   under.layers.set(0); under.layers.enable(1);
@@ -960,40 +996,44 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
       const dt = Math.min(.1, (t - last) / 1000) || 0; last = t; const s = t / 1000; time.value = s % 4000;
       q = q === null ? p : q + (p - q) * (1 - Math.exp(-dt * 4.2)); // a body has weight: it takes a moment to start and to stop
       sx += (mx - sx) * (1 - Math.exp(-dt * 3)); sy += (my - sy) * (1 - Math.exp(-dt * 3));
-      const near = tall ? 3.9 : 3.2, go = clamp(q / .82), d = near + (start - lampZ - near) * Math.pow(1 - go, 1.1);
-      const here = smooth((q - .72) / .13), turn = smooth((q - .76) / .2) * .95 + here * Math.sin(s * .25) * .05;
+      const near = tall ? 3.9 : 3.2, go = clamp(q / .82), u0 = start - (start - lampZ - near) * (1 - Math.pow(1 - go, 1.1)), U = -u0, d = u0 - lampZ - .95 * Math.sin((U - 1.3) * Math.PI / 5) * smooth((U - 1) / 4) * smooth((75 - U) / 5); // the step slows before each rishi
+     
+      const here = smooth((q - .745) / .11), turn = smooth((q - .76) / .2) * .95 + here * Math.sin(s * .25) * .05;
       const z = lampZ + Math.cos(turn) * d, dep = -z, c = dep > 0 ? bend(Math.min(dep, LAMP_D)) : 0;
       const step = d * 2.6, inside = smooth((dep + 1) / 5) * (1 - here), stoop = dep > 0 ? smooth((3.35 - size(Math.min(dep, END))[1]) / .6) * .17 * inside : 0;
       const walkY = eyeAt(z) + 1.6 - stoop - Math.pow(Math.abs(Math.cos(step)), 1.6) * .046 * (1 - here) + Math.sin(s * 1.25) * .007 + noise(s * .4, 3, 1) * .016 * inside;
-      cam.position.set(mix(c + Math.sin(step) * .042 + noise(s * .33, 7, 2) * .03 * inside + noise(dep * .22, 4, 9) * .42 * inside, lampX + Math.sin(turn) * d, here) + sx * .2, mix(walkY, 2.05, here) - sy * .12, z);
+      cam.position.set(mix(c + Math.sin(step) * .042 + noise(s * .33, 7, 2) * .03 * inside + noise(dep * .22, 4, 9) * .25 * inside, lampX + Math.sin(turn) * d, here) + sx * .2, mix(walkY, 2.05, here) - sy * .12, z);
       const az = z - 4.5, ac = az < 0 ? bend(Math.min(-az, LAMP_D)) : 0;
-      look.set(mix(ac, lampX, Math.max(here, smooth((dep - 33) / 6))) + sx * .25, mix(1.75 + .75 * smooth((z - 1) / 8), LY + 1.12, here) - sy * .1, mix(az, lampZ, here));
+      const lean7 = seats7.reduce((v, o) => v + o.side * .62 * Math.exp(-Math.pow((dep - o.d + 2.6) / 2, 2)), 0); cam.position.x += lean7;
+      look.set(mix(ac, lampX, Math.max(here, smooth((dep - LAMP_D + 12) / 6))) + sx * .25, mix(1.75 + .75 * smooth((z - 1) / 8), LY + 1.12, here) - sy * .1, mix(az, lampZ, here));
       // The eye goes where a walker's would: along the ground in low places, aside to the water as it is passed, never quite still
       look.y -= stoop * 1.1; look.x += (noise(s * .21, 1, 5) * .3 + noise(dep * .35, 8, 2) * .5) * inside; look.y += (noise(s * .26, 6, 3) * .16 - .12) * inside;
-      for (const [at, X, Y, Z, k] of sights) { const w = Math.exp(-Math.pow((dep - at + 3.3) / 1.75, 2)) * k * (tall ? .7 : 1) * (1 - here); look.x += (X - look.x) * w; look.y += (Y - look.y) * w; look.z += (Z - look.z) * w; } cam.lookAt(look);
+      for (const [at, X, Y, Z, k] of sights) { const w = Math.exp(-Math.pow((dep - at + 3.3) / 1.75, 2)) * (k > .8 ? tall ? 1 : k : k * (tall ? .7 : 1)) * (1 - here); look.x += (X - look.x) * w; look.y += (Y - look.y) * w; look.z += (Z - look.z) * w; } cam.lookAt(look);
       cam.rotateZ((Math.sin(step) * .0065 + noise(s * .3, 2, 8) * .008 * inside) * (1 - here));
       pace += (Math.abs(z - (lastZ ?? z)) / Math.max(dt, .004) - pace) * (1 - Math.exp(-dt * 5)); lastZ = z; // standing still, the eye opens to the dark and finds what it missed
       seeing = clamp(seeing + (pace < .3 ? .34 : -1.1) * dt);
       const ox = tall ? 0 : .205 * (1 - ease), oy = tall ? .2 * (1 - ease) : .03 * (1 - ease); cam.setViewOffset(W, H, -ox * W, -oy * H, W, H);
 
       // Eyes adjust: bright mist outside, deep dark within, gold at the lamp
-      const dark = smooth((dep + 9) / 8), gold = smooth((dep - 20) / 22);
+      const dark = smooth((dep + 9) / 8), gold = smooth((dep - LAMP_D + 25) / 22);
       air.copy(airOut).lerp(airIn, dark).lerp(airLamp, gold); scene.fog.color.copy(air); scene.fog.density = mix(mix(.03, .055, dark), .022, gold);
       gl.toneMappingExposure = mix(mix(1.15, 1.5, dark), 1.12, gold) * (1 + .3 * seeing * dark * (1 - here)); sky.intensity = 1.9 * (1 + 1.8 * seeing * dark);
       const fl = .5 * Math.sin(s * 7.7) + .3 * Math.sin(s * 17.3) + .2 * Math.sin(s * 29);
       lampLight.intensity = 50 * (1 + .06 * fl);
-      torches.forEach((o, i) => { // every torch burns from the first step to the last; only its flame moves the light
-        const l = pool[i], g = Math.sin(s * 11 + o.i * 2) * .5 + Math.sin(s * 23.7 + o.i * 5) * .3 + Math.sin(s * 5.3 + o.i) * .4;
-        l.position.set(o.fx + o.nx * .75 + g * .03, o.fy + .35 + g * .03, o.fz + o.nz * .75); l.intensity = 11 * (1 + .15 * g + .1 * noise(s * 2.3, o.i, 4));
-      });
+      // every torch burns from the first step to the last; those round the far bends, out of sight, lend their lamp to nearer ones
+      let first = torches.findIndex((o) => o.d > dep - 9); if (first < 0) first = torches.length; first = Math.min(first, torches.length - pool.length);
+      for (let j = first; j < first + pool.length; j++) {
+        const o = torches[j], l = pool[j % pool.length], g = Math.sin(s * 11 + o.i * 2) * .5 + Math.sin(s * 23.7 + o.i * 5) * .3 + Math.sin(s * 5.3 + o.i) * .4; o.lamp = l;
+        l.position.set(o.lx + g * .03, o.ly + g * .03, o.lz); l.intensity = 11 * o.k * (1 + .15 * g + .1 * noise(s * 2.3, o.i, 4));
+      }
       if (near2.length) {
         const by = torches.map((o) => [Math.abs(o.d - dep - 2.4) + (o.nx > 0 ? .01 : 0), o]).sort((a, b) => a[0] - b[0]), two = [by[0][1], by[1][1]];
-        near2.forEach((n) => { if (!two.includes(n.of)) n.of = null; }); two.forEach((o) => { if (near2.some((n) => n.of === o)) return; const n = near2.find((k) => !k.of); n.of = o; n.l.position.set(o.fx + o.nx * .75, o.fy + .35, o.fz + o.nz * .75); n.l.shadow.needsUpdate = gl.shadowMap.needsUpdate = true; });
-        near2.forEach((n) => { const k = pool[n.of.i], w = smooth((by[2][0] - by.find((e) => e[1] === n.of)[0]) / 1.6); n.l.intensity = k.intensity * w; n.w = w; });
+        near2.forEach((n) => { if (!two.includes(n.of)) n.of = null; }); two.forEach((o) => { if (near2.some((n) => n.of === o)) return; const n = near2.find((k) => !k.of); n.of = o; n.l.position.set(o.lx, o.ly, o.lz); n.l.shadow.needsUpdate = gl.shadowMap.needsUpdate = true; });
+        near2.forEach((n) => { const k = n.of.lamp, w = smooth((by[2][0] - by.find((e) => e[1] === n.of)[0]) / 1.6); n.l.intensity = k.intensity * w; n.w = w; });
       }
 
       // Bats: some circle the cavern; the rest burst past the visitor near the first bend
-      const zone = dep > 9 && dep < 17; if (zone && !wasNear) startled = s; wasNear = zone;
+      const zone = dep > 11.5 && dep < 19; if (zone && !wasNear) startled = s; wasNear = zone;
       fly.forEach((b, i) => {
         if (b.home) { const a = b.a + s * b.v; dummy.position.set(lampX + Math.sin(a) * b.r, b.h + Math.sin(s * 1.3 + b.a) * .4, lampZ + Math.cos(a) * b.r * .8); dummy.rotation.set(0, a + (b.v > 0 ? -1 : 1) * Math.PI / 2, b.v > 0 ? .35 : -.35, "YXZ"); }
         else {
@@ -1012,11 +1052,14 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
 
       // The water needs to know where the fires are
       pool.forEach((l, i) => { lampPos.value[i].copy(l.position); lampCol.value[i].set(1, .7, .42).multiplyScalar(l.intensity * .13); });
-      near2.forEach((n) => { pool[n.of.i].intensity *= 1 - n.w; });
-      lampPos.value[13].copy(lampLight.position); lampCol.value[13].set(1, .62, .3).multiplyScalar(lampLight.intensity * .035);
+      near2.forEach((n) => { n.of.lamp.intensity *= 1 - n.w; });
+      lampPos.value[LIT - 1].copy(lampLight.position); lampCol.value[LIT - 1].set(1, .62, .3).multiplyScalar(lampLight.intensity * .035);
       // Walking through the fall soaks the view; it dries over the next few steps
       const under2 = Math.exp(-Math.pow((z - 2.3) / .75, 2)) * smooth(Math.abs(z - wasZ) / Math.max(dt, .004) / .5); wasZ = z; soaked.value = Math.max(under2, soaked.value * Math.exp(-dt / 3.2)); shape.value = W / H;
 
+      const back = z + 9, ahead = z - (z > 2 ? 30 : 34);
+      for (const q of strips) { let a = 0, b = q.zs.length - 1; while (a < b && q.zs[a] > back) a++; while (b > a && q.zs[b] < ahead) b--; a = Math.max(0, a - 1); b = Math.min(q.zs.length - 1, b + 1); q.g.setDrawRange(a * q.row, (b - a) * q.row); }
+      for (const [o, lo, hi] of stretches) o.visible = lo < back && hi > ahead;
       const tri = () => { triangles += gl.info.render.triangles; calls += gl.info.render.calls; }; let triangles = 0, calls = 0;
       drawMirror(ox, oy); tri();
       cam.layers.set(0); gl.setRenderTarget(full); gl.render(scene, cam); tri(); // solid things
@@ -1031,6 +1074,8 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     stop() { gl.dispose(); },
   };
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); api.lost = true; });
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry || strips.some((q) => q.g === o.geometry) || !o.geometry.attributes.position || (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) < 5000) return; const b = new T.Box3().setFromObject(o); stretches.push([o, b.min.z, b.max.z]); });
   // Prepare every shader in the background, so the page never stalls when the cave appears
   try { gl.setRenderTarget(full); await gl.compileAsync(scene, cam); } catch (e) { /* they are prepared at first sight instead */ } gl.setRenderTarget(null);
   return api;
