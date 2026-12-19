@@ -329,6 +329,15 @@ window.makeCave = async (canvas, small) => {
         float ropes(vec2 p,float n,float k){ float x=p.x*n,i=floor(x),s=0.; for(int j=-2;j<=2;j++){ float c=i+float(j),id=mod(c,n)+k; float mid=c+.5+(w1(p.y,5.,id)-.5)*1.5+(w1(p.y,14.,id+50.)-.5)*.5, w=(.2+.3*h1(vec2(id,9.)))*(.45+1.1*w1(p.y,9.,id+99.)); float d=(x-mid)/w; s+=pow(sqrt(max(0.,1.-d*d))*w*2.,3.); } return pow(s,.3333); }
         float H(vec2 p){ p.x+=(w1(p.y,4.,3.)-.5)*.05; return ropes(p,7.,0.)*.74+ropes(p,16.,200.)*.26+ropes(p,35.,400.)*.035; }
         void main(){ float e=1./900.,h=H(u); vec2 g=vec2(H(u+vec2(e,0.))-H(u-vec2(e,0.)),H(u+vec2(0.,e))-H(u-vec2(0.,e)))/(2.*e)*vec2(.11,.11); g/=1.+abs(g); gl_FragColor=vec4(clamp(h,0.,1.),g*.5+.5,1.); }`);
+  // Broken water: round swellings of every size, untwisted [height, slope x, slope y, torn net]
+  const burst = bake(`varying vec2 u; vec2 h2(vec2 p,vec2 n){ p=mod(p,n)+n*.37; vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
+        vec2 cel(vec2 p,vec2 n){ vec2 i=floor(p),f=fract(p); float d=9.,e=9.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y),o=g+h2(i+g,n)-f; float q=dot(o,o); if(q<d){ e=d; d=q; } else e=min(e,q); } return vec2(sqrt(d),sqrt(e)); }
+        float vp(vec2 p,vec2 n){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i,n).x,h2(i+vec2(1,0),n).x,f.x),mix(h2(i+vec2(0,1),n).x,h2(i+vec2(1,1),n).x,f.x),f.y); }
+        float B(vec2 u,vec2 n,float o){ float d=cel(u*n+o,n).x; return exp(-d*d*3.2); }
+        float H(vec2 u){ return .42*B(u,vec2(6.,8.),0.)+.27*B(u,vec2(13.,17.),.3)+.2*B(u,vec2(27.,34.),.6)+.11*B(u,vec2(55.,66.),.1); }
+        void main(){ float e=1./900.; vec2 g=vec2(H(u+vec2(e,0.))-H(u-vec2(e,0.)),H(u+vec2(0.,e))-H(u-vec2(0.,e)))/(2.*e); g*=.075; g/=1.+length(g)*.6;
+          vec2 a=cel(u*vec2(9.,13.),vec2(9.,13.)), b=cel(u*vec2(22.,30.)+.4,vec2(22.,30.)); float m=vp(u*vec2(7.,9.),vec2(7.,9.)), k=vp(u*vec2(16.,21.),vec2(16.,21.));
+          float net=(1.-smoothstep(.0,.34,a.y-a.x))*smoothstep(.25,.7,m)*.65+(1.-smoothstep(0.,.36,b.y-b.x))*smoothstep(.3,.75,k)*.55; gl_FragColor=vec4(clamp(H(u)*1.15,0.,1.),clamp(g*.5+.5,0.,1.),clamp(net,0.,1.)); }`);
   const lightU = { lp: lampPos, lc: lampCol, tF: { value: churn }, tP: { value: plume }, tL: { value: lace }, tO: { value: pour } };
 
   // Ripples: many small waves added together, made once, tiling without a seam.
@@ -451,6 +460,7 @@ window.makeCave = async (canvas, small) => {
       const u = j / cols, wide = (u - .5) * 1.5 + .5, laneX = mix(o.a[0], o.b[0], wide) + noise(u * 9, o.seed, 8) * .35, laneZ = mix(o.a[2], o.b[2], wide) + 1.15; let x = mix(o.a[0], o.b[0], u), y = mix(o.a[1], o.b[1], u), z = mix(o.a[2], o.b[2], u) + noise(u * 2.5, o.seed, 2) * .16;
       let vx = o.v[0] + noise(u * 2.5, o.seed, 5) * .16 + (u - .5) * (o.fan || 0), vy = -.5, vz = o.v[1] + noise(u * 2.5, 9, o.seed) * .22, con = 0, imp = 0, n = 0; if (o.rim) [x, y, z, vx, vy, vz] = o.rim(u); let free = { x, y, z, vx, vy, vz, n: 0 };
       const path = [[x, y, z, 0, 0, 0]]; let far = 0;
+      if (o.over) { path.length = 0; [...o.over(u), [x, y, z]].forEach((w, i, l) => { if (i) far += Math.hypot(w[0] - l[i - 1][0], w[1] - l[i - 1][1], w[2] - l[i - 1][2]); path.push([...w, 1 - i / 14, 0, far]); }); }
       for (; n < 430 && y > -.08; n++) {
         vy -= 9.8 * DT; x += vx * DT; y += vy * DT; z += vz * DT; let hit = 0, touch = false;
         for (const r of o.rocks) {
@@ -478,7 +488,41 @@ window.makeCave = async (canvas, small) => {
     }); }
     for (let i = 0; i < ROWS2; i++) for (let j = 0; j < cols; j++) { const a = i * (cols + 1) + j, b = a + cols + 1, far2 = (p, q) => Math.hypot(P[p * 3] - P[q * 3], P[p * 3 + 1] - P[q * 3 + 1], P[p * 3 + 2] - P[q * 3 + 2]) > Math.max(.3, gap * 5); if (far2(a, a + 1) || far2(b, b + 1)) continue; I.push(a, b, a + 1, b, b + 1, a + 1); }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("a", new T.Float32BufferAttribute(A, 4)); g.setAttribute("b", new T.Float32BufferAttribute(B, 2)); g.setIndex(I); g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.ShaderMaterial({
+    const mouth = !o.id; // the two falls at the entrance have water of their own
+    const m = new T.Mesh(g, mouth ? new T.ShaderMaterial({
+      uniforms: { t: time, tG: grab, tB: { value: burst }, res, mir: inMirror, lip: { value: o.rim ? o.beaten ? 1.4 : 0 : -9 }, ...lightU, flux: { value: o.flux }, mid: { value: cols * gap * (o.rim ? 1.9 : 1) / 2 + o.seed * 7.3 } }, transparent: true, depthWrite: false, side: T.DoubleSide,
+      vertexShader: `uniform float t,flux,lip; attribute vec4 a; attribute vec2 b; varying vec4 A; varying vec2 B; varying vec3 vW,vN; ${N2}
+        void main(){ A=a; B=b; vN=normal; float g=sqrt(a.y+(lip<-1.?5.:1.1))*2.6-t*5.2, loose=(1.-.7*a.z)*smoothstep(.3,3.,a.y), side=1.-smoothstep(0.,.7,b.x); vec3 p=position; p.z+=(1.-(1.-b.x)*(1.-b.x))*.38*step(.8,flux); // heaves and frays as it drops
+          p.z+=((vn(vec2(a.x*1.3,g*.7))-.5)*.34+(vn(vec2(a.x*3.7,g*1.9))-.5)*.17+(vn(vec2(a.x*9.,g*4.2))-.5)*.07)*loose;
+          p.x+=((vn(vec2(a.x*.8,g*.55+9.))-.5)*.2+(vn(vec2(a.x*2.6+4.,g*1.7))-.5)*(.1+.3*side))*loose; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+      fragmentShader: `uniform float t,mir,flux,lip,mid; uniform vec2 res; uniform sampler2D tG,tB; varying vec4 A; varying vec2 B; varying vec3 vW,vN; ${N2} ${AIR}
+        vec4 bf(vec2 p){ vec4 a=texture2D(tB,p); return vec4(a.x,(a.yz-.5)*2.,a.w); }
+        void main(){
+          vec3 eye=cameraPosition-vW; float dist=length(eye); vec3 v=eye/dist, n=normalize(vN); if(dot(n,v)<0.) n=-n; n=normalize(n+v*.35);
+          float round=(1.-B.x)*(1.-B.x)*sign(A.x-mid); n=normalize(n+vec3(round*.9,0.,0.));
+          float far=A.y, g=sqrt(far+(lip<-1.?5.:1.1))*2.6, /* already falling fast when it comes into view */ go=t*5.2, slide=A.z, hit=A.w, thinSheet=step(flux,.8), apron=step(-1.,lip);
+          // layers of round, broken swells riding down at slightly different speeds
+          vec2 p=vec2(A.x,(g-go)*1.1), w=(vec2(vn(p*.9),vn(p*.9+7.))-.5)*.22, q=p+w;
+          vec4 n0=bf(q*vec2(.2,.055)), n1=bf(q*vec2(.5,.16)+.37), n2=bf(q*vec2(1.05,.5)+vec2(.3,-go*.1)), n3=bf(q*vec2(2.1,1.3)+vec2(.7,-go*.22)), n4=bf(q*vec2(4.3,3.1)+vec2(.2,-go*.5));
+          vec2 sl=n0.yz*.3+n1.yz*.42+n2.yz*.5+n3.yz*.4; float crest=n0.x*.2+n1.x*.3+n2.x*.3+n3.x*.2, net=n1.w*.32+n2.w*.48+n3.w*.42+(crest-.35)*.9;
+          vec3 tx=normalize(cross(vec3(0.,1.,0.),n)+1e-5), ty=cross(n,tx), gn=normalize(n-tx*sl.x*1.2-ty*sl.y*1.2); float nv=max(dot(gn,v),0.), F=.03+.97*pow(1.-nv,4.);
+          vec3 L=airLight(vW), lit=L; for(int i=0;i<${LIT};i++){ vec3 d=lp[i]-vW; lit+=lc[i]/(1.8+dot(d,d))*.3; } lit/=1.+.4*max(lit.g,lit.r);
+          // clear water: cliff and cave show through it, bent by every swell
+          vec3 thr=texture2D(tG,clamp(gl_FragCoord.xy/res+sl*vec2(.03,.022)*min(1.2,4./dist),.001,.999)).rgb; thr=mix(vec3(.03,.06,.07),thr,1.-mir);
+          float up=clamp(sl.y*1.1+.1,0.,1.), dark=clamp(-sl.y*.9,0.,1.);
+          vec3 wet=thr*vec3(.7,.83,.85)*(1.-.4*dark)+L*vec3(.05,.075,.085)*(.4+crest)+lit*vec3(.88,.96,1.)*(up*up*.5+.14*crest)+min(glaze(reflect(-v,gn),vW,L),vec3(2.))*(F*.8+.04)+lit*pow(max(0.,dot(gn,normalize(vec3(-.3,.75,.45)+v*.5))),30.)*1.2;
+          // beaten white where it has fallen far, strikes stone, or meets the pool
+          float foot=smoothstep(1.3,.1,vW.y+(n0.x-.45)*1.6), air2=clamp(.3+.3*smoothstep(1.,9.,far)+hit*.5+foot*.75+(n0.x-.42)*.75-thinSheet*.16+mix(.14,.42,apron),0.,1.25);
+          // long plumes inside the fall: heavy cores of white, dark clear water between them
+          vec4 c1=texture2D(tP,q*vec2(.16,.075)), c2=texture2D(tP,q*vec2(.42,.2)+vec2(.31,-go*.04)); float shadeP=texture2D(tP,(q+vec2(-.16,-.22))*vec2(.16,.075)).r, plumes=c1.r*.6+c2.r*.4, lean2=clamp(.5+(c1.r-shadeP)*2.4,0.,1.);
+          air2+=(plumes-.42)*1.1; float white=smoothstep(.92-air2*.85,1.46-air2*.8,net);
+          vec2 fs=sl*.8+n4.yz*.5; float face=clamp(.5+fs.y*.6+fs.x*.32,0.,1.), heap=smoothstep(.2,.65,n0.x*.55+n1.x*.45);
+          vec3 foam=lit*(mix(vec3(.44,.54,.6),vec3(1.04,1.05,1.03),face*.7+heap*.4)*(.2+.42*face+.22*heap+.5*lean2*smoothstep(.15,.7,plumes))+.5*pow(face,6.))*1.5;
+          vec3 col=mix(wet,foam,white*(.76+.22*air2));
+          // no edge: it frays into strands and loose spray
+          float rag=(n1.x-.4)*.7+(n2.x-.4)*.5+(n3.x-.4)*.25, tear=vn(vec2(A.x*3.1,g*.5-go*.5))*.6+vn(vec2(A.x*8.3,g*1.1-go*1.1))*.4, edge=smoothstep(.02,mix(.42,.3,apron),B.x*1.15-.12+rag*.62-(1.-apron)*(tear-.22)*.62), holes=smoothstep(.06,.34,crest+net*.35+slide*.2+hit*.3+foot*.4+(plumes-.4)*.5-thinSheet*.1); if(thinSheet>.5) holes*=smoothstep(.36,.6,vn(vec2(A.x*2.1,g*.35-go*.06))*.75+vn(vec2(A.x*5.7,g*.6-go*.2))*.35+foot*.2-apron*(.1-.08*smoothstep(2.,5.,far)));
+          float al=edge*mix(holes,1.,.35)*mix(smoothstep(.2,.5,tear+plumes*.35+white*.3+hit*.3)*.6+.4,1.,apron)*mix(mix(.66,.34,apron),1.,white)*mix(1.,mix(.82,.96,apron),thinSheet)*smoothstep(4.2,2.,B.y+(n2.x-.4)*2.)*smoothstep(.02,.35,abs(dot(normalize(vN),v)))*smoothstep(.2,1.4,dist)*smoothstep(lip,lip+.35,A.y+(n1.x-.4)*.5);
+          gl_FragColor=vec4(col,al); }` }) : new T.ShaderMaterial({
       uniforms: { t: time, free: { value: o.lane ? o.seed : 0 }, tG: grab, res, mir: inMirror, lip: { value: o.rim ? o.beaten ? 1.4 : 0 : -9 }, ...lightU, flux: { value: o.flux }, big: { value: o.id ? (o.id > 2 ? 1.25 : 1.6) : 1 } }, transparent: true, depthWrite: false, side: T.DoubleSide,
       vertexShader: `uniform float t,free; attribute vec4 a; attribute vec2 b; varying vec4 A; varying vec2 B; varying vec3 vW,vN; ${N2}
         void main(){ A=a; B=b; vec3 p=position; if(free>0.){ float g=sqrt(a.y+.25)*2.6-t*5.4, k=free*7.7, loose=(1.-.75*a.z)*smoothstep(0.,.7,a.y);
@@ -523,8 +567,10 @@ window.makeCave = async (canvas, small) => {
   };
   // Water spilling off the rim of one rock on to whatever lies below
   const spill = (r, below, id, turn, seed) => {
-    const R = r.s, arc = (u) => turn + (u - .5) * 2.7, p = (u) => { const a = arc(u), q = R * cragR(Math.sin(a), -.05, Math.cos(a), r.o) * .97; return [r.x + Math.sin(a) * q, r.y - R * (.02 + .12 * Math.abs(noise(u * 6, seed, 1))), r.z + Math.cos(a) * q, Math.sin(a) * .34, -.5, Math.cos(a) * .34]; };
-    stream({ id, a: p(0), b: p(1), rim: p, v: [0, 0], out: [Math.sin(turn), Math.cos(turn)], rocks: below, cols: 30, seed, flux: .62, beaten: .55, order: 4 });
+    const R = r.s, arc = (u) => turn + (u - .5) * (id ? 2.7 : 1.9), p = (u) => { const a = arc(u), q = R * cragR(Math.sin(a), -.05, Math.cos(a), r.o) * (id ? .97 : 1) + (id ? 0 : .06); return [r.x + Math.sin(a) * q, r.y - R * (.02 + .12 * Math.abs(noise(u * 6, seed, 1))), r.z + Math.cos(a) * q, Math.sin(a) * .34, -.5, Math.cos(a) * .34]; };
+    // at the mouth it starts up on the ledge and slides over the lip
+    const over = id ? null : (u) => Array.from({ length: 9 }, (_, i) => { const a = arc(u) + noise(u * 7, i * .4, seed) * .12 * (1 - i / 9), h = (.7 + .2 * noise(u * 5, seed, 1)) * (1 - i / 9), q = R * cragR(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h), r.o) + .06; return [r.x + Math.sin(a) * Math.cos(h) * q, r.y + Math.sin(h) * q * .8, r.z + Math.cos(a) * Math.cos(h) * q]; });
+    stream({ id, a: p(0), b: p(1), rim: p, v: [0, 0], out: [Math.sin(turn), Math.cos(turn)], rocks: below, over, cols: 30, seed, flux: .62, beaten: .55, order: 4 });
   };
   // One spring, many ways down: a main body and strands that leave it, wander off over the stone and find it again
   const braid = (o, [x, y, z], s, seed, cols, k = 1) => [[0, .25, 1, 0], [.2, .13, .97, 2], [-.17, .1, .95, 5], [.37, .07, .9, 8], [-.36, .055, .9, 11]].forEach(([off, w, flux, n]) => {
@@ -534,10 +580,10 @@ window.makeCave = async (canvas, small) => {
   {
     // At the mouth: two heavy falls break on ledges either side; a thin veil crosses the way in
     const L = [ledge(-3.6, 4.5, 1.15, 1.35, 81), ledge(-4.7, 2.5, 1.2, 1.15, 95), ledge(-3.75, .45, 1.75, 1.05, 87), ledge(-2.65, .1, 2.35, .62, 99)], R = [ledge(3.9, 3.7, 1.05, 1.3, 84), ledge(4.9, 2, 1.3, 1.1, 92), ledge(3.75, .4, 1.8, 1, 89), ledge(2.75, .05, 2.5, .58, 97)];
-    stream({ id: 0, a: [-5.1, 12.6, 1.75], b: [-2.1, 12.6, 1.8], v: [0, .12], out: [.15, 1], rocks: L, cols: 46, seed: 1.3, flux: 1, order: 3 });
-    stream({ id: 0, a: [-4.5, 12.6, 2.05], b: [-2.3, 12.6, 2.1], v: [.05, .2], out: [.2, 1], rocks: L, cols: 34, seed: 3.1, flux: .62, order: 5 });
-    stream({ id: 0, a: [2.2, 12.6, 1.75], b: [5.3, 12.6, 1.7], v: [0, .12], out: [-.15, 1], rocks: R, cols: 46, seed: 5.2, flux: 1, order: 3 });
-    stream({ id: 0, a: [2.5, 12.6, 2.05], b: [4.7, 12.6, 2], v: [-.05, .2], out: [-.2, 1], rocks: R, cols: 34, seed: 7.4, flux: .62, order: 5 });
+    stream({ id: 0, a: [-4.1, 12.6, 1.7], b: [-2.95, 12.6, 1.8], fan: .42, v: [0, .12], out: [.15, 1], rocks: L, cols: 46, seed: 1.3, flux: 1, order: 3 });
+    stream({ id: 0, a: [-3.95, 12.6, 1.98], b: [-3.2, 12.6, 2.06], fan: .8, v: [.05, .2], out: [.2, 1], rocks: L, cols: 34, seed: 3.1, flux: .62, order: 5 });
+    stream({ id: 0, a: [3.25, 12.6, 1.8], b: [4.45, 12.6, 1.7], fan: .42, v: [0, .12], out: [-.15, 1], rocks: R, cols: 46, seed: 5.2, flux: 1, order: 3 });
+    stream({ id: 0, a: [3.45, 12.6, 2.06], b: [4.2, 12.6, 2], fan: .8, v: [-.05, .2], out: [-.2, 1], rocks: R, cols: 34, seed: 7.4, flux: .62, order: 5 });
     [[L, .25], [R, -.25]].forEach(([K, turn], k) => K.forEach((q, i) => { if (i < 3) spill(q, K.slice(i + 1), 0, turn, 31 + k * 9 + i * 2.7); }));
     stream({ id: 0, a: [-2.2, 12.6, 1.95], b: [2.3, 12.6, 1.95], v: [0, .1], out: [0, 1], rocks: [], cols: 30, seed: 9.6, flux: .1, order: 4 });
     // Inside: springs break from the roof and tumble down stacked rock
@@ -599,6 +645,10 @@ window.makeCave = async (canvas, small) => {
     const strong = hits.filter((h) => h[6] > 3);
     for (let i = 0; i < (small ? 36 : 90); i++) { const h = pick(strong); puff(h[0], h[1], h[2] + .05, h[3] * .5 + rnd(-.2, .2), h[5] * .5 + rnd(0, .4), rnd(.4, 1) * Math.min(1.3, h[6] / 6), rnd(.6, 1.2), h[2] < -3 ? .12 : .24); }
     for (let i = 0; i < (small ? 34 : 80); i++) { const l = pick(lands); if (rnd() > l[2]) continue; puff(l[0], .03, l[1] + .1, rnd(-.5, .5), rnd(0, .7), l[3] ? rnd(.5, 1) : rnd(.9, 1.9), rnd(.3, .6), l[3] ? .28 : .42); }
+    // where the two entrance falls meet the pool: low, thick, restless white
+    const keep = seed, feet = lands.filter((l) => !l[3] && l[2] > .5);
+    for (let i = 0; i < (small ? 40 : 110); i++) { const l = pick(feet); puff(l[0] + rnd(-.2, .2), -.05, l[1] + rnd(-.05, .3), rnd(-.45, .45), rnd(.05, .6), rnd(.35, .95), rnd(.6, 1.2), rnd(.4, .75)); }
+    seed = keep;
     cards([P, V, K], [3, 3, 4], {}, `uniform float t; attribute vec3 p0,v0; attribute vec4 k; varying vec2 u; varying vec3 c; varying float o,s,l; ${AIR}
         void main(){ l=fract(t*k.x+k.y); s=k.y*40.+floor(t*k.x+k.y)*3.; u=position.xy*2.; vec3 w=p0+vec3(v0.x*l+sin(s)*.2*l,(.15+l*.75)*k.w*.6,v0.z*l); vec4 q=viewMatrix*vec4(w,1.);
           o=k.z*smoothstep(0.,.12,l)*pow(1.-l,1.6)*smoothstep(.7,2.8,-q.z); c=airLight(w)*1.25; q.xy+=position.xy*k.w*(.5+1.1*l); gl_Position=projectionMatrix*q; }`,
