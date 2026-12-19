@@ -112,16 +112,11 @@ window.makeCave = async (canvas, small) => {
           // water spreads from the crown of the rock, gathers into rivulets and races down its sides
           vec3 pl=normalize(vL+vec3(0.,.25,0.)); float az=atan(pl.x,pl.z), po=acos(clamp(pl.y,-1.,1.)), go=tt*1.15;
           vec2 fp=vec2(az*1.15+(vn(vec2(az*3.,po*2.-go*.6))-.5)*.25,sqrt(po+.05)*2.3-go);
-          vec4 fa4=cf(fp*vec2(.46,.22)), fb4=cf(fp*vec2(1.1,.5)+fa4.yz*.03+vec2(.3,go*.04)), fc4=cf(fp*vec2(2.5,1.4)+fb4.yz*.02);
-          float fh=fa4.x*.45+fb4.x*.35+fc4.x*.2, path=vn(vec2(az*2.3+7.,2.))*.6+vn(vec2(az*6.,5.))*.4; vec2 fsl=fa4.yz*vec2(.9,.5)+fb4.yz*vec2(1.1,.7)+fc4.yz*.6;
-          float fa=clamp(1.12-po*.24+(path-.5)*.8,0.,1.)*smoothstep(2.5,1.75,po)*smoothstep(3.1,2.1,abs(az));
-          float fcov=fa-.5+(fh-.52)*.4, film=smoothstep(0.,.3,fcov);
-          vec4 f1=cf(vec2(fp.x*1.9+fa4.y*.04,fp.y*.2)), f2=cf(vec2(fp.x*4.6,fp.y*.5)+fb4.yz*.03), f3=cf(vec2(fp.x*10.,fp.y*1.5)+f2.yz*.03); float strand=f1.x*.36+f2.x*.36+f3.x*.28, fine=strand*.7+fc4.x*.3;
-          float froth=smoothstep(.2,1.,(strand-.53)*2.+(fb4.x-.55)*.8+(path-.5)*1.1)*.26; fsl+=f2.yz*froth*.5;
-          vec3 under=diffuseColor.rgb*(1.-.5*fa)*mix(vec3(1.),vec3(.5,.88,.95),film);
-          diffuseColor.rgb=mix(mix(under,vec3(.035,.12,.14),film*(.12+.3*clamp(fcov,0.,1.))),mix(vec3(.24,.43,.49),vec3(.6,.84,.98),smoothstep(.2,.75,fine))*(.5+.6*fine),film*froth*.85);
+          vec4 fb4=cf(fp*vec2(1.6,.6)); float path=vn(vec2(az*2.3+7.,2.))*.6+vn(vec2(az*6.,5.))*.4; vec2 fsl=fb4.yz*.2;
+          float fa=clamp(1.12-po*.24+(path-.5)*.8,0.,1.)*smoothstep(2.5,1.75,po)*smoothstep(3.1,2.1,abs(az)), film=smoothstep(.25,.8,fa);
+          diffuseColor.rgb*=mix(1.,.62,fa);
           #endif`)
-        .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(roughness,mix(.46,.28,smoothstep(-8.,0.,vW.z)),damp*(1.-green*.7));\n#ifdef RUN\nroughnessFactor=mix(mix(roughnessFactor,.3,fa*.7),mix(.12,.5,froth),film);\n#endif")
+        .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(roughness,mix(.46,.28,smoothstep(-8.,0.,vW.z)),damp*(1.-green*.7));\n#ifdef RUN\nroughnessFactor=mix(roughnessFactor,.24,film*.8);\n#endif")
         .replace("#include <normal_fragment_maps>", `
           vec3 n1=texture2D(tN,tp.zy).xyz*2.-1., n2=texture2D(tN,tp.xz).xyz*2.-1., n3=texture2D(tN,tp.xy).xyz*2.-1.;
           n1=vec3(n1.xy*bmp+gN.zy,abs(n1.z)*gN.x); n2=vec3(n2.xy*bmp+gN.xz,abs(n2.z)*gN.y); n3=vec3(n3.xy*bmp+gN.xy,abs(n3.z)*gN.z);
@@ -132,14 +127,14 @@ window.makeCave = async (canvas, small) => {
           #endif
           normal=normalize((viewMatrix*vec4(wn,0.)).xyz);
           #ifdef RUN
-          { vec3 ax=normalize(cross(vec3(0.,1.,0.),gN)+1e-5), ay=cross(gN,ax); vec3 w0=inverseTransformDirection(normal,viewMatrix); w0=normalize(mix(w0,gN,film*.6)-(ax*fsl.x*.9-ay*fsl.y*.7)*film); normal=normalize((viewMatrix*vec4(w0,0.)).xyz); }
+          { vec3 ax=normalize(cross(vec3(0.,1.,0.),gN)+1e-5), ay=cross(gN,ax); vec3 w0=inverseTransformDirection(normal,viewMatrix); w0=normalize(w0-(ax*fsl.x-ay*fsl.y)*film); normal=normalize((viewMatrix*vec4(w0,0.)).xyz); }
           #endif`)
         .replace("#include <aomap_fragment>", `
           reflectedLight.indirectDiffuse*=vAo*mix(vec3(.17,.23,.28),vec3(1.),smoothstep(-10.,1.5,vW.z));
           reflectedLight.directDiffuse*=mix(.4,1.,vAo); reflectedLight.directDiffuse/=1.+1.5*smoothstep(1.,-3.,vW.z)*max(reflectedLight.directDiffuse.r,reflectedLight.directDiffuse.g); 
           #ifdef RUN
           { vec3 wl=airLight(vW), wv=normalize(cameraPosition-vW), wm=inverseTransformDirection(normal,viewMatrix); float wf=.03+.97*pow(1.-max(0.,dot(wm,wv)),3.8);
-          totalEmissiveRadiance+=wl*diffuseColor.rgb*film*(.1+.22*froth)+glaze(reflect(-wv,wm),vW,wl)*wf*max(film,fa*.5)*(1.-froth*.8)*.8; }
+          totalEmissiveRadiance+=wl*diffuseColor.rgb*film*.08+min(glaze(reflect(-wv,wm),vW,wl),vec3(1.2))*wf*film*.5; }
           #endif
           reflectedLight.directSpecular*=vAo*mix(.4,1.,smoothstep(-8.,0.,vW.z));`);
     };
@@ -198,6 +193,20 @@ window.makeCave = async (canvas, small) => {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = lumpR(x, y, z, k, o);
       p.setXYZ(i, x * r, y * r * sy, z * r);
     }
+    return weld(g);
+  };
+  // A block split from the cliff: a rough ball cut by many planes, then chipped and weathered
+  const faces = {}, cragR = (x, y, z, o) => {
+    const P = faces[o] || (faces[o] = Array.from({ length: 15 }, (_, i) => {
+      const h = (k) => { const v = Math.sin(o * 12.99 + i * 78.23 + k * 37.7) * 43758.5453; return v - Math.floor(v); };
+      const a = i ? i * 2.4 + h(1) * 1.6 : 1.1 + h(1) * .9, up = i ? h(2) * 2 - 1 : .88, q = Math.sqrt(1 - up * up); return [Math.cos(a) * q, up, Math.sin(a) * q, i ? .66 + h(3) * .34 : .68];
+    }));
+    let d = 1.12 + noise(x * 1.4 + o, y * 1.4, z * 1.4) * .3; for (const p of P) { const c = x * p[0] + y * p[1] + z * p[2]; if (c > .2) d = Math.min(d, p[3] / c); }
+    return d * 1.14 * (1 + noise(x * 3.1 + o, y * 3.1, z * 3.1) * .1 + noise(x * 8 + o, y * 8, z * 8) * .035) - Math.pow(Math.max(0, ridge(x * 2.3 + o, y * 3.4, z * 2.3)), 6) * .07;
+  };
+  const crag = (detail, sy, o) => {
+    const g = new T.IcosahedronGeometry(1, detail), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = cragR(x, y, z, o); p.setXYZ(i, x * q, y * q * sy, z * q); }
     return weld(g);
   };
   const boulderMat = rock({ scale: .62, tint: 0xcfc4b8, moss: 1, wet: .9 });
@@ -286,7 +295,7 @@ window.makeCave = async (canvas, small) => {
   const grab = { value: null }, mirror = { value: null }, res = { value: new T.Vector2(1, 1) }, inMirror = { value: 0 };
   const lampPos = { value: Array.from({ length: 6 }, () => new T.Vector3(0, -99, 0)) }, lampCol = { value: Array.from({ length: 6 }, () => new T.Vector3()) };
   // How bright the air is at a point: daylight at the mouth, fire within.
-  const AIR = `uniform sampler2D tF,tP,tL; vec4 cf(vec2 p){ vec4 a=texture2D(tF,p); return vec4(a.x,(a.yz-.5)*2.,a.w); } uniform vec3 lp[6], lc[6]; vec3 airLight(vec3 w){ vec3 l=vec3(.74,.9,1.)*(smoothstep(-8.,3.,w.z)*.8+.11); for(int i=0;i<6;i++){ vec3 d=lp[i]-w; l+=lc[i]/(1.2+dot(d,d)); }
+  const AIR = `uniform sampler2D tF,tP,tL,tO; vec4 cf(vec2 p){ vec4 a=texture2D(tF,p); return vec4(a.x,(a.yz-.5)*2.,a.w); } uniform vec3 lp[6], lc[6]; vec3 airLight(vec3 w){ vec3 l=vec3(.74,.9,1.)*(smoothstep(-8.,3.,w.z)*.8+.11); for(int i=0;i<6;i++){ vec3 d=lp[i]-w; l+=lc[i]/(1.2+dot(d,d)); }
     l+=vec3(.5,.75,.9)*.55*exp(-dot(w.xz-vec2(${(lampX - 3.3).toFixed(2)},${(lampZ - 1.2).toFixed(2)}),w.xz-vec2(${(lampX - 3.3).toFixed(2)},${(lampZ - 1.2).toFixed(2)}))*.22); return l/(1.+.42*max(l.g,l.b)); }
     vec3 glaze(vec3 r,vec3 w,vec3 L){ float day=smoothstep(-9.,3.,w.z); vec3 c=L*(.05+.5*smoothstep(.45,.95,r.y))+vec3(.72,.88,1.)*day*1.15*smoothstep(.25,.7,r.z*.8+r.y*.4);
       for(int i=0;i<6;i++){ vec3 d=lp[i]-w; float q=dot(d,d), k=max(0.,dot(r,d/sqrt(q+.01))); c+=lc[i]/(1.+q)*(pow(k,160.)*9.+pow(k,14.)*.5); } return c; }`;
@@ -313,7 +322,12 @@ window.makeCave = async (canvas, small) => {
         float web(vec2 p,float n){ vec2 i=floor(p),f=fract(p); float d=9.,e=9.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y),o=g+h2(i+g,n)-f; float q=length(o); if(q<d){ e=d; d=q; } else e=min(e,q); } return 1.-smoothstep(0.,.42,e-d); }
         void main(){ vec2 w=vec2(vp(u*7.,7.),vp(u*7.+3.,7.))-.5, v=vec2(vp(u*19.,19.),vp(u*19.+8.,19.))-.5, q=u+w*.11+v*.045; float m=vp(u*9.+2.,9.)*.6+vp(u*21.,21.)*.4;
           float A=web(q*9.,9.), B=web(q*21.+.3,21.), C=web(q*47.+v*.4,47.); gl_FragColor=vec4(clamp((A*.5+B*.34+C*.2)*(.45+1.1*m),0.,1.),C*.6+web(u*97.,97.)*.4,clamp((B*.55+C*.45)*(.5+m),0.,1.),m); }`);
-  const lightU = { lp: lampPos, lc: lampCol, tF: { value: churn }, tP: { value: plume }, tL: { value: lace } };
+  const pour = bake(`varying vec2 u; float h1(vec2 p){ vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }
+        float w1(float y,float n,float k){ y*=n; float i=floor(y),f=y-i; f=f*f*(3.-2.*f); return mix(h1(vec2(mod(i,n),k)),h1(vec2(mod(i+1.,n),k)),f); }
+        float ropes(vec2 p,float n,float k){ float x=p.x*n,i=floor(x),s=0.; for(int j=-2;j<=2;j++){ float c=i+float(j),id=mod(c,n)+k; float mid=c+.5+(w1(p.y,5.,id)-.5)*1.5+(w1(p.y,14.,id+50.)-.5)*.5, w=(.2+.3*h1(vec2(id,9.)))*(.45+1.1*w1(p.y,9.,id+99.)); float d=(x-mid)/w; s+=pow(sqrt(max(0.,1.-d*d))*w*2.,3.); } return pow(s,.3333); }
+        float H(vec2 p){ p.x+=(w1(p.y,4.,3.)-.5)*.05; return ropes(p,7.,0.)*.74+ropes(p,16.,200.)*.26+ropes(p,35.,400.)*.035; }
+        void main(){ float e=1./900.,h=H(u); vec2 g=vec2(H(u+vec2(e,0.))-H(u-vec2(e,0.)),H(u+vec2(0.,e))-H(u-vec2(0.,e)))/(2.*e)*vec2(.11,.11); g/=1.+abs(g); gl_FragColor=vec4(clamp(h,0.,1.),g*.5+.5,1.); }`);
+  const lightU = { lp: lampPos, lc: lampCol, tF: { value: churn }, tP: { value: plume }, tL: { value: lace }, tO: { value: pour } };
 
   // Ripples: many small waves added together, made once, tiling without a seam.
   const rippleTex = (() => {
@@ -385,14 +399,14 @@ window.makeCave = async (canvas, small) => {
   }
 
   // ---- Falling water, traced for real: every column leaves its lip, falls, strikes rock, slides over it and falls again. ----
-  const ledgeMat = rock({ scale: .62, tint: 0xb9aea2, moss: .9, wet: 4, run: lightU }), dryMat = rock({ scale: .62, tint: 0xcfc4b8, moss: .9, wet: 2 }), segs = [], hits = [], lands = [];
-  const ledge = (x, y, z, s, o, dry) => { const m = add(lump(small ? 6 : 12, .42, .8, o), dry ? dryMat : ledgeMat, true); m.position.set(x, y, z); m.scale.setScalar(s); return { x, y, z, s, o }; };
-  const gapTo = (r, x, y, z) => { const a = (x - r.x) / r.s, b = (y - r.y) / r.s / .8, c = (z - r.z) / r.s, m = Math.hypot(a, b, c) || 1e-4; return m > 1.6 ? 1 : (m - lumpR(a / m, b / m, c / m, .42, r.o)) * r.s; };
+  const ledgeMat = rock({ scale: .62, tint: 0xc4b7a8, moss: .7, wet: 4, bump: 1.25, run: lightU }), dryMat = rock({ scale: .62, tint: 0xcfc4b8, moss: .9, wet: 2 }), segs = [], hits = [], lands = [];
+  const ledge = (x, y, z, s, o, dry) => { const m = add(crag(small ? 9 : 20, .8, o), dry ? dryMat : ledgeMat, true); m.position.set(x, y, z); m.scale.setScalar(s); return { x, y, z, s, o }; };
+  const gapTo = (r, x, y, z) => { const a = (x - r.x) / r.s, b = (y - r.y) / r.s / .8, c = (z - r.z) / r.s, m = Math.hypot(a, b, c) || 1e-4; return m > 1.6 ? 1 : (m - cragR(a / m, b / m, c / m, r.o)) * r.s; };
   const DT = .014, ROWS2 = small ? 44 : 84;
   const stream = (o) => {
     const cols = small ? Math.ceil(o.cols * .55) : o.cols, paths = []; let longest = 0;
     for (let j = 0; j <= cols; j++) {
-      const u = j / cols, wide = (u - .5) * 1.5 + .5, laneX = mix(o.a[0], o.b[0], wide) + noise(u * 9, o.seed, 8) * .35, laneZ = mix(o.a[2], o.b[2], wide) + .35; let x = mix(o.a[0], o.b[0], u), y = mix(o.a[1], o.b[1], u), z = mix(o.a[2], o.b[2], u) + noise(u * 2.5, o.seed, 2) * .16;
+      const u = j / cols, wide = (u - .5) * 1.5 + .5, laneX = mix(o.a[0], o.b[0], wide) + noise(u * 9, o.seed, 8) * .35, laneZ = mix(o.a[2], o.b[2], wide) + 1.15; let x = mix(o.a[0], o.b[0], u), y = mix(o.a[1], o.b[1], u), z = mix(o.a[2], o.b[2], u) + noise(u * 2.5, o.seed, 2) * .16;
       let vx = o.v[0] + noise(u * 2.5, o.seed, 5) * .16 + (u - .5) * (o.fan || 0), vy = -.5, vz = o.v[1] + noise(u * 2.5, 9, o.seed) * .22, con = 0, imp = 0, n = 0; if (o.rim) [x, y, z, vx, vy, vz] = o.rim(u); let free = { x, y, z, vx, vy, vz, n: 0 };
       const path = [[x, y, z, 0, 0, 0]]; let far = 0;
       for (; n < 430 && y > -.08; n++) {
@@ -402,7 +416,7 @@ window.makeCave = async (canvas, small) => {
           let nx = gapTo(r, x + h, y, z) - e, ny = gapTo(r, x, y + h, z) - e, nz = gapTo(r, x, y, z + h) - e; const q = Math.hypot(nx, ny, nz) || 1; nx /= q; ny /= q; nz /= q; if (e > 0 && ny < -.35) continue; touch = true;
           x -= nx * e; y -= ny * e; z -= nz * e; const vn = vx * nx + vy * ny + vz * nz;
           if (vn < 0) hit = Math.max(hit, -vn); vx -= nx * vn; vy -= ny * vn; vz -= nz * vn; if (-vn > 1.4) hits.push([x, y, z, nx, ny, nz, -vn]);
-          vx = vx * .955 + (o.out[0] * 1.2 + (laneX - x) * 14) * DT; vy *= .955; vz = vz * .955 + (o.out[1] * 1.8 + (laneZ - z) * 3) * DT;
+          vx = vx * .955 + (o.out[0] * 1.2 + (laneX - x) * 14) * DT; vy *= .955; vz = vz * .955 + (o.out[1] * 2.4 + (laneZ - z) * 4) * DT;
         }
         if (touch && free) { if (n - free.n > 7) segs.push({ ...free, T: (n - free.n) * DT, k: o.flux }); free = null; } else if (!touch && !free) free = { x, y, z, vx, vy, vz, n };
         con += ((touch ? 1 : 0) - con) * .22; imp = Math.max(imp * .955, Math.min(1, hit / 4.5)); far += Math.hypot(vx, vy, vz) * DT; const ride = o.flux > .8 ? .065 : .085, w = [x, y, z]; // drawn just clear of every stone it touches
@@ -447,12 +461,24 @@ window.makeCave = async (canvas, small) => {
           float clear=clamp(fresh*.75+slide*.45*(1.-hollow),0.,.8); vec3 seen=texture2D(tG,clamp(gl_FragCoord.xy/res-n.xy*.03,.001,.999)).rgb;
           vec3 glass=mix(vec3(.02,.08,.09),seen*vec3(.6,.82,.84),1.-mir)+L*vec3(.05,.12,.13)+glaze(reflect(-v,normalize(n+vec3((a.r-shadeA)*2.,0.,0.))),vW,L)*.12; col=mix(col,glass,clear*(1.-fineG*.35));
           float al=body*mix(.97,.8,front)*smoothstep(4.1,1.9,B.y+(grain-.35)*2.2+(fineG-.3)*1.6-(plumes-.3)*2.)*smoothstep(.02,.4,abs(dot(normalize(vN),v)))*smoothstep(.2,1.3,dist)*smoothstep(lip,lip+.35,A.y+(b.a-.5)*.4)*smoothstep(0.,.1,B.x)*smoothstep(3.4,2.2,B.y)*smoothstep(0.,.35,B.x+(1.-slide)*.35);
+          // the narrow falls are clear: you look through ropes of glass, edged with light, whitening only where they break
+          float gls=big>1.01?1.:.28;
+          vec4 o1=texture2D(tO,p*vec2(.36,.062)), o2=texture2D(tO,p*vec2(.71,.105)+vec2(.43,-go*.012)), lu=cf(p*vec2(.95,.6)+.2); float H=o1.r*.6+o2.r*.5, rim=1.-smoothstep(.1,.46,B.x+(o1.r-.4)*.3);
+          vec2 rip=cf(p*vec2(1.5,.5)).yz; vec2 sl=(o1.gb-.5)*1.45+(o2.gb-.5)*.95+rip*.28; sl=mix(sl,lu.yz*1.5,rim*.7);
+          vec3 tx=normalize(cross(vec3(0.,1.,0.),n)+1e-5), ty=cross(n,tx), gn=normalize(n-tx*sl.x*1.5+ty*sl.y*.8); float nv=max(dot(gn,v),0.), F=.03+.97*pow(1.-nv,4.);
+          vec3 thr=texture2D(tG,clamp(gl_FragCoord.xy/res+vec2(sl.x,sl.y*.5)*.045*min(1.,3./dist),.001,.999)).rgb; thr=mix(vec3(.03,.06,.07),thr,1.-mir);
+          float band=smoothstep(.34,.56,sl.x)*smoothstep(1.15,.75,sl.x), back=smoothstep(.3,.5,-sl.x)*smoothstep(.95,.62,-sl.x), tip=smoothstep(.3,.6,abs(sl.y)), live=.3+.9*smoothstep(.25,.75,ln.a+(ln.b-.3)*.5);
+          vec3 wtr=thr*vec3(.66,.8,.82)+L*vec3(.02,.035,.04)+lit*vec3(.88,.96,1.)*(band*.9+back*.45+tip*.3+.1*H+.16*smoothstep(.3,.8,plumes))*live+min(glaze(reflect(-v,gn),vW,L),vec3(1.5))*F*.55;
+          float froth=smoothstep(.52,.95,plumes*.75+ln.r*.45+A.w*.5+rim*.16+far*.035+(c.b-.35)*.25);
+          float blob=smoothstep(.46,.56,lu.x+(1.-rim)*.6+(B.x-.12)*.8), film=mix(.5,1.,smoothstep(.06,.3,H));
+          float ag=blob*film*smoothstep(0.,.05,B.x)*mix(1.,.62,front)*smoothstep(4.,2.,B.y+(1.-H)*1.2)*smoothstep(.2,1.3,dist)*smoothstep(lip,lip+.35,A.y+(b.a-.5)*.4)*smoothstep(.02,.3,abs(dot(normalize(vN),v)));
+          float k=gls*(1.-froth*.85)*(big>1.01?1.:1.-hollow*.7); col=mix(col,wtr,k); al=mix(al,ag,gls);
           gl_FragColor=vec4(col,al); }` }));
     return on(m, 1, o.order || 5);
   };
   // Water spilling off the rim of one rock on to whatever lies below
   const spill = (r, below, id, turn, seed) => {
-    const R = r.s, arc = (u) => turn + (u - .5) * 2.7, p = (u) => { const a = arc(u), q = R * lumpR(Math.sin(a), -.05, Math.cos(a), .42, r.o) * .97; return [r.x + Math.sin(a) * q, r.y - R * (.02 + .12 * Math.abs(noise(u * 6, seed, 1))), r.z + Math.cos(a) * q, Math.sin(a) * .34, -.5, Math.cos(a) * .34]; };
+    const R = r.s, arc = (u) => turn + (u - .5) * 2.7, p = (u) => { const a = arc(u), q = R * cragR(Math.sin(a), -.05, Math.cos(a), r.o) * .97; return [r.x + Math.sin(a) * q, r.y - R * (.02 + .12 * Math.abs(noise(u * 6, seed, 1))), r.z + Math.cos(a) * q, Math.sin(a) * .34, -.5, Math.cos(a) * .34]; };
     stream({ id, a: p(0), b: p(1), rim: p, v: [0, 0], out: [Math.sin(turn), Math.cos(turn)], rocks: below, cols: 30, seed, flux: .62, beaten: .55, order: 4 });
   };
   {
@@ -479,6 +505,11 @@ window.makeCave = async (canvas, small) => {
     const o = { id: 3, v: [-.1, .12], out: [.55, .8], rocks: K, fan: .5 };
     stream({ ...o, a: [cx - 1, top2 + .6, cz - .1], b: [cx + .55, top2 + .6, cz + .1], cols: 44, seed: 18.3, flux: 1, order: 3 });
     stream({ ...o, a: [cx - .75, top2 + .6, cz + .12], b: [cx + .35, top2 + .6, cz + .3], cols: 32, seed: 21.7, flux: .64, order: 5 });
+    const bits = [[], []]; [...FALLS.map((f, i) => [f.x + (i ? .2 : -.2), f.z + .15, 1.05]), [cx - .1, cz + .4, 1.55], [-3.9, 2, 1.7], [3.9, 2.1, 1.7]].forEach(([x, z, w], k) => { for (let i = 0; i < 13; i++) {
+      const h = (n) => { const v = Math.sin(k * 91.7 + i * 47.3 + n * 19.1) * 43758.5453; return v - Math.floor(v); }, a = h(1) * Math.PI * 2, d = w * (.8 + h(2) * .65), q = .1 + h(3) * h(4) * .34, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d;
+      bits[i % 2].push({ x: X, y: Math.max(ground(X, Z), -.16) + q * .12, z: Z, s: q, ry: h(5) * 6, rx: (h(6) - .5) * .9 });
+    } });
+    bits.forEach((l, i) => many(crag(small ? 3 : 7, .8, 301 + i * 9), dryMat, l, true));
     landings.forEach((v, i) => { const l = lands.filter((q) => q[3] === i + 1), m = l.length; v.set(l.reduce((k, q) => k + q[0], 0) / m, l.reduce((k, q) => k + q[1], 0) / m); });
   }
 
@@ -491,7 +522,7 @@ window.makeCave = async (canvas, small) => {
   const pick = (a) => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))];
   {
     const P = [], V = [], K = [];
-    for (let i = 0; i < (small ? 420 : 1500); i++) { const s = pick(segs); if (rnd() > s.k * Math.min(1, s.T * 1.6)) continue; P.push(s.x + rnd(-.09, .09), s.y, s.z + rnd(-.05, .2)); V.push(s.vx + rnd(-.16, .16), s.vy, s.vz + rnd(-.08, .22)); K.push(s.T, rnd(), rnd(.16, .3) * Math.min(1.6, .5 + s.T), rnd(.14, .34)); }
+    for (let i = 0; i < (small ? 420 : 1500); i++) { const s = pick(segs); if (s.z < -3 || rnd() > s.k * Math.min(1, s.T * 1.6)) continue; P.push(s.x + rnd(-.09, .09), s.y, s.z + rnd(-.05, .2)); V.push(s.vx + rnd(-.16, .16), s.vy, s.vz + rnd(-.08, .22)); K.push(s.T, rnd(), rnd(.16, .3) * Math.min(1.6, .5 + s.T), rnd(.14, .34)); }
     cards([P, V, K], [3, 3, 4], {}, `uniform float t; attribute vec3 p0,v0; attribute vec4 k; varying vec2 u; varying vec3 c; varying float o,sd; ${AIR}
       void main(){ float s=fract(t/k.x+k.y)*k.x, age=s/k.x; vec3 w=p0+v0*s-vec3(0.,4.9*s*s,0.), sp=v0-vec3(0.,9.8*s,0.); vec3 A=(viewMatrix*vec4(w,1.)).xyz, d=(viewMatrix*vec4(sp,0.)).xyz; float fast=length(d);
         vec3 dir=d/max(fast,.01), side=normalize(cross(dir,A)); float sz=k.z*(.5+1.1*s); vec3 p=A+dir*position.y*(sz*2.1+fast*.02)+side*position.x*sz; u=position.xy*2.; sd=k.y*37.+floor(t/k.x+k.y);
@@ -504,7 +535,7 @@ window.makeCave = async (canvas, small) => {
   {
     const P = [], V = [], K = [], G = 9.8, drop = (x, y, z, vx, vy, vz, life, sz, br) => { P.push(x, y, z); V.push(vx, vy, vz); K.push(life, rnd(), sz, br); };
     const n = (k) => Math.round(k * (small ? .38 : 1));
-    for (let i = 0; i < n(1700); i++) { const s = pick(segs); drop(s.x + rnd(-.16, .16), s.y, s.z + rnd(-.1, .25), s.vx + rnd(-.3, .3), s.vy, s.vz + rnd(-.1, .35), s.T, rnd(.003, .011), rnd(.8, 1.3)); }
+    for (let i = 0; i < n(1700); i++) { const s = pick(segs); drop(s.x + rnd(-.16, .16), s.y, s.z + rnd(-.1, .25), s.vx + rnd(-.3, .3), s.vy, s.vz + rnd(-.1, .35), s.T, s.z < -3 ? rnd(.004, .02) : rnd(.003, .011), rnd(.8, 1.3)); }
     for (let i = 0; i < n(1900); i++) { const h = pick(hits), f = Math.min(1, h[6] / 8), v = rnd(.5, 3.4) * (.45 + .6 * f); drop(h[0], h[1] + .03, h[2], h[3] * v + rnd(-.9, .9), h[4] * v + rnd(0, .9), h[5] * v + rnd(-.5, 1), rnd(.35, .8), rnd(.003, .014), rnd(.8, 1.3)); }
     for (let i = 0; i < n(2100); i++) { const l = pick(lands); if (rnd() > l[2] + .2) continue; const a = rnd(0, 6.283), v = rnd(.15, 1.3), up = rnd(.7, 3.2); drop(l[0] + rnd(-.15, .15), .02, l[1] + rnd(-.15, .15), Math.cos(a) * v, up, Math.sin(a) * v, up / G * 2.05 + rnd(0, .2), rnd(.003, .012), rnd(.8, 1.3)); }
     drips.forEach(([x, y, z]) => drop(x, y, z, 0, 0, 0, Math.sqrt(2 * y / G) + rnd(1, 4), .005, 1));
@@ -513,14 +544,14 @@ window.makeCave = async (canvas, small) => {
           vec3 A=(viewMatrix*vec4(w,1.)).xyz, B=(viewMatrix*vec4(w-sp*.0035,1.)).xyz; float px=2.2*-A.z/(projectionMatrix[1][1]*res.y), sz=max(k.z,px*.5);
           vec3 dir=normalize(A-B+vec3(0.,-1e-4,0.)), side=normalize(cross(dir,A)); vec3 p=mix(B,A,position.y+.5)+dir*position.y*sz*2.+side*position.x*sz*2.; u=position.xy*2.;
           o=step(0.,w.y)*min(1.,k.z/sz*1.3)*smoothstep(.6,4.,-A.z)*smoothstep(24.,12.,-A.z); c=airLight(w)*min(1.25,k.w); gl_Position=projectionMatrix*vec4(p,1.); }`,
-      "varying vec2 u; varying vec3 c; varying float o; void main(){ float r=dot(u,u); if(r>1.) discard; vec3 n=vec3(u,sqrt(1.-r)); float rim=pow(1.-n.z,2.), sp=pow(max(0.,dot(n,normalize(vec3(-.4,.65,.8)))),24.); gl_FragColor=vec4(c*(vec3(.16,.34,.4)+vec3(.5,.62,.68)*rim+vec3(.35,.42,.45)*smoothstep(.2,-.9,u.y)+sp*1.6),smoothstep(1.,.7,r)*o*(.62+.38*max(rim,sp))); }", 6);
+      "varying vec2 u; varying vec3 c; varying float o; void main(){ float r=dot(u,u); if(r>1.) discard; vec3 n=vec3(u,sqrt(1.-r)); float rim=pow(1.-n.z,2.), sp=pow(max(0.,dot(n,normalize(vec3(-.4,.65,.8)))),24.); gl_FragColor=vec4(c*(vec3(.1,.16,.18)+vec3(.5,.6,.64)*rim+vec3(.35,.42,.45)*smoothstep(.2,-.9,u.y)+sp*1.6),smoothstep(1.,.7,r)*o*(.62+.38*max(rim,sp))); }", 6);
   }
 
   // ---- Spray bursting where water strikes rock and pool: puffs that climb, spread and thin out ----
   {
     const P = [], V = [], K = [], puff = (x, y, z, nx, nz, s, sp, o) => { P.push(x, y, z); V.push(nx, .5, nz); K.push(sp, rnd(), o, s); };
     const strong = hits.filter((h) => h[6] > 3);
-    for (let i = 0; i < (small ? 36 : 90); i++) { const h = pick(strong); puff(h[0], h[1], h[2] + .05, h[3] * .5 + rnd(-.2, .2), h[5] * .5 + rnd(0, .4), rnd(.4, 1) * Math.min(1.3, h[6] / 6), rnd(.6, 1.2), .24); }
+    for (let i = 0; i < (small ? 36 : 90); i++) { const h = pick(strong); puff(h[0], h[1], h[2] + .05, h[3] * .5 + rnd(-.2, .2), h[5] * .5 + rnd(0, .4), rnd(.4, 1) * Math.min(1.3, h[6] / 6), rnd(.6, 1.2), h[2] < -3 ? .12 : .24); }
     for (let i = 0; i < (small ? 34 : 80); i++) { const l = pick(lands); if (rnd() > l[2]) continue; puff(l[0], .03, l[1] + .1, rnd(-.5, .5), rnd(0, .7), l[3] ? rnd(.5, 1) : rnd(.9, 1.9), rnd(.3, .6), l[3] ? .28 : .42); }
     cards([P, V, K], [3, 3, 4], {}, `uniform float t; attribute vec3 p0,v0; attribute vec4 k; varying vec2 u; varying vec3 c; varying float o,s,l; ${AIR}
         void main(){ l=fract(t*k.x+k.y); s=k.y*40.+floor(t*k.x+k.y)*3.; u=position.xy*2.; vec3 w=p0+vec3(v0.x*l+sin(s)*.2*l,(.15+l*.75)*k.w*.6,v0.z*l); vec4 q=viewMatrix*vec4(w,1.);
