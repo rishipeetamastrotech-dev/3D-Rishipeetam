@@ -192,13 +192,13 @@
     try {
       if (!window.THREE) await script("vendor/three.min.js");
       if (!window.CAVE_TEX) await script("cave-textures.js");
-      if (!window.makeRishis) await script("cave-rishis.js");
       if (!window.makeCave) await script("cave3d.js");
       const view = await makeCave(c, matchMedia("(max-width:1024px),(pointer:coarse)").matches);
       if (still.matches) { view.stop(); loading = false; return; }
       shade = document.createElement("div"); shade.className = "shade";
       canvas.after(c, shade);
       view.canvas = c; view.resize(W, H, stacked.matches); deep = view;
+      if (!window.CARVINGS) script("cave-carvings.js").then(() => view.carve(CARVINGS)).catch(() => {}); else view.carve(CARVINGS); // the seven carvings arrive while the visitor is still at the mouth
       root.classList.add("deep"); soundBtn.hidden = !(window.AudioContext || window.webkitAudioContext); ask();
     } catch (e) { c.remove(); deep = null; console.info("3D corridor not available; using the drawn one.", e && e.message); }
     loading = false;
