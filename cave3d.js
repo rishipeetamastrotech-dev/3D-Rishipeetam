@@ -6,6 +6,8 @@ window.makeCave = async (canvas, small) => {
   const gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   gl.toneMapping = T.ACESFilmicToneMapping;
   gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false;
+  // Many fires burn at once: light out of reach is skipped, and one loop serves them all so the shaders stay quick to prepare
+  T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(/#pragma unroll_loop_start\s+for \( int i = 0; i < NUM_POINT_LIGHTS[\s\S]*?#pragma unroll_loop_end/, "for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) { pointLight = pointLights[ i ]; vec3 gap = pointLight.position - geometryPosition; if ( dot( gap, gap ) > pointLight.distance * pointLight.distance ) continue; getPointLightInfo( pointLight, geometryPosition, directLight ); RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }");
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(50, 1, .08, 90);
   const time = { value: 0 };
 
@@ -293,12 +295,12 @@ window.makeCave = async (canvas, small) => {
   const on = (m, layer, order) => { m.layers.set(layer); m.renderOrder = order; m.frustumCulled = false; scene.add(m); return m; };
   const landings = [0, 1, 2].map(() => new T.Vector2());
   const grab = { value: null }, mirror = { value: null }, res = { value: new T.Vector2(1, 1) }, inMirror = { value: 0 };
-  const lampPos = { value: Array.from({ length: 6 }, () => new T.Vector3(0, -99, 0)) }, lampCol = { value: Array.from({ length: 6 }, () => new T.Vector3()) };
+  const LIT = 16, lampPos = { value: Array.from({ length: LIT }, () => new T.Vector3(0, -99, 0)) }, lampCol = { value: Array.from({ length: LIT }, () => new T.Vector3()) };
   // How bright the air is at a point: daylight at the mouth, fire within.
-  const AIR = `uniform sampler2D tF,tP,tL,tO; vec4 cf(vec2 p){ vec4 a=texture2D(tF,p); return vec4(a.x,(a.yz-.5)*2.,a.w); } uniform vec3 lp[6], lc[6]; vec3 airLight(vec3 w){ vec3 l=vec3(.74,.9,1.)*(smoothstep(-8.,3.,w.z)*.8+.11); for(int i=0;i<6;i++){ vec3 d=lp[i]-w; l+=lc[i]/(1.2+dot(d,d)); }
+  const AIR = `uniform sampler2D tF,tP,tL,tO; vec4 cf(vec2 p){ vec4 a=texture2D(tF,p); return vec4(a.x,(a.yz-.5)*2.,a.w); } uniform vec3 lp[${LIT}], lc[${LIT}]; vec3 airLight(vec3 w){ vec3 l=vec3(.74,.9,1.)*(smoothstep(-8.,3.,w.z)*.8+.11); for(int i=0;i<${LIT};i++){ vec3 d=lp[i]-w; l+=lc[i]/(1.2+dot(d,d)); }
     l+=vec3(.5,.75,.9)*.55*exp(-dot(w.xz-vec2(${(lampX - 3.3).toFixed(2)},${(lampZ - 1.2).toFixed(2)}),w.xz-vec2(${(lampX - 3.3).toFixed(2)},${(lampZ - 1.2).toFixed(2)}))*.22); return l/(1.+.42*max(l.g,l.b)); }
     vec3 glaze(vec3 r,vec3 w,vec3 L){ float day=smoothstep(-9.,3.,w.z); vec3 c=L*(.05+.5*smoothstep(.45,.95,r.y))+vec3(.72,.88,1.)*day*1.15*smoothstep(.25,.7,r.z*.8+r.y*.4);
-      for(int i=0;i<6;i++){ vec3 d=lp[i]-w; float q=dot(d,d), k=max(0.,dot(r,d/sqrt(q+.01))); c+=lc[i]/(1.+q)*(pow(k,160.)*9.+pow(k,14.)*.5); } return c; }`;
+      for(int i=0;i<${LIT};i++){ vec3 d=lp[i]-w; float q=dot(d,d), k=max(0.,dot(r,d/sqrt(q+.01))); c+=lc[i]/(1.+q)*(pow(k,160.)*9.+pow(k,14.)*.5); } return c; }`;
   const bake = (fragmentShader) => {
     const n = small ? 512 : 1024, to = new T.WebGLRenderTarget(n, n, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, depthBuffer: false, anisotropy: small ? 2 : 8 });
     const sc = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }",
@@ -414,14 +416,20 @@ window.makeCave = async (canvas, small) => {
     return best;
   };
   // A slim stream: falls free, meets a stone, runs over its face, winds a little, falls again; never broken
+  // The same stones are measured by every strand, so remember each answer
+  const known = new Map(), faceNear = (rocks, x, y) => {
+    let m = known.get(rocks); if (!m) known.set(rocks, m = new Map());
+    const q = x / .035, i = Math.floor(q), j = Math.round(y / .0175), at = (n) => { const k = n * 4096 + j; let v = m.get(k); if (v === undefined) m.set(k, v = faceAt(rocks, n * .035, j * .0175)); return v; }, a = at(i), b = at(i + 1);
+    return a < -99 || b < -99 ? (q - i < .5 ? a : b) : mix(a, b, q - i);
+  };
   const ribbon = (o, cols) => {
-    const C = 8, dy = .035, top = (o.a[1] + o.b[1]) / 2, n = Math.ceil((top + .08) / dy), lines = [];
+    const C = cols > 8 ? 8 : 3, dy = .035, top = (o.a[1] + o.b[1]) / 2, n = Math.ceil((top + .08) / dy), lines = [];
     for (let c = 0; c <= C; c++) {
-      const u = c / C; let x = mix(o.a[0], o.b[0], u), z = mix(o.a[2], o.b[2], u), fall = 0, on = 0; const L = [];
+      const u = c / C; let x = mix(o.a[0], o.b[0], u), z = mix(o.a[2], o.b[2], u), fall = 0, on = 0, lean = 0; const L = [];
       for (let i = 0; i <= n; i++) {
-        const y = top - i * dy, face = faceAt(o.rocks, x, y) + .06, touch = face >= z - .004; z = Math.max(z, face);
+        const y = top - i * dy, face = faceNear(o.rocks, x, y) + .06, touch = face >= z - .004; z = Math.max(z, face);
         on += ((touch ? 1 : 0) - on) * .3; fall = touch ? 0 : fall + dy;
-        const neck = 1 - .42 * Math.min(1, fall / 1.2) + .35 * on + .75 * noise(y * 2.2, o.seed, 3) + .3 * noise(y * 6, o.seed, 7), want = o.lane(y) + (u - .5) * o.w * neck; x += (want - x) * (.012 + .15 * on) + noise(u * 2.2 + 5, y * 3.4, o.seed) * .022 * on; L.push([x, y, z, on]);
+        const neck = 1 - .42 * Math.min(1, fall / 1.2) + .35 * on + .75 * noise(y * 2.2, o.seed, 3) + .3 * noise(y * 6, o.seed, 7), want = o.lane(y) + (u - .5) * o.w * neck, e1 = faceNear(o.rocks, x + .07, y), e0 = faceNear(o.rocks, x - .07, y), tilt = on > .3 && e1 > -99 && e0 > -99 ? clamp((e0 - e1) / .14, -1, 1) : 0; lean += (tilt - lean) * .25; x += lean * dy * .55 * on + (want - x) * (.012 + .085 * on) + noise(u * 2.2 + 5, y * 3.4, o.seed) * .022 * on; L.push([x, y, z, on]);
       }
       for (let k = 0; k < 2; k++) { const Z = L.map((p) => p[2]); for (let i = 1; i < n; i++) L[i][2] = Math.max(Z[i], (Z[i - 1] + Z[i] * 2 + Z[i + 1]) / 4); }
       lines.push(L);
@@ -471,9 +479,12 @@ window.makeCave = async (canvas, small) => {
     for (let i = 0; i < ROWS2; i++) for (let j = 0; j < cols; j++) { const a = i * (cols + 1) + j, b = a + cols + 1, far2 = (p, q) => Math.hypot(P[p * 3] - P[q * 3], P[p * 3 + 1] - P[q * 3 + 1], P[p * 3 + 2] - P[q * 3 + 2]) > Math.max(.3, gap * 5); if (far2(a, a + 1) || far2(b, b + 1)) continue; I.push(a, b, a + 1, b, b + 1, a + 1); }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("a", new T.Float32BufferAttribute(A, 4)); g.setAttribute("b", new T.Float32BufferAttribute(B, 2)); g.setIndex(I); g.computeVertexNormals();
     const m = new T.Mesh(g, new T.ShaderMaterial({
-      uniforms: { t: time, tG: grab, res, mir: inMirror, lip: { value: o.rim ? o.beaten ? 1.4 : 0 : -9 }, ...lightU, flux: { value: o.flux }, big: { value: o.id ? (o.id > 2 ? 1.25 : 1.6) : 1 } }, transparent: true, depthWrite: false, side: T.DoubleSide,
-      vertexShader: "attribute vec4 a; attribute vec2 b; varying vec4 A; varying vec2 B; varying vec3 vW,vN; void main(){ A=a; B=b; vW=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }",
-      fragmentShader: `uniform float t,mir,flux,big,lip; uniform vec2 res; uniform sampler2D tG; varying vec4 A; varying vec2 B; varying vec3 vW,vN; ${N2} ${AIR}
+      uniforms: { t: time, free: { value: o.lane ? o.seed : 0 }, tG: grab, res, mir: inMirror, lip: { value: o.rim ? o.beaten ? 1.4 : 0 : -9 }, ...lightU, flux: { value: o.flux }, big: { value: o.id ? (o.id > 2 ? 1.25 : 1.6) : 1 } }, transparent: true, depthWrite: false, side: T.DoubleSide,
+      vertexShader: `uniform float t,free; attribute vec4 a; attribute vec2 b; varying vec4 A; varying vec2 B; varying vec3 vW,vN; ${N2}
+        void main(){ A=a; B=b; vec3 p=position; if(free>0.){ float g=sqrt(a.y+.25)*2.6-t*5.4, k=free*7.7, loose=(1.-.75*a.z)*smoothstep(0.,.7,a.y);
+            p.x+=((vn(vec2(g*.55,k))-.5)*.1+(vn(vec2(g*1.3,k+a.x*2.5))-.5)*.085+(vn(vec2(g*2.9,k+a.x*6.))-.5)*.04)*loose; p.z+=(vn(vec2(g*.9,k+a.x*3.+9.))-.5)*.07*loose; }
+          vW=p; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+      fragmentShader: `uniform float t,mir,flux,big,lip,free; uniform vec2 res; uniform sampler2D tG; varying vec4 A; varying vec2 B; varying vec3 vW,vN; ${N2} ${AIR}
         void main(){
           vec3 eye=cameraPosition-vW; float dist=length(eye); vec3 v=eye/dist;
           // the pattern falls as the drops do: spreading apart as they gather speed
@@ -486,7 +497,7 @@ window.makeCave = async (canvas, small) => {
           float core=smoothstep(0.,.5,B.x), fresh=smoothstep(.9,.1,far)*(1.-front);
           float dens=core*mix(1.2,.88,front)+(plumes-.3)*mix(1.5,1.9,front)+A.w*.3+slide*.12-smoothstep(1.8,4.,B.y)*.2-(1.-smoothstep(0.,.26,B.x))*.55;
           vec4 ln=texture2D(tL,p*vec2(.62,.34)+a.a*.05); float spray=(grain-.35)*.5+(fineG-.3)*.35+(ln.r-.35)*.6, body=smoothstep(.12,.8,dens+spray*(1.-.55*smoothstep(.4,1.,dens)));
-          vec3 n=normalize(vN); if(dot(n,v)<0.) n=-n; vec3 L=airLight(vW), lit=L; for(int i=0;i<6;i++){ vec3 d=lp[i]-vW; float q=dot(d,d); lit+=lc[i]/(1.8+q)*.3; } lit/=1.+.4*max(lit.g,lit.r);
+          vec3 n=normalize(vN); if(dot(n,v)<0.) n=-n; vec3 L=airLight(vW), lit=L; for(int i=0;i<${LIT};i++){ vec3 d=lp[i]-vW; float q=dot(d,d); lit+=lc[i]/(1.8+q)*.3; } lit/=1.+.4*max(lit.g,lit.r);
           // a cloud of drops: bright where a plume faces the light, blue-grey in the hollows between plumes
           float relief=clamp(.5+(a.r-shadeA)*2.2+(b.r-shadeB)*2.,0.,1.), hollow=smoothstep(.14,.62,plumes+(grain-.35)*.2);
           float bright=.26+.5*hollow+.5*relief*hollow+.14*(fineG-.25)+.08*(grain-.35)+.26*(ln.r-.35);
@@ -506,7 +517,7 @@ window.makeCave = async (canvas, small) => {
           float froth=smoothstep(.5,1.,ln.r*.55+(c.b-.35)*.4+A.w*.75+foot*.8+slide*.12*smoothstep(.4,.7,lu.x));
           float blob=smoothstep(0.,.1,B.x-.04+(o2.r-.4)*.14+(lu.x-.62)*.5*clamp(slide*.6+A.w+foot*.5,0.,1.)), film=mix(.62,1.,smoothstep(.06,.3,H));
           float ag=blob*film*smoothstep(0.,.05,B.x)*mix(1.,.62,front)*smoothstep(4.,2.,B.y+(1.-H)*1.2)*smoothstep(.2,1.3,dist)*smoothstep(lip,lip+.35,A.y+(b.a-.5)*.4)*smoothstep(.02,.3,abs(dot(normalize(vN),v)));
-          float k=gls*(1.-froth*.85)*(big>1.01?1.:1.-hollow*.7); col=mix(col,wtr,k); al=mix(al,ag*mix(1.,.35+.65*smoothstep(.25,.6,ln.r+c.b*.4),foot),gls);
+          float k=gls*(1.-froth*.85)*(big>1.01?1.:1.-hollow*.7); col=mix(col,wtr,k); al=mix(al,ag*mix(1.,.35+.65*smoothstep(.25,.6,ln.r+c.b*.4),foot),gls); if(free>0.){ float y=g-go, q=vn(vec2(p.x*9.,y*.8+free))*.62+vn(vec2(p.x*21.,y*2.1))*.38; al*=mix(smoothstep(.2,.42,q+core*mix(.28,.05,front)+A.w*.2),1.,foot*.6); }
           gl_FragColor=vec4(col,al); }` }));
     return on(m, 1, o.order || 5);
   };
@@ -515,6 +526,11 @@ window.makeCave = async (canvas, small) => {
     const R = r.s, arc = (u) => turn + (u - .5) * 2.7, p = (u) => { const a = arc(u), q = R * cragR(Math.sin(a), -.05, Math.cos(a), r.o) * .97; return [r.x + Math.sin(a) * q, r.y - R * (.02 + .12 * Math.abs(noise(u * 6, seed, 1))), r.z + Math.cos(a) * q, Math.sin(a) * .34, -.5, Math.cos(a) * .34]; };
     stream({ id, a: p(0), b: p(1), rim: p, v: [0, 0], out: [Math.sin(turn), Math.cos(turn)], rocks: below, cols: 30, seed, flux: .62, beaten: .55, order: 4 });
   };
+  // One spring, many ways down: a main body and strands that leave it, wander off over the stone and find it again
+  const braid = (o, [x, y, z], s, seed, cols, k = 1) => [[0, .25, 1, 0], [.2, .13, .97, 2], [-.17, .1, .95, 5], [.37, .07, .9, 8], [-.36, .055, .9, 11]].forEach(([off, w, flux, n]) => {
+    const go = (q) => { const d = Math.max(0, y - q), part = Math.min(1, d / 1.5); return o.lane(q) + s * off * k * part * (.75 + 1.1 * noise(q * 1.15, seed, n + 1)) + noise(q * 1.9, n * 3.1, seed) * .13 * part * k; }, c = x + s * off * .42 * k, h = w * k * .5;
+    stream({ ...o, w: w * k, lane: go, a: [c - h, y, z - .03 + n * .004], b: [c + h, y, z + .03 + n * .004], cols: n ? 8 : cols, seed: seed + n * 1.7, flux, order: n ? 5 : 3 });
+  });
   {
     // At the mouth: two heavy falls break on ledges either side; a thin veil crosses the way in
     const L = [ledge(-3.6, 4.5, 1.15, 1.35, 81), ledge(-4.7, 2.5, 1.2, 1.15, 95), ledge(-3.75, .45, 1.75, 1.05, 87), ledge(-2.65, .1, 2.35, .62, 99)], R = [ledge(3.9, 3.7, 1.05, 1.3, 84), ledge(4.9, 2, 1.3, 1.1, 92), ledge(3.75, .4, 1.8, 1, 89), ledge(2.75, .05, 2.5, .58, 97)];
@@ -529,14 +545,12 @@ window.makeCave = async (canvas, small) => {
       const s = i ? 1 : -1, K = [ledge(f.x + s * .22, 2.45, f.z - .46, .7, 141 + i * 3), ledge(f.x + s * .5, 1.5, f.z - .14, .9, 101 + i * 7), ledge(f.x + s * .12, .5, f.z + .2, .95, 112 + i * 5), ledge(f.x + s * .5, .05, f.z + .5, .5, 119 + i)];
       ledge(f.x + s * .5, f.y + .28, f.z - .1, .5, 131 + i, 1); ledge(f.x - s * .52, f.y + .4, f.z + .02, .46, 145 + i, 1);
       const lane = (y) => f.x + s * (.1 + .2 * Math.sin(y * 2.4 + .6) - (i ? 0 : .5) * Math.min(1, Math.max(0, 1.25 - y))), o = { id: i + 1, v: [0, .1], out: [0, 1], rocks: K, lane };
-      stream({ ...o, w: .3, a: [f.x - .15, f.y + .35, f.z - .02], b: [f.x + .15, f.y + .35, f.z + .06], cols: 20, seed: 11.2 + i * 3, flux: 1, order: 3 });
-      stream({ ...o, w: .09, lane: (y) => lane(y) - s * .34, a: [f.x - s * .24, f.y + .35, f.z], b: [f.x - s * .17, f.y + .35, f.z + .03], cols: 8, seed: 12.9 + i * 3, flux: .9, order: 5 });
+      braid(o, [f.x, f.y + .35, f.z + .02], s, 11.2 + i * 3, 20);
     });
     // The cavern: the tallest, down three steps into the tarn
     const cx = lampX - 3.7, cz = lampZ - 1.8, top2 = wall(46.5, Math.PI * .68).y, K = [ledge(cx - .55, 3.1, cz - .35, 1.05, 151), ledge(cx - .35, 1.5, cz - .05, 1.2, 157), ledge(cx + .1, .25, cz + .45, 1.15, 163), ledge(cx + 1.15, 0, cz + .75, .55, 168)];
     const lane = (y) => cx - .2 + .34 * Math.sin(y * 1.45 + 1), o = { id: 3, v: [0, .12], out: [.2, .9], rocks: K, lane };
-    stream({ ...o, w: .48, a: [cx - .46, top2 + .6, cz - .04], b: [cx + .04, top2 + .6, cz + .06], cols: 28, seed: 18.3, flux: 1, order: 3 });
-    stream({ ...o, w: .12, lane: (y) => lane(y) + .52, a: [cx + .14, top2 + .6, cz], b: [cx + .24, top2 + .6, cz + .05], cols: 10, seed: 21.7, flux: .9, order: 5 });
+    braid(o, [cx - .2, top2 + .6, cz + .02], 1, 18.3, 26, 1.45);
     const bits = [[], []]; [...FALLS.map((f, i) => [f.x + (i ? .2 : -.2), f.z + .15, 1.05]), [cx - .1, cz + .4, 1.55], [-3.9, 2, 1.7], [3.9, 2.1, 1.7]].forEach(([x, z, w], k) => { for (let i = 0; i < 13; i++) {
       const h = (n) => { const v = Math.sin(k * 91.7 + i * 47.3 + n * 19.1) * 43758.5453; return v - Math.floor(v); }, a = h(1) * Math.PI * 2, d = w * (.8 + h(2) * .65), q = .1 + h(3) * h(4) * .34, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d;
       bits[i % 2].push({ x: X, y: Math.max(ground(X, Z), -.16) + q * .12, z: Z, s: q, ry: h(5) * 6, rx: (h(6) - .5) * .9 });
@@ -726,7 +740,7 @@ window.makeCave = async (canvas, small) => {
   };
   const batGeo = merge([[wing(1), 0x17100d], [wing(-1), 0x17100d], [ball(), 0x1f1512, M(0, 0, .01, .035, .032, .075)], [ball(), 0x2a1d14, M(0, .012, -.075, .026)], [ear(), 0x17100d, M(.014, .04, -.075)], [ear(), 0x17100d, M(-.014, .04, -.075)]]);
   const flap = (speed, colour) => {
-    const m = new T.MeshStandardMaterial({ vertexColors: !colour, color: colour || 0xffffff, side: T.DoubleSide, roughness: .8 });
+    const m = new T.MeshLambertMaterial({ vertexColors: !colour, color: colour || 0xffffff, side: T.DoubleSide });
     m.onBeforeCompile = (s) => { s.uniforms.t = time; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float t;").replace("#include <begin_vertex>", `#include <begin_vertex>\nfloat beat=sin(t*${speed.toFixed(1)}+float(gl_InstanceID)*2.4), ax=abs(position.x); float late=sin(t*${speed.toFixed(1)}+float(gl_InstanceID)*2.4-1.1); transformed.y+=ax*beat*.75+max(0.,ax-.17)*late*1.1; transformed.z+=max(0.,ax-.17)*late*.25; transformed.x*=1.-.2*abs(beat);`); };
     m.customProgramCacheKey = () => "flap" + speed; return m;
   };
@@ -765,20 +779,16 @@ window.makeCave = async (canvas, small) => {
 
   // ---- Light ----
   scene.add(new T.HemisphereLight(0x9fc0cc, 0x39402c, 1.9));
-  const sun = new T.SpotLight(0xe4eff2, 4.6, 0, .62, .9, 0); sun.castShadow = true; sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+  const sun = new T.SpotLight(0xe4eff2, 4.8, 62, .62, .9, 0); sun.castShadow = true; sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 60; sun.shadow.bias = -.0015; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
   const lampLight = new T.PointLight(0xffc684, 50, 30, 1.6); lampLight.position.set(lampX, LY + 2, lampZ); scene.add(lampLight);
-  const crack = new T.PointLight(0xb4dcf2, 0, 9, 1.5); scene.add(crack);
+  const cracks = FALLS.map((f) => { const l = new T.PointLight(0xb4dcf2, 8, 9, 1.5); l.position.set(f.x * .75 + bend(-f.z) * .25, f.y - .55, f.z + .75); scene.add(l); return l; });
   const own = new T.PointLight(0xffd2a0, 0, 12, 1.5); scene.add(own); // the visitor's own lamp
-  const pool = [0, 1, 2, 3].map(() => { const l = new T.PointLight(0xffb674, 0, 12, 1.5); scene.add(l); return l; });
+  const pool = torches.map(() => { const l = new T.PointLight(0xffb674, 8, 10, 1.5); scene.add(l); return l; });
   scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); });
-  let inside = null;
-  const sunAt = (deep) => { // one light serves as daylight at the mouth, then as the shaft in the cavern
-    if (deep === inside) return; inside = deep;
-    if (deep) { sun.position.set(shaftX - .4, 7.2, lampZ - 1); sun.target.position.set(shaftX + .3, 0, lampZ - .8); sun.angle = .26; sun.intensity = 3; sun.color.set(0xa9d4e8); }
-    else { sun.position.set(-9, 17, 21); sun.target.position.set(.5, 2, -2); sun.angle = .62; sun.intensity = 4.6; sun.color.set(0xe4eff2); }
-    sun.target.updateMatrixWorld(); gl.shadowMap.needsUpdate = true;
-  };
+  sun.position.set(-9, 17, 21); sun.target.position.set(.5, 2, -2);
+  const beam = new T.SpotLight(0xa9d4e8, 3, 0, .26, .9, 0); beam.castShadow = true; beam.shadow.mapSize.set(1024, 1024); beam.shadow.camera.near = 1; beam.shadow.camera.far = 60; beam.shadow.bias = -.0015; beam.shadow.normalBias = .05;
+  beam.position.set(shaftX - .4, 7.2, lampZ - 1); beam.target.position.set(shaftX + .3, 0, lampZ - .8); scene.add(beam, beam.target); gl.shadowMap.needsUpdate = true;
   const airOut = new T.Color(0x33454b), airIn = new T.Color(0x07090a), airLamp = new T.Color(0x1a0f08), air = new T.Color();
   scene.fog = new T.FogExp2(0, .03); scene.background = air;
 
@@ -853,16 +863,14 @@ window.makeCave = async (canvas, small) => {
       const ox = tall ? 0 : .205 * (1 - ease), oy = tall ? .2 * (1 - ease) : .03 * (1 - ease); cam.setViewOffset(W, H, -ox * W, -oy * H, W, H);
 
       // Eyes adjust: bright mist outside, deep dark within, gold at the lamp
-      const dark = smooth((dep + 1) / 9), gold = smooth((dep - 31) / 9);
+      const dark = smooth((dep + 4) / 18), gold = smooth((dep - 20) / 22);
       air.copy(airOut).lerp(airIn, dark).lerp(airLamp, gold); scene.fog.color.copy(air); scene.fog.density = mix(mix(.03, .055, dark), .022, gold);
-      gl.toneMappingExposure = mix(mix(1.1, 1.75, dark), 1.05, gold); sunAt(dep > 24);
+      gl.toneMappingExposure = mix(mix(1.15, 1.6, dark), 1.15, gold); 
       const fl = .5 * Math.sin(s * 7.7) + .3 * Math.sin(s * 17.3) + .2 * Math.sin(s * 29);
-      lampLight.intensity = 50 * (1 + .06 * fl); own.position.set(cam.position.x + .45, cam.position.y - .25, z - .35); own.intensity = 5 * smooth((dep + .5) / 5) * (1 - .75 * here) * (1 + .05 * fl);
-      pool.forEach((l) => l.intensity = 0);
-      torches.forEach((o) => { // the nearest torches light the rock around them
-        const k = smooth((14 - (o.d - Math.max(0, dep))) / 5) * smooth((o.d - dep + 3) / 2), l = pool[o.i % 4]; if (k <= 0 || l.intensity > 0) return;
-        const g = Math.sin(s * 11 + o.i * 2) * .5 + Math.sin(s * 23.7 + o.i * 5) * .3 + Math.sin(s * 5.3 + o.i) * .4;
-        l.position.set(o.fx + o.nx * .75 + g * .03, o.fy + .35 + g * .03, o.fz + o.nz * .75); l.intensity = 10 * k * mix(.45, 1, smooth((o.d - dep) / 3.5)) * (1 + .13 * g);
+      lampLight.intensity = 50 * (1 + .06 * fl); own.position.set(cam.position.x + .45, cam.position.y - .25, z - .35); own.intensity = 1.5;
+      torches.forEach((o, i) => { // every torch burns from the first step to the last; only its flame moves the light
+        const l = pool[i], g = Math.sin(s * 11 + o.i * 2) * .5 + Math.sin(s * 23.7 + o.i * 5) * .3 + Math.sin(s * 5.3 + o.i) * .4;
+        l.position.set(o.fx + o.nx * .75 + g * .03, o.fy + .35 + g * .03, o.fz + o.nz * .75); l.intensity = 8 * (1 + .1 * g);
       });
 
       // Bats: some circle the cavern; the rest burst past the visitor near the first bend
@@ -885,10 +893,8 @@ window.makeCave = async (canvas, small) => {
 
       // The water needs to know where the fires are
       pool.forEach((l, i) => { lampPos.value[i].copy(l.position); lampCol.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * .1); });
-      lampPos.value[4].copy(lampLight.position); lampCol.value[4].set(1, .62, .3).multiplyScalar(lampLight.intensity * .035);
-      const nf = dep < 18.5 ? FALLS[0] : FALLS[1], off = nf === FALLS[0] ? dep - 15.5 : dep - 27.5;
-      crack.position.set(nf.x * .75 + bend(-nf.z) * .25, nf.y - .55, nf.z + .75); crack.intensity = 8 * smooth((14 + off) / 5) * smooth((4 - off) / 2);
-      lampPos.value[5].copy(crack.position); lampCol.value[5].set(.62, .9, 1.1).multiplyScalar(crack.intensity * .13);
+      lampPos.value[13].copy(lampLight.position); lampCol.value[13].set(1, .62, .3).multiplyScalar(lampLight.intensity * .035);
+      cracks.forEach((l, i) => { lampPos.value[14 + i].copy(l.position); lampCol.value[14 + i].set(.62, .9, 1.1).multiplyScalar(l.intensity * .13); });
       // Walking through the fall soaks the view; it dries over the next few steps
       const under2 = Math.exp(-Math.pow((z - 2.3) / .75, 2)) * smooth(Math.abs(z - wasZ) / Math.max(dt, .004) / .5); wasZ = z; soaked.value = Math.max(under2, soaked.value * Math.exp(-dt / 3.2)); shape.value = W / H;
 
