@@ -268,22 +268,26 @@ window.makeForest = async (C) => {
   const floor = lit(new T.MeshStandardMaterial({ roughness: 1, side: T.DoubleSide }), (s) => {
     Object.assign(s.uniforms, { tG: { value: kitTex["ground.col"] }, tGN: { value: kitTex["ground.nor"] }, tC: { value: floorTex }, tN: { value: floorNor } });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 gd; varying vec3 vGd;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGd=gd;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D tG,tGN,tC,tN; varying vec3 vGd; float leafy, sandy, pool, mossK;")
-      .replace("#include <map_fragment>", `{ vec2 p=vFw.xz; if(vFw.z<12.6+2.6*vn(p*3.)) discard; float n1=vn(p*.9), n2=vn(p*3.1), n3=vn(p*.33+7.), n4=vn(p*9.);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D tG,tGN,tC,tN; varying vec3 vGd; float leafy, sandy, pool, mossK, cover;")
+      .replace("#include <map_fragment>", `{ vec2 p=vFw.xz; 
+        // towards the falls the soil thins out to single grains on the moss, and it stays away from the stream there
+        float rim=(vFw.z-12.5-.9*vn(p*1.3)-.5*vn(p*3.)-1.*smoothstep(1.9,.9,vGd.y))/1.5, gr=rim-vn(p*19.)*.5-vn(p*47.)*.5; cover=rim>1.1?1.:gr/max(fwidth(gr),.03)+.5; if(cover<=0.) discard;
+        float n1=vn(p*.9), n2=vn(p*3.1), n3=vn(p*.33+7.), n4=vn(p*9.);
         float pd=abs(vGd.x)+(n1-.5)*1.3+(n2-.5)*.6, path=smoothstep(1.75,.7,pd);
         vec2 q=mat2(.8,.6,-.6,.8)*p; vec3 l1=texture2D(tG,p*.55).rgb, l2=texture2D(tG,q*.43+.31).rgb, le=mix(l1,l2,smoothstep(.4,.6,vn(p*.5+3.))); float ll=dot(le,vec3(.3,.55,.15));
         vec3 e1=texture2D(tC,p*.42).rgb, e2=texture2D(tC,q*1.3+.2).rgb; float el=dot(e1,vec3(.3,.55,.15));
-        sandy=max(path*smoothstep(.5,.66,n3+(n2-.5)*.3),smoothstep(3.1,1.5,vGd.y+(n1-.5)*1.4));
+        sandy=max(path*smoothstep(.5,.66,n3+(n2-.5)*.3),smoothstep(3.1,1.5,vGd.y+(n1-.5)*1.4))*smoothstep(.6,2.2,rim+(n2-.5)*.8);
         vec3 earth=mix(e1,e2,.4)*vec3(.5,.39,.29)*(.55+.9*el), sand=mix(vec3(.3,.235,.155),vec3(.42,.34,.235),n1)*(.62+.5*n4+.35*dot(e2,vec3(.33)))*(.82+.3*vn(p*41.));
         leafy=smoothstep(.36,.6,(1.-path)*.85+(ll-.35)*.55+(n2-.5)*.3+smoothstep(.62,.8,n1)*.3-sandy*.25);
         vec3 c=mix(mix(earth,sand,sandy*.9),le*vec3(.62,.54,.4)*(.45+.85*ll),leafy);
         mossK=smoothstep(.58,.74,vn(p*.7+11.)*.6+n2*.4)*(1.-path)*(1.-sandy)*.8; float tu=vn(p*17.)*.6+vn(p*43.)*.4; c=mix(c,mix(vec3(.014,.026,.006),vec3(.1,.14,.026),tu*tu*1.3),mossK*(1.-leafy*.5));
         pool=smoothstep(.02,.034,vGd.z+(n4-.5)*.006+(n2-.5)*.008)*smoothstep(.35,.6,n3+.1); float damp=clamp(path*.55+smoothstep(.008,.022,vGd.z)*.6+pool+smoothstep(2.4,1.2,vGd.y),0.,1.); c*=mix(1.,.55,damp); c=mix(c,c*.5,pool);
-        c=mix(c,c*vec3(.5,.47,.4),pool); diffuseColor.rgb*=c; gloss=mix(.25,1.1,damp*.6)*(1.-pool)+pool*(.75+.5*vn(p*2.3+t*.1)); }`)
+        c=mix(c,c*vec3(.5,.47,.4),pool); c*=mix(.55,1.,smoothstep(.1,1.8,rim)); diffuseColor.rgb*=c; gloss=mix(.25,1.1,damp*.6)*(1.-pool)+pool*(.75+.5*vn(p*2.3+t*.1)); }`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(mix(.95,.6,leafy*.4),.07,pool);")
       .replace("#include <normal_fragment_maps>", `{ vec2 p=vFw.xz, q=mat2(.8,.6,-.6,.8)*p; vec2 a=texture2D(tGN,p*.55).xy*2.-1., b=texture2D(tN,p*.42).xy*2.-1., c=texture2D(tN,q*1.3+.2).xy*2.-1.; vec2 g=mix(b*1.1+c*.7,a*1.3,leafy); g=mix(g,c*.35+(vec2(vn(p*vec2(5.,16.)),vn(p*vec2(5.,16.)+9.))-.5)*.5,sandy*(1.-leafy)*.8)*(1.-pool*.96);
-        vec3 w=inverseTransformDirection(normal,viewMatrix); w=normalize(w+vec3(g.x,0.,g.y)*.8); w=mix(w,vec3(0.,1.,0.),pool*.9); normal=normalize((viewMatrix*vec4(w,0.)).xyz); }`);
-  });
+        vec3 w=inverseTransformDirection(normal,viewMatrix); w=normalize(w+vec3(g.x,0.,g.y)*.8); w=mix(w,vec3(0.,1.,0.),pool*.9); normal=normalize((viewMatrix*vec4(w,0.)).xyz); }`)
+      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\nif(cover<1.) gl_FragColor.a=cover;");
+  }); floor.alphaToCoverage = true;
   { const m = new T.Mesh(fg, floor); m.frustumCulled = false; scene.add(m); }
   // leaves that have fallen, each one lying as it came down
   { const P = [], U = [], I = []; LEAVES.slice(0, 1).forEach(([x, y, w, h]) => { for (let r = 0; r <= 3; r++) for (let c = -1; c <= 1; c++) { const v = r / 3; P.push(c * .034, v * .16, Math.abs(c) * .012 + Math.sin(v * 3.1) * .022); U.push(x + w * (c * .5 + .5), y + h * v); } }); for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) { const a = r * 3 + c; I.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }

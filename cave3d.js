@@ -832,9 +832,14 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     m.position.set(-2.6 + i * 1.25, 5.4, 3 - (i % 2) * .9); m.rotation.z = -.42 + (i % 3) * .03; on(m, 2, 7);
   }
   // the light of the clearing, seen through the trees: the mist of the falls glows there and hides them, and everything nearer stands dark against it. It thins as the visitor comes up to the last thicket
-  if (woodland) for (const [x, y, z, w, h, k, d0, d1] of [[0, 11, 9.5, 54, 46, 1, 4.6, 8.6], [.6, 6, 20, 22, 16, .15, 3, 16]]) { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.ShaderMaterial({ uniforms: { t: time, k: { value: k }, d0: { value: d0 }, d1: { value: d1 } }, transparent: true, depthWrite: false,
-    vertexShader: "varying vec2 u; varying float d; void main(){ u=uv*2.-1.; vec4 c=modelViewMatrix*vec4(position,1.); d=-c.z; gl_Position=projectionMatrix*c; }",
-    fragmentShader: `uniform float t,k,d0,d1; varying vec2 u; varying float d; ${N2} void main(){ float e=max(0.,1.-dot(u,u)), n=vn(u*2.6+vec2(t*.05,-t*.03))*.6+vn(u*6.-vec2(t*.07,0.))*.4, a=k>.5?smoothstep(0.,.25,e):e*e*(.6+.7*n)*k; gl_FragColor=vec4(k>.5?mix(vec3(.1,.145,.115),vec3(.27,.36,.3),e*e*(.5+.7*n)):vec3(.58,.68,.66),a*smoothstep(d0,d1,d)); }` })); m.position.set(x, y, z); on(m, 2, k > .5 ? 9 : 6); } // drawn over the torches at the mouth, so that no fire gives the cave away
+  // Mist in the woods. "k" 1: the bank before the mouth, drawn over the torches, so that no fire gives the cave away; its foot runs out over the ground, so that it lies there and does not end in a line
+  if (woodland) {
+    const bank = (x, y, w, h, k, d0, d1, foot) => new T.ShaderMaterial({ uniforms: { t: time, k: { value: k }, d0: { value: d0 }, d1: { value: d1 } }, transparent: true, depthWrite: !!foot, side: T.DoubleSide, // where the foot lies, the bank behind it is not drawn a second time
+      vertexShader: `varying vec2 u; varying float d,f; void main(){ vec4 q=modelMatrix*vec4(position,1.); u=(q.xy-vec2(${x.toFixed(2)},${y.toFixed(2)}))/vec2(${(w / 2).toFixed(2)},${(h / 2).toFixed(2)}); f=${foot ? "smoothstep(0.,.4,(14.6-q.z)/5.1)" : "1."}; vec4 c=viewMatrix*q; d=${foot ? "cameraPosition.z-9.5" : "-c.z"}; gl_Position=projectionMatrix*c; }`,
+      fragmentShader: `uniform float t,k,d0,d1; varying vec2 u; varying float d,f; ${N2} void main(){ if(d<=d0) discard; float e=max(0.,1.-dot(u,u)), n=vn(u*2.6+vec2(t*.05,-t*.03))*.6+vn(u*6.-vec2(t*.07,0.))*.4, a=k>.5?smoothstep(0.,.25,e):e*e*(.6+.7*n)*k; gl_FragColor=vec4(k>.5?mix(vec3(.1,.145,.115),vec3(.27,.36,.3),e*e*(.5+.7*n)):vec3(.58,.68,.66),a*f*smoothstep(d0,d1,d)); }` });
+    for (const [x, y, z, w, h, k, d0, d1] of [[0, 11, 9.5, 54, 46, 1, 4.6, 8.6], [.6, 6, 20, 22, 16, .15, 3, 16]]) { const m = new T.Mesh(new T.PlaneGeometry(w, h), bank(x, y, w, h, k, d0, d1)); m.position.set(x, y, z); on(m, 2, k > .5 ? 9 : 6); }
+    on(new T.Mesh(grid(Array.from({ length: 18 }, (_, i) => 14.6 - 5.1 * i / 17), 40, (z, v) => { const x = (v - .5) * 50; return { x, y: ground(x, z) + .02 + 1.5 * (14.6 - z) / 5.1, z }; }), bank(0, 11, 54, 46, 1, 4.6, 8.6, true)), 2, 8.9);
+  }
 
   const pts = (n, f) => {
     const g = new T.BufferGeometry(), a = new Float32Array(n * 4), b = new Float32Array(n * 4), p = new Float32Array(n * 3); for (let i = 0; i < n; i++) f(i, a, b, p);
