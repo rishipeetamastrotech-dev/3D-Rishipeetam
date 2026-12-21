@@ -1329,7 +1329,10 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   // ---- The walk ----
   // How far along the cave a given amount of walking (scrolling) brings the visitor. Every rishi has a stretch of walking of his own: through it the walk
   // almost stops, the visitor steps up to the stone, stands before it, and steps back, each part as long as the others. Between them the pace is even
-  const RISE = 5.2, HOLD = 1, SLOW = .85, visits = seats7.map((o) => o.d - 2.3), visitOf = (U, k) => smooth((U - visits[k] + HOLD / 2 + RISE) / RISE) * smooth((visits[k] + HOLD / 2 + RISE - U) / RISE);
+  const RISE = 4.4, LEAVE = 8.2, HOLD = 3.6, SLOW = .9, visits = seats7.map((o) => o.d - 2.3), wide = visits.map(() => 1);
+  // the walk covers less ground per scroll as it nears the lamp; every visit is widened or narrowed to match, so each takes the same scrolling
+  { const run = 11 - lampZ - 3.2, slope = (u) => Math.pow(Math.max(.02, 1 - (11 + u) / run), .1 / 1.1), mean = visits.reduce((v, u) => v + slope(u), 0) / visits.length; visits.forEach((u, k) => { wide[k] = slope(u) / mean; }); }
+  const visitOf = (U, k) => { const R = RISE * wide[k], L = LEAVE * wide[k], H = HOLD * wide[k] / 2; return smooth((U - visits[k] + H + R) / R) * smooth((visits[k] + H + L - U) / L); }; // stepping back is gentler than stepping up
   const linger = (() => { const want = visits.slice(), U0 = 2, U1 = 75, h = .02, n = Math.round((U1 - U0) / h), ramp = (u) => smooth((u - U0) / 1.5) * smooth((U1 - u) / 3), D = new Float32Array(n + 1);
     const pace = (u) => 1 - SLOW * visits.reduce((v, c, k) => Math.max(v, visitOf(u, k)), 0);
     for (let it = 0; it < 10; it++) { // place each stretch so that the visitor stands still exactly before his rishi
