@@ -30,6 +30,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(50, 1, .08, 90);
   const time = { value: 0 }, fallT = { value: 0 }, calmT = { value: 0 }, dripT = { value: 0 };
   // The pace of the water, as a share of real speed: smaller is slower. At .06 the tallest fall takes some sixteen seconds to come down
+  const SIGHT = 38; // metres: how far ahead anything is drawn. Beyond this the dark has already hidden it, so nothing ever appears suddenly
   const PACE = { falls: .85, stream: .6, drips: 1 };
 
   // ---- Small maths ----
@@ -613,7 +614,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   };
   // ---- The falls within. Every drop is traced: it falls, strikes the rock, runs over it or flies off in spray, and falls again.
   // All drops are laid into one field, and where they crowd together that field is one body of clear water ----
-  const sea = { value: null }, solid = { value: null }, pj = { value: 1 }, drops = new T.Scene(), springs = [];
+  const sea = { value: null }, solid = { value: null }, haze = { value: .055 }, pj = { value: 1 }, drops = new T.Scene(), springs = [];
   const spring = async ({ id, x, y, z, w, rocks, n, copies, big = 1 }) => {
     let sd = 71 + id * 3701; const r = (a = 0, b = 1) => a + (b - a) * ((sd = (sd * 48271) % 2147483647) / 2147483647), bell = () => (r() + r() + r() - 1.5) / 1.5;
     const S = 64, D = new Uint16Array(S * n * 4), half = T.DataUtils.toHalfFloat, one = [], two = [], step = .012, strands = id > 2 ? [[.1, .62, .62], [-.78, .42, .2], [1.02, .3, .13], [-1.5, .12, .05]] : [[0, .36, .52], [-.86, .13, .17], [.8, .17, .2], [1.45, .07, .07], [-1.45, .05, .04]]; let fx = 0, fz = 0, got = 0;
@@ -652,9 +653,9 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     // its likeness in the pool below: soft dabs are enough
     const likeness = on(new T.Mesh(g, new T.ShaderMaterial({ uniforms, side: T.DoubleSide, transparent: true, depthWrite: false, vertexShader, fragmentShader: `varying vec2 u; varying vec4 q; varying vec3 w3; ${AIR} void main(){ float r=dot(u,u); if(r>1.) discard; r=1.-r; vec3 L=airLight(w3); gl_FragColor=vec4(dot(L,vec3(.35,.5,.15))*vec3(.6,.7,.72),r*r*.14*q.y*smoothstep(3.1,2.4,w3.y)); }` })), 1, 5);
     // the body of water itself
-    const tall2 = y + .3, body = on(new T.Mesh(new T.PlaneGeometry(16, tall2 + 3), new T.ShaderMaterial({ uniforms: { t: fallT, sea, tG: grab, res, calmer: { value: id > 2 ? .62 : 1 }, top: { value: id > 1 ? id > 2 ? 3.7 : 2.95 : 2.6 }, ...lightU }, transparent: true, depthTest: false, depthWrite: false,
+    const tall2 = y + .3, body = on(new T.Mesh(new T.PlaneGeometry(16, tall2 + 3), new T.ShaderMaterial({ uniforms: { t: fallT, sea, haze, tG: grab, res, calmer: { value: id > 2 ? .62 : 1 }, top: { value: id > 1 ? id > 2 ? 3.7 : 2.95 : 2.6 }, ...lightU }, transparent: true, depthTest: false, depthWrite: false,
       vertexShader: "varying vec3 vR; void main(){ vec4 w=modelMatrix*vec4(position,1.); vR=w.xyz-cameraPosition; gl_Position=projectionMatrix*viewMatrix*w; }",
-      fragmentShader: `uniform sampler2D sea,tG; uniform vec2 res; uniform float t,top,calmer; varying vec3 vR; ${N2} ${AIR}
+      fragmentShader: `uniform sampler2D sea,tG; uniform vec2 res; uniform float t,top,calmer,haze; varying vec3 vR; ${N2} ${AIR}
         void main(){ vec2 uv=gl_FragCoord.xy/res; vec4 s=texture2D(sea,uv); float f=s.x; if(f<.04) discard;
           float z=s.y/f, afar=smoothstep(2.,6.,z), // near, every drop is its own; from further off they are streams that part and close again
              white=s.z/f, film=s.w/f, pm=projectionMatrix11*res.y*.5/z; vec3 P=cameraPosition+vR*(z/dot(vR,-vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z)));
@@ -665,7 +666,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
           float deep=smoothstep(.4,3.,f), up=max(0.,n.y); vec3 fire=vec3(1.,.86,.66); glint=mix(glint,dot(glint,vec3(.35,.5,.15))*fire*1.25,.7); soft=dot(soft,vec3(.35,.5,.15))*vec3(.62,.84,1.);
           vec2 to=uv-nV.xy*vec2(.24,.2)/max(z,1.); vec3 thr=vec3(texture2D(tG,clamp(to-nV.xy*.004,.001,.999)).r,texture2D(tG,clamp(to,.001,.999)).g,texture2D(tG,clamp(to+nV.xy*.004,.001,.999)).b);
           vec3 col=thr*mix(vec3(1.12,1.2,1.24),vec3(.72,.9,.95),deep)*(1.-.55*F-.3*rim)+soft*(.009+.045*rim*rim+white*.05)+glint*(.35+.65*F)*calmer;
-          float a=smoothstep(mix(.12,.05,afar),mix(.34,1.15,afar),f)*mix(1.,.72,film)*mix(.02,1.,smoothstep(top+.3,top-.55,P.y+(vn(P.xy*3.)-.5)*.5)); gl_FragColor=vec4(col,a); }`.replace("projectionMatrix11", "pj") })), 1, 5);
+          float a=smoothstep(mix(.12,.05,afar),mix(.34,1.15,afar),f)*mix(1.,.72,film)*mix(.02,1.,smoothstep(top+.3,top-.55,P.y+(vn(P.xy*3.)-.5)*.5))*exp(-haze*haze*z*z); gl_FragColor=vec4(col,a); }`.replace("projectionMatrix11", "pj") })), 1, 5);
     body.material.fragmentShader = body.material.fragmentShader.replace("uniform float t,top,", "uniform float t,top,pj,"); body.material.uniforms.pj = pj; body.position.set(x, tall2 / 2 - 1.4, z + .3);
     springs.push({ m, body, likeness, d: -z });
   };
@@ -1284,15 +1285,15 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       // Walking through the fall soaks the view; it dries over the next few steps
       const under2 = Math.exp(-Math.pow((z - 2.3) / .75, 2)) * smooth(Math.abs(z - wasZ) / Math.max(dt, .004) / .5); wasZ = z; soaked.value = Math.max(under2, soaked.value * Math.exp(-dt / 3.2)); shape.value = W / H;
 
-      const back = z + mix(9, 48, on2), ahead = z - (z > 2 ? 50 : 34);
+      const back = z + mix(9, 48, on2), ahead = z - (z > 2 ? 50 : SIGHT);
       for (const q of strips) { let a = 0, b = q.zs.length - 1; while (a < b && q.zs[a] > back) a++; while (b > a && q.zs[b] < ahead) b--; a = Math.max(0, a - 1); b = Math.min(q.zs.length - 1, b + 1); q.g.setDrawRange(a * q.row, (b - a) * q.row); }
       for (const [o, lo, hi] of stretches) o.visible = lo < back && hi > ahead;
       const tri = () => { triangles += gl.info.render.triangles; calls += gl.info.render.calls; }; let triangles = 0, calls = 0;
-      let wetNow = false; for (const o of springs) { const v = o.d > dep - (here > .5 ? 7 : 1.5) && o.d < dep + 19; o.m.visible = o.body.visible = o.likeness.visible = v; if (v) { wetNow = true; o.body.rotation.y = Math.atan2(cam.position.x - o.body.position.x, cam.position.z - o.body.position.z); } o.body.visible = false; }
+      let wetNow = false; for (const o of springs) { const v = o.d > dep - (here > .5 ? 7 : 1.5) && o.d < dep + SIGHT; o.m.visible = o.body.visible = o.likeness.visible = v; if (v) { wetNow = true; o.body.rotation.y = Math.atan2(cam.position.x - o.body.position.x, cam.position.z - o.body.position.z); } o.body.visible = false; }
       drawMirror(ox, oy); tri(); for (const o of springs) { o.body.visible = o.m.visible; o.likeness.visible = false; }
       cam.layers.set(0); gl.setRenderTarget(full); gl.render(scene, cam); tri(); // solid things
       shrink(full, seen, 0); // what the water bends
-      if (wetNow) { pj.value = cam.projectionMatrix.elements[5]; gl.setRenderTarget(field); gl.render(drops, cam); tri(); }
+      if (wetNow) { haze.value = scene.fog.density; pj.value = cam.projectionMatrix.elements[5]; gl.setRenderTarget(field); gl.render(drops, cam); tri(); }
       cam.layers.set(1); cam.layers.enable(2); scene.background = null; gl.autoClear = false; gl.setRenderTarget(full); gl.render(scene, cam); tri(); scene.background = air; gl.autoClear = true; // falls, water, spray, fire
       api.stats = { triangles, calls, dpr }; api.now = { z, step, soaked: soaked.value, here };
       shrink(full, b1, 1); soften(b1, b2); shrink(b1, c1, 0); soften(c1, c2); soften(c1, c2); run(finish, null);
