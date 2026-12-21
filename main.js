@@ -119,6 +119,7 @@
       if (!window.THREE) await script("vendor/three.min.js");
       if (!window.CAVE_TEX) await script("cave-textures.js");
       if (!window.FIRE) await script(phone ? "fire-s.js" : "fire.js");
+      if (!window.makeShrine) await script("shrine3d.js");
       if (!window.makeCave) await script("cave3d.js");
       await kit;
       const view = await makeCave(c, phone);
@@ -127,6 +128,7 @@
       document.body.prepend(c); // the cave stays behind the whole page, from the mouth to the last line
       view.canvas = c; view.phone = phone; cave = view; resize(); root.classList.add("deep"); if (view.forest && scrollY < innerHeight * .25) { intro = 0; hurry = false; lastT = warm = born = 0; }
       view.carve(async (k) => { if (!window.CARVINGS || !CARVINGS[k]) await script(`carvings/${k + 1}${phone ? "s" : ""}.js`); return CARVINGS[k]; }); // the seven carvings arrive one by one, ahead of the visitor
+      view.enshrine(async () => { if (!window.SIDDHA) await script(`carvings/siddha${phone ? "-s" : ""}.js`); return SIDDHA; }, async () => { if (!window.BOOK_PICTURE) await script("book-picture.js"); return BOOK_PICTURE; }); // the Siddha at the end of the walk, and the picture on the book
       soundBtn.hidden = !(window.AudioContext || window.webkitAudioContext); ask();
       try { // the palm leaves have a small canvas of their own, so that they move exactly with the page
         if (!window.makeLeaves) await script("leaves3d.js");

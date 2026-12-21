@@ -30,7 +30,7 @@ a{color:inherit}
 
 .stage{position:relative;min-height:100vh;min-height:100svh;overflow:hidden}
 .stage::before{content:"";position:absolute;inset:0;background:url(img/cave.webp) 60% 50%/cover;transition:opacity 1.6s}
-.path .walk{height:1465vh}
+.path .walk{height:1340vh}
 .path .stage{position:sticky;top:0;height:100vh;height:100svh}
 canvas{position:absolute;inset:0;width:100%;height:100%}
 .path .stage::before{background-image:url(img/forest.webp);background-position:50% 50%} /* where the walk can be played, the page opens on its first sight: the forest, never the cave */
@@ -108,7 +108,7 @@ footer a{display:inline-block;padding:.35rem 0}
 @media(max-height:480px) and (min-aspect-ratio:1/1){.hero{padding:4.6rem var(--gutter) 1rem}h1{font-size:2.2rem}.hero p{margin:.6rem 0 .9rem;font-size:1rem;line-height:1.5}} /* a phone held sideways */
 @media(max-width:340px){h1{font-size:2.25rem}}
 @media(max-width:760px){
-  .path .walk{height:1190vh}
+  .path .walk{height:1090vh}
   .leaf{grid-template-columns:1fr;gap:.25rem;padding:1.5rem 3.1rem}
   .deep .follow{min-height:calc(100vh - 9.6rem);min-height:calc(100svh - 9.6rem);padding-top:50vh;gap:1.1rem}
 }
