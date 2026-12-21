@@ -1,130 +1,83 @@
-// The sculptor's workshop. Runs on our computer only (see carve.html); visitors get the finished carvings in cave-carvings.js.
-// Each rishi is a deep relief: rounded forms melted into one block of wall, then ornament, then wear. Metres; x right, y up, z out of the wall.
-const PW = 2.1, PH = 2.8, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); }, { sin, cos, abs, sqrt, PI, max, min, hypot, atan2, floor, pow, exp } = Math;
-const h2 = (i, j) => { const v = sin(i * 127.1 + j * 311.7) * 43758.5453; return v - floor(v); };
-const vn = (x, y) => { const i = floor(x), j = floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return mix(mix(h2(i, j), h2(i + 1, j), f), mix(h2(i, j + 1), h2(i + 1, j + 1), f), g) * 2 - 1; };
-const fbm = (x, y, n = 4) => { let a = .5, v = 0; for (let i = 0; i < n; i++) { v += a * vn(x, y); x = x * 2.03 + 17.1; y = y * 2.03 + 9.7; a *= .5; } return v; };
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], addv = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, lerp = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+// The sculptor's bench. A slab of rock PW wide and PH tall is seen straight from the front; every form is a real surface in space,
+// and whatever stands nearest to the viewer is what the chisel leaves. Figures are worked in decimetres (see body.js) and set into the slab by a frame.
+importScripts("body.js");
+const PW = 2.9, PH = 3.1;
+let seed = 1; const rnd = (a = 0, b = 1) => a + (b - a) * ((seed = (seed * 16807) % 2147483647) / 2147483647), reseed = (s) => { seed = s * 7919 + 13; };
+const perm = new Uint8Array(512); { reseed(5); const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) perm[i] = p[i & 255]; }
+const grad = (h, x, y, z) => { h &= 15; const u = h < 8 ? x : y, v = h < 4 ? y : h === 12 || h === 14 ? x : z; return (h & 1 ? -u : u) + (h & 2 ? -v : v); };
+const noise = (x, y, z = 0) => {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); x -= X; y -= Y; z -= Z; const f = (t) => t * t * t * (t * (t * 6 - 15) + 10), u = f(x), v = f(y), w = f(z), A = perm[X & 255] + (Y & 255), B = perm[(X + 1) & 255] + (Y & 255), a = perm[A & 255] + (Z & 255), b = perm[B & 255] + (Z & 255), c = perm[(A + 1) & 255] + (Z & 255), d = perm[(B + 1) & 255] + (Z & 255);
+  const i = (p, q, t) => p + (q - p) * t; return i(i(i(grad(perm[a], x, y, z), grad(perm[b], x - 1, y, z), u), i(grad(perm[c], x, y - 1, z), grad(perm[d], x - 1, y - 1, z), u), v), i(i(grad(perm[a + 1], x, y, z - 1), grad(perm[b + 1], x - 1, y, z - 1), u), i(grad(perm[c + 1], x, y - 1, z - 1), grad(perm[d + 1], x - 1, y - 1, z - 1), u), v), w);
+};
+const fbm = (x, y, z, o = 4) => { let s = 0, a = .5; for (let i = 0; i < o; i++) { s += noise(x, y, z + i * 7.3) * a; x *= 2.03; y *= 2.03; a *= .5; } return s; }, hash = (i, j = 0) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+// a curve through points
+const curve = (P, n) => { const out = [], m = P.length - 1; for (let i = 0; i <= n; i++) { const u = i / n * m, k = Math.min(m - 1, Math.floor(u)), t = u - k, a = P[Math.max(0, k - 1)], b = P[k], c = P[k + 1], d = P[Math.min(m, k + 2)]; out.push(b.map((_, q) => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t))); } return out; };
+const table = (T) => (v) => { let i = 0; while (i < T.length - 2 && v > T[i + 1][0]) i++; const a = T[i], b = T[i + 1]; return mix(a[1], b[1], smooth((v - a[0]) / (b[0] - a[0]))); };
 
-const SKIN = 0, HAIR = 1, BEARD = 2, CLOTH = 3, CUT = 4, PLAIN = 5, SCALES = 6, PLEAT = 7, SHELL = 8, WRAP = 9, FUR = 10;
-const studio = () => {
-  const G = [], decals = [];
-  // a group of forms with a frame of its own: origin, y axis, z axis, size
-  const group = (name, o, y, z, s, k) => {
-    y = unit(y); z = unit(addv(z, y, -dot(z, y))); const x = cross(y, z), g = { name, o, x, y, z, s, k, L: [] }; G.push(g);
-    const cap = (a, b, r0, r1 = r0, k = .01, tag = SKIN) => { g.L.push({ c: 1, a, d: sub(b, a), r0, r1, k, tag }); return g; }, egg = (a, r, k = .01, tag = SKIN) => { g.L.push({ c: 0, a, r: typeof r === "number" ? [r, r, r] : r, k, tag }); return g; }, box = (a, r, e, k = .004, tag = PLAIN) => { g.L.push({ c: 3, a, r, e, k, tag }); return g; }, ring = (a, R, r, k, tag) => { g.L.push({ c: 2, a, R, r, k, tag }); return g; };
-    const line = (pts, r0, r1, k, tag) => pts.forEach((p, i) => i && cap(pts[i - 1], p, mix(r0, r1, (i - 1) / (pts.length - 1)), mix(r0, r1, i / (pts.length - 1)), k, tag));
-    const out = (p) => [0, 1, 2].map((i) => o[i] + s * (p[0] * x[i] + p[1] * g.y[i] + p[2] * g.z[i]));
-    return { g, cap, egg, box, ring, line, out };
+const bench = (W) => {
+  const H = Math.round(W * PH / PW), px = W / PW, n = W * H, sheet = () => new Float32Array(n).fill(-9), S = { W, H, px, n, z: sheet(), gold: new Float32Array(n), fig: new Float32Array(n), sheet };
+  let F = { s: .2, x: 0, y: .9, z: 0, deep: 1 }; S.frame = (f) => (F = { deep: 1, ...f }); S.F = () => F;
+  S.to = (p) => [(p[0] * F.s + F.x + PW / 2) * px, (p[1] * F.s + F.y) * px]; S.zOf = (z) => z * F.s * F.deep + F.z; S.dm = (z) => (z - F.z) / F.s / F.deep;
+
+  // Draw a surface. A holds k numbers for each corner, place first; what follows can be kept as maps of its own.
+  S.draw = (faces, A, k = 3, { into = S.z, gold = 0, fig = 1, keep = null, flat = false } = {}) => {
+    const nv = A.length / k, X = new Float32Array(nv), Y = new Float32Array(nv), Z = new Float32Array(nv), all = into === S.z; let hit = 0;
+    for (let v = 0; v < nv; v++) { const x = A[v * k], y = A[v * k + 1], z = A[v * k + 2]; if (flat) { X[v] = (x + PW / 2) * px - .5; Y[v] = y * px - .5; Z[v] = z; } else { X[v] = (x * F.s + F.x + PW / 2) * px - .5; Y[v] = (y * F.s + F.y) * px - .5; Z[v] = z * F.s * F.deep + F.z; } }
+    const tri = (a, b, c) => {
+      const ax = X[a], ay = Y[a], bx = X[b], by = Y[b], cx = X[c], cy = Y[c], D = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(D) < 1e-7) return;
+      const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx))), x1 = Math.min(W - 1, Math.floor(Math.max(ax, bx, cx))), y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy))), y1 = Math.min(H - 1, Math.floor(Math.max(ay, by, cy))), ux = (cy - ay) / D, uy = -(cx - ax) / D, vx = -(by - ay) / D, vy = (bx - ax) / D;
+      for (let j = y0; j <= y1; j++) for (let i = x0, o = i + j * W; i <= x1; i++, o++) { const u = (i - ax) * ux + (j - ay) * uy, v = (i - ax) * vx + (j - ay) * vy; if (u < -1e-5 || v < -1e-5 || u + v > 1.00001) continue; const w = 1 - u - v, q = Z[a] * w + Z[b] * u + Z[c] * v; if (q <= into[o]) continue; into[o] = q; hit++; if (all) { S.gold[o] = gold; S.fig[o] = fig; } if (keep) for (let e = 0; e < keep.length; e++) keep[e][o] = A[a * k + 3 + e] * w + A[b * k + 3 + e] * u + A[c * k + 3 + e] * v; }
+    };
+    for (const f of faces) for (let q = 2; q < f.length; q++) tri(f[0], f[q - 1], f[q]); return hit;
   };
-  return { G, decals, group };
-};
-const UP = [0, 1, 0], OUT = [0, 0, 1];
+  // How far forward the work stands at a place, in the figure's own measure; `still` remembers it as it is now
+  let ref = S.z; S.still = () => (ref = Float32Array.from(S.z)); S.live = () => (ref = S.z); S.refer = (z) => (ref = z);
+  S.front = (x, y) => { const u = (x * F.s + F.x + PW / 2) * px - .5, v = (y * F.s + F.y) * px - .5, i = Math.round(u), j = Math.round(v); if (i < 0 || j < 0 || i >= W || j >= H) return -99; const z = ref[i + j * W]; return z < -5 ? -99 : S.dm(z); };
+  S.calmFront = (x, y, r = .12) => { let s = 0, c = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const z = S.front(x + i * r / 2, y + j * r / 2); if (z > -50) { s += z; c++; } } return c > 8 ? s / c : S.front(x, y); };
 
-// ---- Hands and feet ----
-const hand = (S, name, w, dir, nrm, thumb, type, s) => {
-  const { cap, egg, out } = S.group(name, w, dir, nrm, s * 1.16, .016 * s), q = (x, y, z) => [x * thumb, y, z], L = [.056, .066, .06, .046];
-  cap([0, -.02, 0], [0, .02, 0], .026, .027, .01);
-  if (type === "open" || type === "mudra") {
-    egg(q(0, .045, 0), [.04, .05, .018], .014); egg(q(.02, .03, .012), [.018, .028, .01], .012); egg(q(-.02, .035, .011), [.014, .03, .009], .012);
-    for (let i = 0; i < 4; i++) { const x = (1.5 - i) * .0195, l = L[i]; if (type === "mudra" && !i) { cap(q(x, .08, 0), q(x + .004, .108, .02), .0108, .01, .003); cap(q(x + .004, .108, .02), q(x + .014, .086, .04), .01, .0085, .002); continue; } const e = type === "mudra" ? i * .004 : 0; cap(q(x, .078, 0), q(x * 1.1, .08 + l * .55, .003 + e), .0108, .0102, .003); cap(q(x * 1.1, .08 + l * .55, .003 + e), q(x * 1.14, .08 + l, .001 + e * 2), .0102, .0082, .002); }
-    if (type === "mudra") { cap(q(.03, .03, .008), q(.052, .06, .03), .0135, .011, .006); cap(q(.052, .06, .03), q(.042, .084, .043), .011, .0088, .002); } else { cap(q(.028, .028, .006), q(.05, .056, .012), .0135, .0115, .008); cap(q(.05, .056, .012), q(.06, .086, .013), .0115, .0088, .002); }
-  }
-  if (type === "rest") { egg(q(0, .042, 0), [.039, .05, .019], .014); for (let i = 0; i < 4; i++) { const x = (1.5 - i) * .0192; cap(q(x, .075, .002), q(x * 1.05, .105, -.004), .0112, .0105, .003); cap(q(x * 1.05, .105, -.004), q(x * 1.05, .09 + L[i] * .7, -.022), .0105, .0085, .002); } cap(q(.028, .02, .002), q(.05, .065, -.002), .013, .0095, .008); }
-  if (type === "fist") { egg(q(0, .04, -.004), [.041, .04, .02], .012); for (let i = 0; i < 4; i++) { const x = (1.5 - i) * .0195; cap(q(x, .07, .002), q(x, .088, .024), .0118, .0112, .003); cap(q(x, .088, .024), q(x, .058, .046), .0112, .0105, .002); cap(q(x, .058, .046), q(x, .04, .034), .0105, .009, .002); } cap(q(.034, .03, .012), q(.036, .062, .052), .0135, .0105, .005); }
-  return out;
-};
-const foot = (S, name, heel, dir, up, inner, s) => {
-  const { cap, egg } = S.group(name, heel, dir, up, s * 1.12, .02 * s);
-  egg([0, 0, 0], [.032, .036, .032], .01); cap([0, .01, .012], [.004 * inner, .1, -.006], .031, .026, .02); egg([.006 * inner, .115, -.008], [.042, .036, .019], .016); egg([0, .05, .018], [.026, .05, .02], .02);
-  for (let i = 0; i < 5; i++) { const x = inner * (.033 - i * .0155), y = .142 - i * i * .0034 + (i ? 0 : .004), r = i ? .0098 - i * .0006 : .0145; cap([x, y - .02, -.008], [x * 1.04, y + .022, -.012], r, r * .92, .003); egg([x * 1.04, y + .025, -.0035], [r * .55, r * .6, .0035], .001); }
-};
+  // A cord or lock of hair swept along a path. r gives its thickness, `form` carves its surface.
+  S.tube = (path, r, { around = 10, flat = 1, form = null, ...o } = {}) => {
+    const m = path.length, P = new Float64Array((m * around + 2) * 3), faces = []; let side = null;
+    for (let i = 0; i < m; i++) {
+      const t = i / (m - 1), d = norm3(sub3(path[Math.min(m - 1, i + 1)], path[Math.max(0, i - 1)])), front = o.up || [0, 0, 1]; side = side ? norm3(add3(side, d, -dot3(side, d))) : norm3(cross3(d, Math.abs(dot3(d, front)) > .95 ? [1, 0, 0] : front)); if (!o.twist) { const s2 = cross3(d, front); if (len3(s2) > .25) side = norm3(mix3(side, dot3(s2, side) < 0 ? mul3(norm3(s2), -1) : norm3(s2), .6)); }
+      const up = cross3(side, d), R = r(t);
+      for (let j = 0; j < around; j++) { const a = j / around * Math.PI * 2, k = R * (form ? form(t, a, i) : 1), c = Math.cos(a) * k, s = Math.sin(a) * k * flat, q = (i * around + j) * 3; for (let e = 0; e < 3; e++) P[q + e] = path[i][e] + side[e] * c + up[e] * s; if (i) { const b = (j + 1) % around; faces.push([(i - 1) * around + j, (i - 1) * around + b, i * around + b, i * around + j]); } }
+    }
+    const a = m * around; for (let e = 0; e < 3; e++) { P[a * 3 + e] = path[0][e]; P[(a + 1) * 3 + e] = path[m - 1][e]; } for (let j = 0; j < around; j++) { const b = (j + 1) % around; faces.push([a, j, b], [a + 1, (m - 1) * around + j, (m - 1) * around + b]); }
+    return S.draw(faces, P, 3, o);
+  };
+  // Any closed form given as a grid: at(u, v) in space, v running right round
+  S.form = (nu, nv, at, o = {}) => { const P = new Float64Array((nu + 1) * (nv + 1) * 3), faces = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const p = at(i / nu, j / nv), q = (i * (nv + 1) + j) * 3; P[q] = p[0]; P[q + 1] = p[1]; P[q + 2] = p[2]; if (i && j) { const a = i * (nv + 1) + j; faces.push([a - nv - 2, a - nv - 1, a, a - 1]); } } return S.draw(faces, P, 3, o); };
+  S.ball = (c, r, o = {}) => S.form(o.fine || 10, o.round || 16, (u, v) => { const a = u * Math.PI, b = v * Math.PI * 2, k = o.form ? o.form(a, b) : 1, R = Array.isArray(r) ? r : [r, r, r]; return [c[0] + Math.sin(a) * Math.sin(b) * R[0] * k, c[1] + Math.cos(a) * R[1] * k, c[2] + Math.sin(a) * Math.cos(b) * R[2] * k]; }, o);
 
-// ---- The head, in the manner of the old temples: calm lidded eyes, full lips, long ears, a crown of matted hair ----
-const head = (S, o, at, { yaw = 0, pitch = 0, roll = 0, s = 1 }, name = "head") => {
-  const z = [sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch)], y0 = [sin(roll), cos(roll), 0], g = S.group(name, at, addv(y0, z, -dot(y0, z)), z, s * 1.24, .012 * s), { cap, egg, ring, line } = g, two = (f) => { f(-1); f(1); }, old = o.old || 0;
-  egg([0, .02, -.004], [.077, .088, .087], .03); egg([0, -.043, .03], [.058, .05, .056], .03); egg([0, .046, .044], [.06, .036, .046], .03);
-  two((q) => {
-    egg([q * .04, -.022, .064], [.025, .022, .02], .02); // cheek
-    line([[q * .008, .0265, .0935], [q * .019, .0325, .0935], [q * .034, .0345, .0895], [q * .049, .0285, .078], [q * .06, .0165, .066]], .0032, .0032, .007, SKIN); // bow of the brow
-    g.g.L.push({ c: 0, a: [q * .031, .0085, .0965], r: [.0235, .0112, .0135], k: .008, tag: CUT });
-    egg([q * .031, .007, .079], [.0205, .0115, .0135], .002); cap([q * .0115, .003, .0905], [q * .031, -.0015, .0935], .0022, .0024, .002); cap([q * .031, -.0015, .0935], [q * .052, .0045, .0785], .0024, .0018, .002); cap([q * .012, .0085, .0905], [q * .032, .0165, .0925], .0016, .0018, .002); cap([q * .032, .0165, .0925], [q * .053, .0075, .078], .0018, .0014, .002); // heavy lids
-    egg([q * .082, 0, .004], [.0105, .032, .018], .006); ring([q * .088, .012, .006], .011, .0035, .003, SKIN); cap([q * .084, -.026, .008], [q * .085, -.062, .012], .0085, .0075, .006); // ears drawn long
-    egg([q * .0105, -.029, .104], [.0078, .007, .009], .005);
-    if (old) { cap([q * .017, -.028, .1], [q * .034, -.048, .084], .003, .002, .006); }
-  });
-  cap([0, .026, .094], [0, -.02, .109], .0066, .0102, .008); egg([0, -.0245, .1115], [.0105, .0092, .0095], .006);
-  egg([0, -.0455, .0965], [.0185, .0055, .009], .004); egg([0, -.0555, .0945], [.0155, .0062, .0095], .003);
-  if (o.mark !== 0) for (const y of [.047, .054, .061]) cap([-.026, y, .086], [.026, y, .086], .0016, .0016, .001); // three lines on the brow
-  if (o.beard) beards[o.beard](g, o); if (o.hair) hairs[o.hair](g, o); return g;
-};
-const beards = {
-  // long, parted in waves, coming to a point
-  long: ({ cap, line }, o) => { const L = o.bl || .17; [-1, 1].forEach((q) => { line([[q * .006, -.0385, .105], [q * .026, -.044, .098], [q * .044, -.064, .086], [q * .05, -.095, .088]], .0105, .004, .003, BEARD); cap([q * .063, -.012, .042], [q * .046, -.07, .058], .017, .022, .012, BEARD); }); for (let i = -3; i <= 3; i++) { const x = i * .0165, e = abs(i) / 3; line([[x, -.066 - (1 - e) * .006, .088 - e * .022], [x * 1.2, -.07 - L * .4, .1 - e * .012], [x * .75 + sin(i) * .004, -.07 - L * (.8 - e * .18), .108 - e * .01], [x * .25, -.07 - L * (1.06 - e * .3), .108]], .0155, .0045, .006, BEARD); } },
-  // broad and full, like a king's
-  broad: ({ cap, egg, line }, o) => { const L = o.bl || .1; [-1, 1].forEach((q) => { line([[q * .005, -.0385, .105], [q * .028, -.042, .098], [q * .05, -.036, .084], [q * .062, -.02, .074]], .0115, .004, .003, BEARD); cap([q * .064, -.01, .04], [q * .05, -.075, .05], .019, .026, .012, BEARD); }); egg([0, -.078, .06], [.054, .036, .04], .015, BEARD); for (let i = -4; i <= 4; i++) { const x = i * .0145, e = abs(i) / 4, b = -.074 - L * (1 - e * e * .42); line([[x, -.068 + e * e * .028, .094 - e * e * .03], [x * 1.22, -.074 - L * .5, .104 - e * .022], [x * 1.18, b + .012, .104 - e * .02], [x * .98, b, .112 - e * .02], [x * .84, b + .012, .116 - e * .02]], .0135, .007, .005, BEARD); } },
-  // two long locks, parted
-  forked: ({ cap, line }, o) => { const L = o.bl || .15; [-1, 1].forEach((q) => { line([[q * .006, -.0385, .105], [q * .03, -.047, .096], [q * .046, -.075, .084], [q * .062, -.13, .088]], .0105, .004, .003, BEARD); cap([q * .063, -.012, .042], [q * .046, -.07, .058], .017, .023, .012, BEARD); for (let i = 0; i < 3; i++) line([[q * (.008 + i * .016), -.07, .09 - i * .012], [q * (.018 + i * .013), -.07 - L * .5, .1 - i * .006], [q * (.026 + i * .006), -.07 - L * (1 - i * .12), .104], [q * (.021), -.08 - L * (1.1 - i * .1), .102]], .0155, .005, .005, BEARD); }); },
-  short: ({ cap, egg }, o) => { [-1, 1].forEach((q) => { cap([q * .005, -.0385, .105], [q * .04, -.052, .088], .0095, .006, .004, BEARD); cap([q * .063, -.015, .042], [q * .04, -.075, .062], .016, .024, .012, BEARD); }); egg([0, -.086, .075], [.032, .03, .03], .012, BEARD); },
-};
-const hairs = {
-  // the matted crown: ropes of hair drawn up, bound, and folded over
-  tall: ({ cap, egg, ring, line }, o) => { const H = o.bun || .15; cap_(egg, cap); for (let i = -5; i <= 5; i++) { const a = i / 5 * 1.45, X = sin(a) * .058, Z = cos(a) * .056 - .012; line([[sin(a) * .08, .058, cos(a) * .078], [X, .098, Z], [X * 1.12, .1 + H * .4, Z * 1.08], [X * .95, .1 + H * .75, Z * .95], [X * .5, .1 + H, Z * .55]], .0115, .0095, .003, HAIR); } egg([0, .1 + H * .5, -.014], [.056, H * .55, .05], .006, HAIR); for (const y of [.094, .106]) ring([0, y, -.012], .064, .0075, .002, PLAIN); ring([0, .1 + H * .62, -.012], .062, .006, .002, PLAIN); for (const i of [-1, 0, 1]) ring([i * .03, .1 + H * 1.02, -.004], .017, .0105, .004, HAIR); egg([0, .115, .062], [.014, .02, .008], .002, PLAIN); egg([0, .146, .06], [.008, .013, .006], .002, PLAIN); },
-  // one heavy coil upon another
-  coil: ({ cap, egg, ring }, o) => { const n = o.coils || 3; cap_(egg, cap); for (let i = 0; i < n; i++) { const k = i / n, R = (o.wide || .055) * (1 - k * .5); ring([0, .096 + i * .029, -.016], R, .0195 * (1 - k * .2), .004, HAIR); egg([0, .096 + i * .029, -.016], [R, .02, R], .006, HAIR); } egg([0, .098 + n * .029, -.014], [.018, .022, .018], .008, HAIR); },
-  // a bun to one side, locks let loose
-  loose: ({ cap, egg, ring, line }) => { cap_(egg, cap); egg([.0, .112, -.008], [.052, .036, .046], .008, HAIR); ring([0, .098, -.01], .047, .009, .003, HAIR); for (const q of [-1, 1]) for (let i = 0; i < 4; i++) line([[q * (.07 - i * .003), .03 - i * .014, -.004 - i * .01], [q * (.094 + i * .009), -.04, -.01 - i * .008], [q * (.094 + i * .019), -.11 - i * .012, .004], [q * (.112 + i * .024), -.17 - i * .006, .022], [q * (.098 + i * .026), -.215 + i * .016, .028]], .0145, .0075, .004, HAIR); },
-};
-const cap_ = (egg, cap) => { egg([0, .064, -.012], [.084, .05, .09], .006, HAIR); egg([0, .01, -.05], [.079, .08, .05], .02, HAIR); for (let i = -5; i <= 5; i++) { const a = i / 5 * 1.35; cap([sin(a) * .0805, .0565 - pow(abs(i) / 5, 2) * .03, cos(a) * .079 - .006], [sin(a) * .05, .096, cos(a) * .05 - .012], .0105, .0095, .003, HAIR); } };
-
-// ---- The body, joint by joint ----
-const body = (S, o) => {
-  const s = o.s, J = (p) => [o.at[0] + p[0] * s, o.at[1] + p[1] * s, o.at[2] + p[2] * s], k = o.name || "", f = o.stout || 1, W = o.lean || 1, two = (g) => { g(-1); g(1); };
-  const P = o.pelvis, C = o.chest, roll = o.roll || 0, R = (x, y, z) => [C[0] + x * cos(roll) + y * sin(roll), C[1] - x * sin(roll) + y * cos(roll), C[2] + z], N = R(0, .15, -.005), B = lerp(P, C, .48), t = S.group(k + "torso", o.at, UP, OUT, s, .02 * s);
-  t.egg([P[0], P[1], P[2]], [.152 * f, .1, .1], .05, CLOTH); t.egg(B, [.118 * f, .13, .094 * f], .07); t.egg([B[0], B[1] - .05, B[2] + .035 * f], [.095 * f, .07, .07 * f], .06); t.egg(C, [.152 * W, .145, .1], .08);
-  two((q) => { t.egg(R(q * .07, .03, .062), [.079 * W, .058, .045], .035); t.cap(R(q * .035, .122, .012), R(q * .165 * W, .098, -.004), .04, .056, .05); t.egg(R(q * .074, .022, .106), [.007, .007, .005], .002); t.cap(R(q * .025, .118, .05), R(q * .13, .128, .025), .009, .008, .02); });
-  t.g.L.push({ c: 0, a: [B[0], B[1] - .045, B[2] + .035 * f + .07 * f], r: [.009, .012, .02], k: .012, tag: CUT });
-  const H = o.head, hc = H.at; t.cap(N, addv(hc, [0, -.07, -.01]), .058, .05, .03, WRAP);
-  const arms = (o.arms || []).map((a, i) => { const q = i ? 1 : -1, sh = R(q * .205 * W, .085, 0), g = S.group(k + "arm" + i, o.at, UP, OUT, s, .02 * s), m = lerp(a.el, a.wr, .35); g.egg(sh, [.062, .064, .058], .03); g.cap(sh, a.el, .053 * f, .04, .03); g.egg(lerp(sh, a.el, .5), [.052 * f, .06, .05 * f], .04); g.cap(a.el, m, .04, .042, .012); g.cap(m, a.wr, .042, .0265, .014); const u = a.hand && hand(S, k + "hand" + i, J(a.wr), a.dir, a.nrm || OUT, a.thumb ?? -q, a.hand, s); return { sh, el: a.el, wr: a.wr, u, i }; });
-  const legs = (o.legs || []).map((a, i) => { const q = i ? 1 : -1, hip = [P[0] + q * .078, P[1] - .02, P[2] + .02], g = S.group(k + "leg" + i, o.at, UP, OUT, s, .024 * s); g.cap(hip, a.kn, .096 * f, .064, .03, CLOTH); g.egg(a.kn, [.062, .062, .06], .02, o.bareKnee ? SKIN : CLOTH); const m = lerp(a.kn, a.an, .34); g.cap(a.kn, m, .058, .056, .02, a.bare ? SKIN : CLOTH); g.cap(m, a.an, .056, .034, .02, a.bare ? SKIN : CLOTH); if (a.toe) foot(S, k + "foot" + i, J(a.an), a.toe, a.up || OUT, a.inner ?? -q, s); return { hip, kn: a.kn, an: a.an, i }; });
-  const hd = head(S, o, J(hc), { ...H, s: s * (H.s || 1) }, k + "head");
-  // ornament drawn over the finished surface
-  const w = (p) => { const e = J(p); return [e[0], e[1]]; }, torso = new RegExp(`^${k}torso$`);
-  if (o.beads !== 0) {
-    const U = (hw, drop, n, r) => { const pts = []; for (let i = 0; i <= n; i++) { const a = (i / n * 2 - 1); pts.push(w(R(hw * sin(a * 1.5) * (1 + .1 * (1 - a * a)), .125 - drop * (1 - pow(abs(a), 2.1)), 0))); } S.decals.push({ t: "beads", pts, r: r * s, on: torso }); };
-    U(.074, .085, 34, .0082); if (o.beads !== 1) U(.1, .18, 46, .0098); if (o.beads > 2) U(.088, .13, 40, .006);
-    S.decals.push({ t: "gem", p: w(R(0, o.beads === 1 ? .03 : -.068, 0)), r: .017 * s, on: torso });
-  }
-  if (o.thread !== 0) { const pts = []; for (let i = 0; i <= 40; i++) { const e = i / 40; pts.push(w([mix(R(.125, .13, 0)[0], P[0] - .125 * f, e) + sin(e * PI) * .018, mix(R(.125, .13, 0)[1], P[1] + .045, e) - sin(e * PI) * .035, 0])); } for (const d of [-.0075, 0, .0075]) S.decals.push({ t: "cord", pts: pts.map((p) => [p[0] + d * s, p[1] + d * s * .7]), r: .0036 * s, h: .0045 * s, on: torso }); }
-  if (o.belt !== 0) { const y = P[1] + .062, pts = (dy, sag) => Array.from({ length: 41 }, (_, i) => { const a = i / 20 - 1; return w([P[0] + a * .155 * f, y + dy - sag * (1 - a * a), 0]); }); S.decals.push({ t: "cord", pts: pts(.008, .016), r: .0065 * s, h: .006 * s, on: torso }, { t: "beads", pts: pts(-.009, .016), r: .0072 * s, on: torso }, { t: "cord", pts: pts(-.026, .016), r: .0065 * s, h: .006 * s, on: torso }, { t: "gem", p: w([P[0], y - .025, 0]), r: .021 * s, on: torso }); }
-  const band = (a, b, e, r, on, kind = 1) => { const A = w(a), D = w(b), d = [D[0] - A[0], D[1] - A[1]], l = hypot(...d) || 1, n = [-d[1] / l, d[0] / l], c = [mix(A[0], D[0], e), mix(A[1], D[1], e)], at = (q, off) => [c[0] + n[0] * q * r * s * 1.25 + d[0] / l * (off * s + (1 - q * q) * r * s * .22), c[1] + n[1] * q * r * s * 1.25 + d[1] / l * (off * s + (1 - q * q) * r * s * .22)], row = (off, n2) => Array.from({ length: n2 }, (_, i) => at(i / (n2 - 1) * 2 - 1, off)); if (kind) S.decals.push({ t: "cord", pts: row(-.011, 15), r: .0045 * s, h: .005 * s, on }, { t: "cord", pts: row(.011, 15), r: .0045 * s, h: .005 * s, on }); S.decals.push({ t: "beads", pts: row(0, 15), r: .0068 * s, on }); if (kind > 1) S.decals.push({ t: "gem", p: at(0, -.012), r: .019 * s, on }); };
-  if (o.bands !== 0) { arms.forEach((a) => { const on = new RegExp(`^${k}(arm|hand)${a.i}$`); band(a.sh, a.el, .5, .056 * f, on, 2); band(a.el, a.wr, .9, .032, on, 1); }); legs.forEach((a) => o.legs[a.i].bare && band(a.kn, a.an, .92, .042, new RegExp(`^${k}(leg|foot)${a.i}$`), 1)); }
-  return { J, R, arms, legs, hd, w };
+  // ---- Working the surface itself ----
+  S.mask = (pts, grow = 0) => { const c = new OffscreenCanvas(W, H), x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = x.strokeStyle = "#fff"; x.beginPath(); pts.forEach((p, i) => { const [u, v] = S.to(p); x[i ? "lineTo" : "moveTo"](u, H - v); }); x.closePath(); x.fill(); if (grow) { x.lineWidth = grow * F.s * px * 2; x.lineJoin = "round"; x.stroke(); } const d = x.getImageData(0, 0, W, H).data, m = new Uint8Array(n); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) m[i + j * W] = d[((H - 1 - j) * W + i) * 4 + 3] > 127 ? 1 : 0; return m; };
+  // Distance (in slab units) from every place to the nearest place where m is 0
+  S.inward = (m) => {
+    const INF = 1e12, f = new Float64Array(n), L = Math.max(W, H), v = new Int32Array(L), z = new Float64Array(L + 1), g = new Float64Array(L), h = new Float64Array(L); for (let i = 0; i < n; i++) f[i] = m[i] ? INF : 0;
+    const line = (len) => { let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF; for (let q = 1; q < len; q++) { let s; do { const r = v[k]; s = (g[q] + q * q - g[r] - r * r) / (2 * q - 2 * r); } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = INF; } k = 0; for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; h[q] = (q - v[k]) * (q - v[k]) + g[v[k]]; } };
+    for (let i = 0; i < W; i++) { for (let j = 0; j < H; j++) g[j] = f[i + j * W]; line(H); for (let j = 0; j < H; j++) f[i + j * W] = h[j]; } for (let j = 0; j < H; j++) { for (let i = 0; i < W; i++) g[i] = f[i + j * W]; line(W); for (let i = 0; i < W; i++) f[i + j * W] = h[i]; } const out = new Float32Array(n); for (let i = 0; i < n; i++) out[i] = Math.sqrt(f[i]) / px; return out;
+  };
+  S.blur = (a, r) => { // three box passes: close to a gaussian. r in slab units
+    const w = Math.max(1, Math.round(r * px)), b = Float32Array.from(a), t = new Float32Array(n), k = 1 / (2 * w + 1); for (let p = 0; p < 3; p++) { for (let j = 0; j < H; j++) { const o = j * W; let s = 0; for (let i = -w; i <= w; i++) s += b[o + Math.min(W - 1, Math.max(0, i))]; for (let i = 0; i < W; i++) { t[o + i] = s * k; s += b[o + Math.min(W - 1, i + w + 1)] - b[o + Math.max(0, i - w)]; } } for (let i = 0; i < W; i++) { let s = 0; for (let j = -w; j <= w; j++) s += t[i + Math.min(H - 1, Math.max(0, j)) * W]; for (let j = 0; j < H; j++) { b[i + j * W] = s * k; s += t[i + Math.min(H - 1, j + w + 1) * W] - t[i + Math.max(0, j - w) * W]; } } } return b;
+  };
+  // Cloth laid over forms: it touches the high places and stretches across the hollows between them
+  S.drape = (under, m, reach = 60, pull = 1) => {
+    const f = Math.max(2, Math.round(px * .011)), w = Math.ceil(W / f), h = Math.ceil(H / f), b = new Float32Array(w * h).fill(-9), on = new Uint8Array(w * h); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = i + j * W, q = Math.floor(i / f) + Math.floor(j / f) * w; if (m[o]) { on[q] = 1; if (under[o] > b[q]) b[q] = under[o]; } }
+    let lo = 9; for (let q = 0; q < w * h; q++) if (on[q] && b[q] > -5) lo = Math.min(lo, b[q]); const u = Float32Array.from(b, (v, q) => on[q] && v < -5 ? lo : v); for (let t = 0; t < reach; t++) for (const back of [0, 1]) for (let e = 0; e < w * h; e++) { const q = back ? w * h - 1 - e : e; if (!on[q]) continue; const i = q % w, j = (q / w) | 0; let s = 0, c = 0; if (i && on[q - 1]) { s += u[q - 1]; c++; } if (i < w - 1 && on[q + 1]) { s += u[q + 1]; c++; } if (j && on[q - w]) { s += u[q - w]; c++; } if (j < h - 1 && on[q + w]) { s += u[q + w]; c++; } if (c) u[q] = Math.max(b[q], mix(u[q], s / c, pull)); }
+    const out = sheet(), at = (i, j) => { i = clamp(i, 0, w - 1); j = clamp(j, 0, h - 1); return u[i + j * w]; }; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = i + j * W; if (!m[o]) continue; const x = (i + .5) / f - .5, y = (j + .5) / f - .5, a = Math.floor(x), c = Math.floor(y); let s = 0, k = 0; for (let q = 0; q < 2; q++) for (let p = 0; p < 2; p++) { const v = at(a + p, c + q); if (v < -5) continue; const e = (p ? x - a : 1 - x + a) * (q ? y - c : 1 - y + c) + 1e-6; s += v * e; k += e; } out[o] = Math.max(under[o], k ? s / k : -9); } return out;
+  };
+  // One ridge along a line: d runs -1..1 across it, t 0..1 along it. Added to `buf` by `shape`.
+  S.ridge = (buf, line, w, shape, how = "add") => {
+    const P = line.map((p) => S.to(p)), k = F.s * px, len = [0]; for (let i = 1; i < P.length; i++) len.push(len[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const all = len[len.length - 1] || 1; let wm = 0; for (let i = 0; i <= 20; i++) wm = Math.max(wm, w(i / 20) * k); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; P.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }); x0 = Math.max(0, Math.floor(x0 - wm)); y0 = Math.max(0, Math.floor(y0 - wm)); x1 = Math.min(W - 1, Math.ceil(x1 + wm)); y1 = Math.min(H - 1, Math.ceil(y1 + wm)); if (x1 < x0 || y1 < y0) return; const bw = x1 - x0 + 1, best = new Float32Array(bw * (y1 - y0 + 1)).fill(1e9), tt = new Float32Array(best.length);
+    for (let s = 1; s < P.length; s++) { const [ax, ay] = P[s - 1], [bx, by] = P[s], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9, l = Math.sqrt(L2), R = Math.max(w(len[s - 1] / all), w(len[s] / all)) * k + 1; for (let j = Math.max(y0, Math.floor(Math.min(ay, by) - R)); j <= Math.min(y1, Math.ceil(Math.max(ay, by) + R)); j++) for (let i = Math.max(x0, Math.floor(Math.min(ax, bx) - R)); i <= Math.min(x1, Math.ceil(Math.max(ax, bx) + R)); i++) { const e = clamp(((i - ax) * dx + (j - ay) * dy) / L2), qx = i - ax - dx * e, qy = j - ay - dy * e, d = Math.hypot(qx, qy), o = i - x0 + (j - y0) * bw; if (d < Math.abs(best[o])) { best[o] = (dx * qy - dy * qx) / l < 0 ? -d : d; tt[o] = (len[s - 1] + l * e) / all; } } }
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const o = i - x0 + (j - y0) * bw, d = best[o]; if (d > 1e8) continue; const t = tt[o], q = d / (w(t) * k); if (Math.abs(q) >= 1) continue; const v = shape(q, t), e = i + j * W; if (how === "add") buf[e] += v; else if (how === "max") buf[e] = Math.max(buf[e], v); else how(e, v, q, t); }
+  };
+  return S;
 };
 
-// ---- Ornament cut into the flat of the wall ----
-const rowBeads = (u, v, w, r) => { const f = ((u / w) % 1 + 1) % 1 - .5, d = hypot(f * w, v); return d < r ? sqrt(r * r - d * d) : 0; };
-const ridge2 = (d, w) => d < w ? sqrt(1 - d * d / (w * w)) : 0;
-const petals = (u, v, w, h) => { // a row of lotus petals standing up from v = 0
-  let z = 0; for (const [o, k] of [[.5, .62], [0, 1]]) { const f = (((u / w + o) % 1 + 1) % 1 - .5) * 2, e = v / h; if (e < 0 || e > 1) continue; const b = sqrt(max(0, 1 - pow(e, 2.6))) * (1 - .12 * e), d = abs(f) / max(.01, b * (o ? 1 : .94)); if (d < 1) z = max(z, k * (.45 + .55 * sqrt(1 - d * d)) - (d < .55 && k === 1 ? .2 * (1 - d / .55) : 0) + (d > .8 ? .12 : 0)); } return z;
-};
-const curl = (x, y, cx, cy, R, dir, a0) => { // a tendril rolled into itself, leafed on the outside
-  const X = x - cx, Y = y - cy, r = hypot(X, Y); if (r > R * 1.18) return 0; const a = atan2(Y, X) * dir + a0, w = R * .36, f = ((r / w + a / (2 * PI)) % 1 + 1) % 1, stem = r < R * .98 && r > R * .16 ? pow(sin(f * PI), .7) * .85 : 0, bud = r < R * .22 ? sqrt(1 - pow(r / R / .22, 2)) * 1.1 : 0, lobe = 1 + .13 * abs(sin(a * 5)), e = r / R / lobe, leaf = e > .72 && e < 1.02 ? .9 * pow(sin((e - .72) / .3 * PI), .6) * (.7 + .3 * abs(cos(a * 5))) : 0; return max(stem, bud, leaf);
-};
-const scroll = (u, v, w) => { // running vine in a band |v| < w
-  const L = w * 1.95, i = floor(u / L), f = u - (i + .5) * L, q = i & 1 ? 1 : -1, e = curl(f, v, 0, q * w * .1, w * .86, q, i * 1.7), stem = ridge2(abs(v - w * .8 * cos(u / L * PI) * 1), w * .13) * .7; return max(e, stem);
-};
-const canopy = (x, y, d) => { // leaves and tendrils filling a whole field, as at Belur
-  const D = d, j0 = floor(y / (D * .86)); let z = 0; for (let j = j0 - 1; j <= j0 + 1; j++) { const i0 = floor(x / D - (j & 1) * .5); for (let i = i0 - 1; i <= i0 + 1; i++) { const cx = (i + .5 + (j & 1) * .5) * D + (h2(i, j) - .5) * D * .12, cy = (j + .5) * D * .86 + (h2(j, i) - .5) * D * .1; z = max(z, curl(x, y, cx, cy, D * .5, (i + j) & 1 ? 1 : -1, h2(i + 9, j) * 6)); } } return z;
-};
-const leaves = (x, y, d) => { // overlapping leaves, each with its rib
-  let z = 0; const j0 = floor(y / (d * .7)); for (let j = j0 - 1; j <= j0 + 2; j++) { const i0 = floor(x / d); for (let i = i0 - 1; i <= i0 + 1; i++) { const a = (h2(i, j) - .5) * 1.9 + x * .5, cx = (i + .5 + (j & 1) * .5 - .25) * d + (h2(j, i + 3) - .5) * d * .4, cy = (j + .5) * d * .7, X = (x - cx) * cos(a) - (y - cy) * sin(a), Y = (x - cx) * sin(a) + (y - cy) * cos(a), e = -Y / (d * .66); if (e < -.45 || e > 1) continue; const b = d * .34 * sqrt(max(0, 1 - pow(abs(e - .1) / .9, 1.7))), q = abs(X) / max(1e-4, b); if (q < 1) z = max(z, .35 + .5 * sqrt(1 - q * q) + .12 * h2(i, j * 3) - (abs(X) < d * .022 ? .25 : 0) - .1 * pow(sin((Y * 1.4 + abs(X) * 1.5) / d * 24), 2)); } } return z;
-};
-const flameEdge = (u, v, w, h) => { let z = 0; for (const o of [0, .5]) { const f = ((u / w + o) % 1 + 1) % 1 - .5, e = v / h / (o ? .78 : 1); if (e < -.1 || e > 1) continue; const c = .22 * sin(e * 3.4) * e, b = .44 * pow(1 - e, .72) * (1 + .25 * sin(e * 6)), d = abs(f - c) / max(.02, b); if (d < 1) z = max(z, (o ? .7 : 1) * (.35 + .65 * sqrt(1 - d * d)) - .25 * pow(abs(sin((f - c) * 34)), 6)); } return z; };
-// a pillar of the temple: pot, fluted shaft, cushion, bracket
-const pillar = (x, y, cx, y0, y1, w) => {
-  const X = x - cx, H = y1 - y0, e = (y - y0) / H; if (e < 0 || e > 1 || abs(X) > w * 1.75) return -1; const m = [[0, 1.5], [.055, 1.5], [.06, 1.3], [.1, 1.3], [.105, 1.1], [.12, 1.35], [.17, 1.48], [.215, 1.2], [.23, .92], [.245, 1.1], [.255, .86], [.5, .84], [.505, .98], [.525, .98], [.53, .84], [.7, .82], [.705, 1.02], [.725, 1.02], [.735, .8], [.76, 1], [.8, 1.34], [.835, 1.3], [.86, .9], [.87, 1.08], [.885, 1.08], [.89, 1.2], [.925, 1.62], [.93, 1.7], [1, 1.7]]; let i = 0; while (i < m.length - 2 && e > m[i + 1][0]) i++; const r = w * mix(m[i][1], m[i + 1][1], clamp((e - m[i][0]) / (m[i + 1][0] - m[i][0]))); if (abs(X) > r) return -1;
-  const square = e < .1 || e > .925, q = X / r; let z = square ? .9 * r : r * sqrt(1 - q * q); const A = Math.asin(clamp(q, -1, 1)); if (e > .26 && e < .7 && !(e > .5 && e < .535)) z -= .13 * w * pow(abs(cos(A * 8)), 3); if (e > .12 && e < .215) z -= .1 * w * pow(abs(sin(A * 7)), 4); if (e > .76 && e < .84) z -= .12 * w * pow(abs(sin(A * 9)), 3);
-  const mid = abs(e - .6) * H; if (e > .535 && e < .7) { const d = hypot(X, (e - .617) * H); if (d < w * .62) z += w * .16 * (abs(d - w * .5) < w * .09 ? 1 : petalsRound(X, (e - .617) * H, w * .42, 8)); } return z + w * .35;
-};
-const petalsRound = (x, y, R, n) => { const r = hypot(x, y) / R; if (r > 1) return 0; if (r < .26) return sqrt(1 - pow(r / .26, 2)) * .7 + .4; const a = abs(((atan2(y, x) / (2 * PI) * n) % 1 + 1) % 1 - .5) * 2, b = 1 - a, w = sqrt(max(0, 1 - pow(abs(r - .62) / .38, 2))); return b > 1 - w ? .3 + .6 * sqrt(clamp((b - 1 + w) / max(.01, w))) : 0; };
+// ---- Dressing a figure ----
+// One fold of cloth: rises slowly, turns over sharply, and dies away at both ends
+const foldShape = (h, lean = .35, sharp = 1.4) => (d, t) => { const q = clamp(d + lean * (1 - d * d), -1, 1); return h * Math.pow(Math.cos(q * Math.PI / 2), sharp) * smooth(t * 5) * smooth((1 - t) * 4); };
+// Lines between two lines, each with a will of its own
+const fan = (A, B, n, stray = .06, o = {}) => Array.from({ length: n }, (_, i) => { const u = clamp((i + .5 + (hash(i, 3 + (o.seed || 0)) - .5) * .8) / n), a = curve(A, 26), b = curve(B, 26), t0 = hash(i, 11 + (o.seed || 0)) * (o.late ?? .25), t1 = 1 - hash(i, 17 + (o.seed || 0)) * (o.early ?? .25), q = a.map((p, j) => { const w = u + stray * Math.sin(j * .31 + i * 2.1) * .5 + stray * noise(i * 3.1, j * .16, 4); return p.map((v, e) => mix(v, b[j][e], w)); }); return q.slice(Math.floor(t0 * 24), Math.ceil(t1 * 26) + 1); });

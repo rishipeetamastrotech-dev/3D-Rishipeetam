@@ -190,15 +190,17 @@
     loading = true;
     const c = document.createElement("canvas"); c.className = "deep-view"; c.setAttribute("aria-hidden", "true");
     try {
+      const phone = matchMedia("(max-width:1024px),(pointer:coarse)").matches;
       if (!window.THREE) await script("vendor/three.min.js");
       if (!window.CAVE_TEX) await script("cave-textures.js");
+      if (!window.FIRE) await script(phone ? "fire-s.js" : "fire.js");
       if (!window.makeCave) await script("cave3d.js");
-      const view = await makeCave(c, matchMedia("(max-width:1024px),(pointer:coarse)").matches);
+      const view = await makeCave(c, phone);
       if (still.matches) { view.stop(); loading = false; return; }
       shade = document.createElement("div"); shade.className = "shade";
       canvas.after(c, shade);
       view.canvas = c; view.resize(W, H, stacked.matches); deep = view;
-      if (!window.CARVINGS) script("cave-carvings.js").then(() => view.carve(CARVINGS)).catch(() => {}); else view.carve(CARVINGS); // the seven carvings arrive while the visitor is still at the mouth
+      view.carve(async (k) => { if (!window.CARVINGS || !CARVINGS[k]) await script(`carvings/${k + 1}${phone ? "s" : ""}.js`); return CARVINGS[k]; }); // the seven carvings arrive one by one, ahead of the visitor
       root.classList.add("deep"); soundBtn.hidden = !(window.AudioContext || window.webkitAudioContext); ask();
     } catch (e) { c.remove(); deep = null; console.info("3D corridor not available; using the drawn one.", e && e.message); }
     loading = false;
