@@ -660,12 +660,12 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
           float z=s.y/f, afar=smoothstep(2.,6.,z), // near, every drop is its own; from further off they are streams that part and close again
              white=s.z/f, film=s.w/f, pm=projectionMatrix11*res.y*.5/z; vec3 P=cameraPosition+vR*(z/dot(vR,-vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z)));
           vec2 e=mix(1.25,1.7,afar)/res, g=vec2(texture2D(sea,uv+vec2(e.x,0.)).x-texture2D(sea,uv-vec2(e.x,0.)).x,texture2D(sea,uv+vec2(0.,e.y)).x-texture2D(sea,uv-vec2(0.,e.y)).x)*.5/mix(1.25,1.7,afar)/(f*.62+.16);
-          vec3 nV=normalize(vec3(-g*pm*mix(.0135,.01,film)*mix(1.,.7,afar),1.)), n=normalize((vec4(nV,0.)*viewMatrix).xyz), v=-normalize(vR); float nv=max(dot(n,v),0.), F=.02+.98*pow(1.-nv,5.), rim=pow(1.-nv,1.7);
+          vec2 rp=P.xz*vec2(48.,48.); float r1=vn(vec2(rp.x+rp.y,P.y*6.+t*15.)), r2=vn(vec2(rp.x*1.7-rp.y+9.,P.y*11.+t*24.)); vec3 nV=normalize(vec3(-g*pm*mix(.0135,.01,film)*mix(1.,.7,afar)+(vec2(r1,r2)-.5)*0.22*(1.-afar*.6),1.)), n=normalize((vec4(nV,0.)*viewMatrix).xyz), v=-normalize(vR); float nv=max(dot(n,v),0.), F=.02+.98*pow(1.-nv,5.), rim=pow(1.-nv,1.7);
           // clear through and through: the rock behind it, turned about by every fold, and each flame caught as a hard glint or gathered at the far edge of a drop
-          vec3 glint=vec3(0.), soft=vec3(0.), bent=normalize(-v-n*.62); for(int i=0;i<${LIT};i++){ vec3 d=lp[i]-P; float q=dot(d,d), k=1./(1.3+q*.55); d/=sqrt(q+.01); float h=max(0.,dot(n,normalize(d+v))), th=max(0.,dot(bent,d)); glint+=lc[i]*k*(pow(h,mix(150.,64.,afar))*mix(6.5,2.7,afar)+pow(th,46.)*.8); soft+=lc[i]*k*(.25+.75*max(0.,dot(n,d))); }
-          float deep=smoothstep(.4,3.,f), up=max(0.,n.y); vec3 fire=vec3(1.,.86,.66); glint=mix(glint,dot(glint,vec3(.35,.5,.15))*fire*1.25,.7); soft=dot(soft,vec3(.35,.5,.15))*vec3(.62,.84,1.);
+          vec3 glint=vec3(0.), soft=vec3(0.), bent=normalize(-v-n*.62); for(int i=0;i<${LIT};i++){ vec3 d=lp[i]-P; float q=dot(d,d), k=1./(1.3+q*.55); d/=sqrt(q+.01); float h=max(0.,dot(n,normalize(d+v))), th=max(0.,dot(bent,d)); glint+=lc[i]*k*(pow(h,mix(420.,160.,afar))*mix(15.,5.,afar)+pow(th,70.)*.9); soft+=lc[i]*k*(.25+.75*max(0.,dot(n,d))); }
+          float deep=smoothstep(.4,3.,f), up=max(0.,n.y); vec3 fire=vec3(1.,.86,.66); glint=mix(glint,dot(glint,vec3(.35,.5,.15))*fire,.25); soft=dot(soft,vec3(.35,.5,.15))*vec3(.95,.8,.62); // light caught inside the water takes the colour of the fire that gives it
           vec2 to=uv-nV.xy*vec2(.24,.2)/max(z,1.); vec3 thr=vec3(texture2D(tG,clamp(to-nV.xy*.004,.001,.999)).r,texture2D(tG,clamp(to,.001,.999)).g,texture2D(tG,clamp(to+nV.xy*.004,.001,.999)).b);
-          vec3 col=thr*mix(vec3(1.12,1.2,1.24),vec3(.72,.9,.95),deep)*(1.-.55*F-.3*rim)+soft*(.009+.045*rim*rim+white*.05)+glint*(.35+.65*F)*calmer;
+          vec3 col=thr*mix(vec3(.98,1.04,1.06),vec3(.62,.8,.84),deep)*(1.-.5*F-.25*rim)+soft*(.006+.016*deep+.02*rim*rim+white*.05)+glint*(.35+.65*F)*calmer;
           float a=smoothstep(mix(.12,.05,afar),mix(.34,1.15,afar),f)*mix(1.,.72,film)*mix(.02,1.,smoothstep(top+.3,top-.55,P.y+(vn(P.xy*3.)-.5)*.5))*exp(-haze*haze*z*z); gl_FragColor=vec4(col,a); }`.replace("projectionMatrix11", "pj") })), 1, 5);
     body.material.fragmentShader = body.material.fragmentShader.replace("uniform float t,top,", "uniform float t,top,pj,"); body.material.uniforms.pj = pj; body.position.set(x, tall2 / 2 - 1.4, z + .3);
     springs.push({ m, body, likeness, d: -z });
@@ -972,11 +972,14 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       if (v !== V[id(i, j, k + 1)] < 0) quadOf(id(i - 1, j - 1, k), id(i, j - 1, k), id(i, j, k), id(i - 1, j, k), !v); }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
   })(small ? .0024 : .0016);
-  const frogSkin = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .36 }); frogSkin.onBeforeCompile = (s) => {
-    s.uniforms.t = time;
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float t; varying vec3 vO,vN0;").replace("#include <begin_vertex>", `vec3 transformed=position; vO=position; vN0=normal; { float ph=modelMatrix[3].x*3.1+modelMatrix[3].z; // the throat flutters, the flanks swell, and now and then the eyes sink and rise in a blink
+  const frogShade = (s, leap) => {
+    s.uniforms.t = time; s.uniforms.leap = leap;
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float t,leap; varying vec3 vO,vN0;").replace("#include <begin_vertex>", `vec3 transformed=position; vO=position; vN0=normal; { float ph=modelMatrix[3].x*3.1+modelMatrix[3].z; // the throat flutters, the flanks swell, and now and then the eyes sink and rise in a blink
       float throat=exp(-dot(vec3(position.x*.8,position.y-.041,position.z+.046)*62.,vec3(position.x*.8,position.y-.041,position.z+.046)*62.)), side=exp(-dot(vec3(abs(position.x)-.03,position.y-.036,position.z-.008)*52.,vec3(abs(position.x)-.03,position.y-.036,position.z-.008)*52.));
-      transformed+=normal*(throat*.0034*(.5+.5*sin(t*8.5+ph))+side*.0016*sin(t*2.1+ph)); float wink=fract(t*.17+ph*.31), shut=smoothstep(0.,.012,wink)*smoothstep(.05,.03,wink); vec3 e=vec3(abs(position.x)-.0185,position.y-.0735,position.z+.0425); transformed.y-=.0062*shut*smoothstep(.0135,.006,length(e)); }`);
+      transformed+=normal*(throat*.0034*(.5+.5*sin(t*8.5+ph))+side*.0016*sin(t*2.1+ph)); float wink=fract(t*.17+ph*.31), shut=smoothstep(0.,.012,wink)*smoothstep(.05,.03,wink); vec3 e=vec3(abs(position.x)-.0185,position.y-.0735,position.z+.0425); transformed.y-=.0062*shut*smoothstep(.0135,.006,length(e));
+      // a leap: the folded hind legs kick straight out behind, the fore legs reach ahead
+      float hind=smoothstep(.014,.03,abs(position.x))*smoothstep(-.014,.012,position.z)*(1.-smoothstep(.03,.046,position.y)), fore=smoothstep(.02,.032,abs(position.x))*smoothstep(-.012,-.03,position.z)*(1.-smoothstep(.025,.04,position.y));
+      transformed.z+=hind*leap*.075*smoothstep(-.02,.05,position.z); transformed.y-=hind*leap*.024; transformed.x*=1.-hind*leap*.3; transformed.z-=fore*max(leap,0.)*.02; }`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vO,vN0; ${N2}
       float cells(vec2 p){ vec2 i=floor(p),f=fract(p); float d=9.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y), o=g+vec2(h21(i+g),h21(i+g+17.))-f; d=min(d,dot(o,o)); } return sqrt(d); } float eyed;
       float wart(vec3 p){ vec3 w=pow(abs(vN0),vec3(4.)); w/=w.x+w.y+w.z; vec2 a=p.zy,b=p.xz,c=p.xy; vec3 k=vec3(1.-cells(a*170.),1.-cells(b*170.),1.-cells(c*170.)), l=vec3(1.-cells(a*430.),1.-cells(b*430.),1.-cells(c*430.)); return dot(k*k,w)*.7+dot(l,w)*.3; }`)
@@ -988,13 +991,129 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(mix(.52,.27,vn(vO.xz*90.+vO.y*60.)),.06,eyed);")
       .replace("#include <normal_fragment_maps>", "{ float w=wart(vO)*.0012*(1.-eyed); vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition), rx=cross(dy,normal), ry=cross(normal,dx); float k=dot(dx,rx); vec3 g=sign(k)*(dFdx(w)*rx+dFdy(w)*ry); normal=normalize(abs(k)*normal-g*mix(1.,.0,smoothstep(1.5,5.,length(vViewPosition)))); }")
       .replace("#include <aomap_fragment>", "{ vec3 al=diffuseColor.rgb+.002, E=reflectedLight.directDiffuse/al; float day=smoothstep(-9.,1.5,(inverse(viewMatrix)*vec4(-vViewPosition,1.)).z); reflectedLight.directDiffuse=mix(al*dot(E,vec3(.4,.46,.14))*vec3(1.,.96,.8),reflectedLight.directDiffuse,day); float under=smoothstep(-.9,.3,vN0.y)*smoothstep(-.004,.02,vO.y); reflectedLight.directDiffuse*=mix(.35,1.,under); reflectedLight.indirectDiffuse*=under; reflectedLight.directSpecular=mix(dot(reflectedLight.directSpecular,vec3(.35,.5,.15))*vec3(.8,.9,.86),reflectedLight.directSpecular,day)*mix(.3,1.,under)*mix(.5,1.,eyed); }"); };
+  const frogSkin = () => { const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .36 }), leap = { value: 0 }; m.onBeforeCompile = (s) => frogShade(s, leap); m.userData.leap = leap; return m; };
   const seats = [[1.75, 3.1, 2.6], [bend(4.2) - 1.9, -4.2, 1], [bend(13) + 1, -13, 3.4], [bend(43) - 1.8, -43, .6], [lampX - 1.9, lampZ + 1.9, 2.6]].map(([x, z, ry]) => ({ x, y: Math.max(ground(x, z), 0) + .02, z, sx: .24, sy: .16, sz: .22, ry }));
   const perch = many(shapes[1], boulderMat, seats);
   scene.updateMatrixWorld(true); const down = new T.Raycaster(); down.layers.enableAll();
   const frogs = [...seats.map((o) => ({ ...o, on: perch })), ...banks.map(([b, a, c, ry]) => ({ x: b.x + a, y: b.y, z: b.z + c, ry, on: b.m }))].map((o) => {
-    const m = add(frogGeo, frogSkin, true), k = 1.3 + rnd(-.12, .2), up = (a, b) => { down.set(new T.Vector3(o.x + a, o.y + 2, o.z + b), new T.Vector3(0, -1, 0)); const h = down.intersectObject(o.on, false)[0]; return h ? h.point.y : o.y; }, L = up(-.05, 0), R = up(.05, 0), F = up(0, -.06), B = up(0, .06);
+    const m = add(frogGeo, frogSkin(), true), k = 1.3 + rnd(-.12, .2), up = (a, b) => { down.set(new T.Vector3(o.x + a, o.y + 2, o.z + b), new T.Vector3(0, -1, 0)); const h = down.intersectObject(o.on, false)[0]; return h ? h.point.y : o.y; }, L = up(-.05, 0), R = up(.05, 0), F = up(0, -.06), B = up(0, .06);
     m.scale.setScalar(k); m.position.set(o.x, Math.max((L + R + F + B) / 4, up(0, 0) - .012) - .003, o.z); // it sits as the stone lies
-    const n = new T.Vector3((L - R) / .1, 1.6, (F - B) / .12).normalize(), q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n); m.userData = { ry: o.ry, p: rnd(0, 20), q }; return m; });
+    const n = new T.Vector3((L - R) / .1, 1.6, (F - B) / .12).normalize(), q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n); const spots = [[m.position.x, m.position.y, m.position.z, q]]; // places within a hop: down off its stone, along the bank, or into the water
+    for (let i = 0; spots.length < 4 && i < 30; i++) { const a = i * 2.39 + o.ry, d = .3 + (i % 5) * .07, x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d, g = ground(x, z); if (g > m.position.y + .1 || g < -.4) continue; spots.push([x, g < -.02 ? -.03 : g - .003, z, null]); }
+    m.userData = { ry: o.ry, face: o.ry, p: rnd(0, 20), q, spots, at: 0, next: rnd(3, 11), calm: 0, hop: null, leap: m.material.userData.leap }; return m; });
+  // ---- Small life of the cave: crabs on the wet stone, crickets on the walls, striders on the stream, fish in the pools, and the frogs.
+  // Each keeps to its own corner near the warmth of a torch, goes about its business in fits and starts, and gets out of the way when the visitor comes close ----
+  const RINGS = 24, rings = { value: Array.from({ length: RINGS }, () => new T.Vector4(0, 0, -99, 1)) }; let ringN = 0;
+  const ripple = (x, z, k = 1) => rings.value[ringN++ % RINGS].set(x, z, time.value, k); // a ring that spreads on the water where something touched it
+  { const q = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), g = new T.InstancedBufferGeometry(); g.index = q.index; g.attributes.position = q.attributes.position; g.instanceCount = RINGS;
+    on(new T.Mesh(g, new T.ShaderMaterial({ uniforms: { t: time, rings, ...lightU }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      vertexShader: `uniform float t; uniform vec4 rings[${RINGS}]; varying vec2 u; varying vec3 w3; varying float age,big; void main(){ vec4 r=rings[gl_InstanceID]; age=t-r.z; big=r.w; float R=(.02+age*.11)*big+.008; u=position.xz*2.; w3=vec3(r.x,.004,r.y)+position*R*2.; gl_Position=projectionMatrix*viewMatrix*vec4(w3,1.); }`,
+      fragmentShader: `varying vec2 u; varying vec3 w3; varying float age,big; ${AIR} void main(){ if(age<0.||age>2.4) discard; float d=length(u), ring=smoothstep(.07,.0,abs(d-.88))+.55*smoothstep(.06,.0,abs(d-.66))*smoothstep(.2,.5,age); gl_FragColor=vec4(airLight(w3)*vec3(1.,.9,.74)*ring*exp(-age*2.2)*smoothstep(1.,.94,d)*.22*min(big,1.3),1.); }` })), 2, 6); }
+  // one body from many parts; legs swing about the shoulder they grow from (kind 1), feelers sway (2), a fish's tail beats (3)
+  const tube = (pts, r0, r1 = r0, n = 6) => { const c = new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p))), g = new T.TubeGeometry(c, n, r0, 5), p = g.attributes.position; for (let i = 0; i <= n; i++) { const o = c.getPointAt(i / n), k = mix(1, r1 / r0, i / n); for (let j = 0; j <= 5; j++) { const v = i * 6 + j; p.setXYZ(v, o.x + (p.getX(v) - o.x) * k, o.y + (p.getY(v) - o.y) * k, o.z + (p.getZ(v) - o.z) * k); } } return g; };
+  const critter = (parts) => { const P = [], N = [], C = [], L = [], c = new T.Color();
+    for (const [g0, col, m, kind = 0, piv = [0, 0, 0], ph = 0] of parts) { const g = g0.index ? g0.toNonIndexed() : g0.clone(); if (m) g.applyMatrix4(m); g.computeVertexNormals(); const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { c.set(typeof col === "function" ? col(p.getX(i), p.getY(i), p.getZ(i)) : col); C.push(c.r, c.g, c.b); L.push(piv[0], piv[1], piv[2], ph + kind * 10); } P.push(...p.array); N.push(...g.attributes.normal.array); }
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(N, 3)); g.setAttribute("color", new T.Float32BufferAttribute(C, 3)); g.setAttribute("limb", new T.Float32BufferAttribute(L, 4)); return g; };
+  const alive = (rough, metal = 0) => { const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal, side: T.DoubleSide });
+    m.onBeforeCompile = (s) => { s.uniforms.t = time; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 limb; attribute vec2 gait; uniform float t; varying vec3 vLp;").replace("#include <begin_vertex>", `vec3 transformed=position; vLp=position; { float kind=floor(limb.w/10.), ph=limb.w-kind*10.; vec3 d=transformed-limb.xyz;
+      if(kind==1.){ float a=gait.y*.5*sin(gait.x+ph), c=cos(a), n=sin(a); transformed=limb.xyz+vec3(d.x*c+d.z*n,d.y,d.z*c-d.x*n); transformed.y+=gait.y*length(d.xz)*.3*max(0.,cos(gait.x+ph)); }
+      else if(kind==2.){ float a=sin(t*2.3+ph+gait.x*.2)*.2+sin(t*7.1+ph*3.)*.04+gait.y*.25*sin(t*11.+ph), c=cos(a), n=sin(a); transformed=limb.xyz+vec3(d.x*c+d.z*n,d.y*c-d.z*n*.3,d.z*c-d.x*n); }
+      else if(kind==3.){ float k=max(0.,transformed.z-limb.z); transformed.x+=sin(transformed.z*48.-gait.x)*k*(.22+gait.y*.45); } }`);
+      // firelight on a living thing is seen as on the stone: warm, never orange; and no shell is smooth
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vLp; ${N2}`).replace("#include <map_fragment>", "diffuseColor.rgb*=.7+.45*vn(vLp.xz*700.+vLp.y*300.)*vn(vLp.zy*1900.);")
+        .replace("#include <aomap_fragment>", "{ vec3 al=diffuseColor.rgb+.002, E=reflectedLight.directDiffuse/al; reflectedLight.directDiffuse=al*dot(E,vec3(.4,.46,.14))*vec3(1.,.9,.76); reflectedLight.directSpecular=vec3(dot(reflectedLight.directSpecular,vec3(.35,.5,.15)))*vec3(1.,.92,.82)*.6; }"); };
+    m.customProgramCacheKey = () => "alive"; return m; };
+  const flock = (geo, mat, n) => { geo.setAttribute("gait", new T.InstancedBufferAttribute(new Float32Array(n * 2), 2)); const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.castShadow = !small; scene.add(m); return m; };
+  const set = (mesh, i, p, quat, sc, ph, amt) => { dummy.position.copy(p); dummy.quaternion.copy(quat); dummy.scale.setScalar(sc); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); const g = mesh.geometry.attributes.gait; g.setXY(i, ph, amt); };
+  const Yup = new T.Vector3(0, 1, 0), qa = new T.Quaternion(), qb = new T.Quaternion(), eul = new T.Euler(), vv = new T.Vector3(), turnTo = (a, b) => a + ((((b - a) % 6.2832) + 9.4248) % 6.2832 - 3.1416);
+  const shore = (x, z) => ground(x, z) < -.015; // is there water here
+  // Freshwater crabs: dark, wet, low on the stone at the water's edge, scuttling sideways in short bursts
+  const CRAB = 0x22150f, PALE = 0x3f2b1e, crabGeo = critter([
+    [ball(), CRAB, M(0, .021, 0, .03, .0115, .024)], [ball(), PALE, M(0, .016, .002, .026, .008, .02)], [ball(), CRAB, M(0, .026, -.019, .018, .005, .006)],
+    ...[1, -1].flatMap((q) => [[ball(), 0x070504, M(q * .011, .031, -.023, .0028)], [tube([[q * .009, .025, -.02], [q * .011, .03, -.023]], .0013), CRAB],
+      [tube([[q * .02, .018, -.016], [q * .034, .021, -.031], [q * .041, .017, -.043]], .0045, .0036), CRAB, null, 2, [q * .02, .018, -.016], q > 0 ? 0 : 3],
+      [ball(), PALE, M(q * .045, .017, -.054, .009, .0068, .013, 0, q * .3, 0), 2, [q * .02, .018, -.016], q > 0 ? 0 : 3], [tube([[q * .04, .015, -.06], [q * .046, .014, -.07]], .0026, .001), 0x140c08, null, 2, [q * .02, .018, -.016], q > 0 ? 0 : 3],
+      ...[-.012, -.002, .008, .017].map((z, i) => [tube([[q * .026, .019, z], [q * .049, .031, z * 1.3 - .002], [q * .066, .002, z * 1.7]], .003, .0016), CRAB, null, 1, [q * .026, .019, z], i * 1.57 + (q > 0 ? 0 : 1.57)])]),
+  ]);
+  // Cave crickets: hump-backed, wingless, with feelers twice their length; they sit on the rock and now and then spring away
+  const HUSK = 0x4a3c2b, DUN = 0x2e2419, cricketGeo = critter([
+    [ball(), HUSK, M(0, .012, 0, .0062, .0078, .015)], [ball(), DUN, M(0, .0105, -.015, .005, .0058, .0062)], [ball(), 0x0a0705, M(.0031, .0128, -.0195, .0012)], [ball(), 0x0a0705, M(-.0031, .0128, -.0195, .0012)],
+    ...[1, -1].flatMap((q) => [[tube([[q * .002, .013, -.02], [q * .012, .03, -.045], [q * .021, .04, -.08], [q * .03, .034, -.115]], .0006, .00025, 12), DUN, null, 2, [q * .002, .013, -.02], q > 0 ? 0 : 2],
+      [tube([[q * .004, .009, .006], [q * .013, .027, .023], [q * .014, .004, .031], [q * .017, .001, .045]], .0014, .0005, 8), HUSK, null, 1, [q * .004, .009, .006], q > 0 ? 0 : 3.1],
+      ...[-.009, -.001].map((z, i) => [tube([[q * .004, .008, z], [q * .013, .013, z - .004], [q * .019, 0, z - .009]], .0006, .0004), DUN, null, 1, [q * .004, .008, z], i * 2 + (q > 0 ? 0 : 3.1)])]),
+  ]);
+  // Water striders: a dark speck on long legs, standing on the skin of the stream
+  const striderGeo = critter([[ball(), 0x16110d, M(0, .004, 0, .0018, .0015, .007)], ...[1, -1].flatMap((q) => [[tube([[q * .0015, .004, -.004], [q * .004, .004, -.008], [q * .006, .0006, -.009]], .00045), 0x16110d, null, 1, [q * .0015, .004, -.004], 0],
+    [tube([[q * .0015, .004, 0], [q * .011, .007, -.002], [q * .023, .0005, .004]], .00045), 0x16110d, null, 1, [q * .0015, .004, 0], q > 0 ? 0 : 3.1], [tube([[q * .0015, .004, .003], [q * .01, .006, .011], [q * .017, .0005, .023]], .00045), 0x16110d, null, 1, [q * .0015, .004, .003], q > 0 ? 0 : 3.1]])]);
+  // Small fish: dark olive on the back, silver beneath, in the pool at the mouth and the tarn by the lamp
+  const scale = (x, y) => y > .003 ? 0x1b1f15 : y > -.004 ? 0x363b2e : 0x5e6158, fishGeo = critter([
+    [new T.LatheGeometry([[0, -.046], [.006, -.043], [.011, -.032], [.0135, -.012], [.012, .01], [.007, .03], [.003, .042], [0, .046]].map(([a, b]) => new T.Vector2(a, b)), 10).rotateX(Math.PI / 2), scale, M(0, 0, 0, .55, 1, 1), 3, [0, 0, -.012]],
+    [(() => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([0, 0, .04, 0, .017, .07, 0, -.017, .07, 0, .009, -.012, 0, .02, .006, 0, .008, .018], 3)); return g; })(), 0x171a12, null, 3, [0, 0, -.012]],
+  ]);
+  const crabs = flock(crabGeo, alive(.3, .05), small ? 9 : 16), crickets = flock(cricketGeo, alive(.55), small ? 10 : 18), striders = flock(striderGeo, alive(.4), small ? 8 : 14), fish = flock(fishGeo, alive(.28, .15), small ? 7 : 11);
+  // where each lives: close to the torches, where it is warm and where the visitor can see it
+  const lit = torches.filter((o) => o.d > 1 && o.d < LAMP_D - 2), C1 = [], C2 = [], C3 = [], C4 = [];
+  const warm = (d) => torches.some((o) => Math.abs(o.d - d) < 4.2); // only where a torch is near enough to show it
+  for (let d = 3.5, k = 0; d < LAMP_D - 5 && C1.length < crabs.count; d += rnd(3.6, 5.4), k++) { // crabs on the floor beside the path, at the water's edge where there is one
+    if (!warm(d)) continue; const q = k % 2 ? 1 : -1; let spot = null;
+    for (let e = .65; e < 1.9 && !spot; e += .12) { const x = bend(d) + q * e, z = -d + rnd(-.3, .3), g = ground(x, z); if (g > -.05 && g < .14) spot = { x, z }; }
+    if (spot) C1.push({ ...spot, home: { ...spot }, h: rnd(0, 6.3), v: 0, until: rnd(1, 5), ph: 0, amt: 0 }); }
+  lit.forEach((o, i) => { // crickets on the rock round the torch
+    for (const k of [0, 1]) { if (C2.length >= crickets.count * .5 || (k && i % 2)) continue; const d = o.d + (k ? -1 : 1) * rnd(.45, .95), right = o.x > bend(o.d), fits = [];
+      for (let t = -1.1; t < .9; t += .05) { const a = right ? t : Math.PI - t, w = wall(d, a), h = w.y - Math.max(ground(w.x, w.z), 0); if (h > .3 && h < 1.3) fits.push(a); } // low on the rock, within the torch's light
+      if (fits.length) { const a = fits[Math.floor(rnd() * fits.length)]; C2.push({ d, a, home: { d, a }, f: rnd(0, 6.3), next: rnd(2, 9), hop: null, ph: rnd(0, 6) }); } } });
+  for (let d = 5, k = 0; d < LAMP_D - 5 && C2.length < crickets.count; d += rnd(4, 7), k++) { // and some down on the floor by the path
+    if (!warm(d)) continue; const x = bend(d) + (k % 2 ? 1 : -1) * rnd(.8, 1.7), z = -d, g = ground(x, z); if (g < -.01 || g > .3) continue; C2.push({ floor: { x, z }, home: { x, z }, f: rnd(0, 6.3), next: rnd(2, 9), hop: null, ph: rnd(0, 6) }); }
+  lit.forEach((o) => { // striders on the stream before the torch
+    for (const k of [0, 1]) { if (C3.length >= striders.count) return; const z = -o.d + rnd(-.8, .8), x = bend(-z) - 1.3 + rnd(-.3, .3); if (!shore(x, z)) continue; C3.push({ x, z, home: { x, z }, vx: 0, vz: 0, h: rnd(0, 6.3), next: rnd(.5, 3), kick: 0 }); } });
+  const pools = [{ x: 0, z: 2.2, rx: 2.4, rz: 1.3, n: small ? 3 : 5 }, { x: bend(LAMP_D) - 3.6, z: -LAMP_D - .5, rx: 1.4, rz: 2, n: small ? 4 : 6 }];
+  pools.forEach((p) => { for (let i = 0; i < p.n; i++) { const a = rnd(0, 6.3); C4.push({ x: p.x + Math.sin(a) * p.rx * .5, z: p.z + Math.cos(a) * p.rz * .5, y: rnd(-.3, -.14), h: rnd(0, 6.3), v: rnd(.06, .16), p, ph: rnd(0, 6), turn: rnd(-1, 1) }); } });
+  [crabs, crickets, striders, fish].forEach((m, i) => { m.count = [C1, C2, C3, C4][i].length; });
+  const onWall = (d, a, lift = 0) => { const w = wall(d, a), c = bend(d), nx = c - w.x, ny = CY - w.y, l = Math.hypot(nx, ny) || 1; return { p: new T.Vector3(w.x + nx / l * (.012 + lift), w.y + ny / l * (.012 + lift), w.z), n: new T.Vector3(nx / l, ny / l, 0) }; };
+  const stir = (s, dt, eye) => {
+    const far = (x, z) => Math.hypot(eye.x - x, eye.z - z), qt = new T.Quaternion();
+    // frogs: sit, breathe, turn; every so often, or when someone comes too close, a hop to another place, sometimes into the water
+    frogs.forEach((f) => { const u = f.userData, P = f.position;
+      if (!u.hop && (s > u.next || (far(P.x, P.z) < 1.4 && s > u.calm)) && u.spots.length > 1) {
+        let j = (u.at + 1 + Math.floor(rnd() * (u.spots.length - 1))) % u.spots.length; if (s <= u.next) j = u.spots.reduce((b, q, k) => k !== u.at && far(q[0], q[2]) > far(u.spots[b][0], u.spots[b][2]) ? k : b, j);
+        const [x, y, z] = u.spots[j]; u.hop = { a: P.clone(), b: new T.Vector3(x, y, z), j, t0: s + .35, f0: u.face, f1: Math.atan2(P.x - x, P.z - z) }; if (P.y < 0) ripple(P.x, P.z, .7);
+      }
+      let lift = 0, pitch = 0, leap = 0;
+      if (u.hop) { const h = u.hop, k = (s - h.t0) / .44;
+        if (k < 0) { u.face = h.f0 + (turnTo(h.f0, h.f1) - h.f0) * smooth((s - h.t0 + .35) / .3); leap = -.15 * smooth((s - h.t0 + .12) / .12); }
+        else if (k < 1) { P.lerpVectors(h.a, h.b, k); lift = 4 * k * (1 - k) * (.05 + h.a.distanceTo(h.b) * .35); pitch = .55 * (1 - 2 * k); leap = k < .22 ? k / .22 : 1 - (k - .22) / .78 * .8; u.face = h.f1; }
+        else { P.copy(h.b); u.at = h.j; u.hop = null; u.next = s + rnd(5, 14); u.calm = s + 2.5; if (h.b.y < 0) ripple(h.b.x, h.b.z, 1.2); }
+      }
+      u.leap.value += (leap - u.leap.value) * (u.hop ? 1 : 1 - Math.exp(-dt * 6)); const wet = P.y < 0 && !u.hop, kk = (s + u.p) / 11, i = Math.floor(kk), hh = (n) => (Math.sin(n * 91.7 + u.p) * 43758.5) % 1 * .32;
+      f.position.y = P.y; if (lift) f.position.y += lift; if (wet) f.position.y = u.spots[u.at][1] + Math.sin(s * 1.3 + u.p) * .003;
+      eul.set(pitch, u.face + (u.hop ? 0 : mix(hh(i - 1), hh(i), smooth((kk - i) * 26))), 0, "YXZ"); f.quaternion.setFromEuler(eul); const tilt = u.hop ? null : u.spots[u.at][3]; if (tilt) f.quaternion.premultiply(tilt);
+      if (u.hop && lift) f.position.y = mix(u.hop.a.y, u.hop.b.y, clamp((s - u.hop.t0) / .44)) + lift; });
+    // crabs
+    C1.forEach((c, i) => { const d = far(c.x, c.z), run = d < 1.7; c.until -= dt;
+      if (run && c.v < .3) { const ax = Math.cos(c.h), az = -Math.sin(c.h), side = Math.sign((c.x - eye.x) * ax + (c.z - eye.z) * az) || 1; c.v = .38 * side; c.until = 1.2; }
+      else if (c.until < 0) { if (c.v) { c.v = 0; c.until = rnd(1.5, 6); } else { const back = Math.hypot(c.x - c.home.x, c.z - c.home.z) > .6, ax = Math.cos(c.h), az = -Math.sin(c.h); c.v = (back ? -Math.sign((c.x - c.home.x) * ax + (c.z - c.home.z) * az) : rnd() > .5 ? 1 : -1) * rnd(.12, .22); c.until = rnd(.4, 1.3); c.h += rnd(-.5, .5); } }
+      const nx = c.x + Math.cos(c.h) * c.v * dt, nz = c.z - Math.sin(c.h) * c.v * dt; if (ground(nx, nz) < .18) { c.x = nx; c.z = nz; } else { c.v = -c.v * .5; }
+      c.amt += ((c.v ? 1 : 0) - c.amt) * (1 - Math.exp(-dt * 10)); c.ph += Math.abs(c.v) * dt * 95; vv.set(c.x, Math.max(ground(c.x, c.z), -.08) + .002, c.z); qt.setFromAxisAngle(Yup, c.h); set(crabs, i, vv, qt, 1.5, c.ph, c.amt); });
+    // crickets
+    C2.forEach((c, i) => { if (c.floor) { const F = c.floor;
+        if (!c.hop && (s > c.next || (far(F.x, F.z) < 1.5 && s > c.next - 6))) { const a = far(F.x, F.z) < 1.5 ? Math.atan2(F.x - eye.x, F.z - eye.z) + rnd(-.5, .5) : rnd(0, 6.3), r1 = rnd(.25, .55); let x = F.x + Math.sin(a) * r1, z = F.z + Math.cos(a) * r1; if (Math.hypot(x - c.home.x, z - c.home.z) > 1.4 || ground(x, z) < -.01) { x = c.home.x; z = c.home.z; } c.hop = { x0: F.x, z0: F.z, x1: x, z1: z, t0: s }; c.f = Math.atan2(F.x - x, F.z - z); c.next = s + rnd(5, 14); }
+        let lift = 0; if (c.hop) { const k = (s - c.hop.t0) / .4; if (k >= 1) { F.x = c.hop.x1; F.z = c.hop.z1; c.hop = null; } else { F.x = mix(c.hop.x0, c.hop.x1, k); F.z = mix(c.hop.z0, c.hop.z1, k); lift = 4 * k * (1 - k) * .14; } }
+        vv.set(F.x, Math.max(ground(F.x, F.z), 0) + lift, F.z); qt.setFromAxisAngle(Yup, c.f); set(crickets, i, vv, qt, 1.9, c.ph + s * .2, c.hop ? 1 : 0); return; }
+      let at = onWall(c.d, c.a), lift = 0;
+      if (!c.hop && (s > c.next || (far(at.p.x, at.p.z) < 1.3 && s > c.next - 6))) { const away = Math.sign(at.p.z - eye.z) || 1; c.hop = { d0: c.d, a0: c.a, d1: Math.abs(c.d + away * rnd(.25, .5) - c.home.d) > 1.2 ? c.home.d : c.d - away * rnd(.25, .5) * (far(at.p.x, at.p.z) < 1.3 ? -1 : 1), a1: c.home.a + rnd(-.2, .2), t0: s }; c.next = s + rnd(5, 14); }
+      if (c.hop) { const k = (s - c.hop.t0) / .38; if (k >= 1) { c.d = c.hop.d1; c.a = c.hop.a1; c.hop = null; } else { c.d = mix(c.hop.d0, c.hop.d1, k); c.a = mix(c.hop.a0, c.hop.a1, k); lift = 4 * k * (1 - k) * .1; } at = onWall(c.d, c.a, lift); }
+      const fwd = new T.Vector3(0, 0, -1).applyAxisAngle(at.n, c.f), side = new T.Vector3().crossVectors(at.n, fwd).normalize(); fwd.crossVectors(side, at.n); const m4 = new T.Matrix4().makeBasis(side, at.n, fwd.negate()); qt.setFromRotationMatrix(m4);
+      set(crickets, i, at.p, qt, 1.9, c.ph + s * .2, c.hop ? 1 : 0); });
+    // striders
+    C3.forEach((c, i) => { c.next -= dt; if (c.next < 0 || (far(c.x, c.z) < 1.1 && c.kick < .1)) { const a = far(c.x, c.z) < 1.1 ? Math.atan2(c.x - eye.x, c.z - eye.z) + rnd(-.6, .6) : rnd(0, 6.3); c.vx = Math.sin(a) * rnd(.18, .34); c.vz = Math.cos(a) * rnd(.18, .34); c.h = a; c.next = rnd(.6, 3); c.kick = 1; ripple(c.x, c.z, .3); }
+      c.kick *= Math.exp(-dt * 7); const nx = c.x + c.vx * dt, nz = c.z + c.vz * dt; if (shore(nx, nz) && Math.hypot(nx - c.home.x, nz - c.home.z) < 1.2) { c.x = nx; c.z = nz; } else { c.vx = -c.vx; c.vz = -c.vz; } const f = Math.exp(-dt * 2.6); c.vx *= f; c.vz *= f;
+      vv.set(c.x, .001, c.z); qt.setFromAxisAngle(Yup, c.h + Math.PI); set(striders, i, vv, qt, 1.5, c.kick * 3, c.kick); });
+    // fish
+    C4.forEach((c, i) => { const p = c.p, dx = (c.x - p.x) / p.rx, dz = (c.z - p.z) / p.rz, out = dx * dx + dz * dz; c.turn += (noise(s * .3, i * 3.1, 7) * 2.2 - c.turn) * (1 - Math.exp(-dt)); if (out > .55) c.h = turnTo(c.h, Math.atan2(p.x - c.x, p.z - c.z)) * .04 + c.h * .96; else c.h += c.turn * dt * .8;
+      const v = c.v * (1 + .6 * Math.max(0, noise(s * .7, i, 2))); c.x += Math.sin(c.h) * v * dt; c.z += Math.cos(c.h) * v * dt; c.ph += dt * (5 + v * 40); vv.set(c.x, Math.max(c.y, ground(c.x, c.z) + .05), c.z); qt.setFromAxisAngle(Yup, c.h + Math.PI); set(fish, i, vv, qt, 1.15, c.ph, .3 + v * 3); });
+    for (const m of [crabs, crickets, striders, fish]) { m.instanceMatrix.needsUpdate = true; m.geometry.attributes.gait.needsUpdate = true; }
+  };
   // A black cobra on a stone at the edge of the firelight. Its heavy coils lie one over another and creep; the neck stands up, hood spread, and the head turns with whoever passes
   const DEN = 34.6, snake = { x: bend(DEN) + 1.5, z: -DEN }, denY = Math.max(ground(snake.x, snake.z), 0) + .42;
   many(plinth, boulderMat, [{ x: snake.x + .05, y: denY - .42 * .98, z: snake.z - .03, s: .98, ry: 1.1 }, { x: snake.x + .8, y: denY - .5, z: snake.z - .6, s: .9, ry: 4 }], true);
@@ -1063,9 +1182,9 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
     const round = Array.from({ length: K + 1 }, (_, j) => { const ca = Math.cos(j / K * 6.283), sa = Math.sin(j / K * 6.283), q = Math.abs(ca); return [Math.sign(ca), q, sa, Math.pow(q, 2.4), sa < 0 ? Math.exp(-ca * ca * 14) * .012 : 0]; }); // the ring of the body, worked out once
     const p = V(), p1 = V(), g1 = V(), side = V(), up = V(), axis = V(-1, 0, 0), Y = V(0, 1, 0), lookAt = new T.Matrix4(), base = way[M1].y, where = (d, to) => { const e = clamp(d / all) * M2, i = Math.min(M2 - 1, Math.floor(e)); return to.lerpVectors(pathAt[i], pathAt[i + 1], e - i); };
     let alarm = 0, gaze = 0; creep = (t, dt, gap, eye) => { // the whole body slides along its own coil, a few centimetres at a time
-      alarm += (smooth((6.6 - gap) / 3.2) - alarm) * (1 - Math.exp(-dt * 1.1)); const go = .16 + .12 * Math.sin(t * .29) + .012 * Math.sin(t * 1.1), flare = .86 + .16 * alarm + .025 * Math.sin(t * .8), swayX = Math.sin(t * .5) * .055 + Math.sin(t * 1.17 + 1) * .014, swayZ = Math.sin(t * .37 + 2) * .032 + alarm * .045;
+      alarm += (smooth((6.6 - gap) / 3.2) - alarm) * (1 - Math.exp(-dt * 1.1)); const go = .155 + .125 * Math.sin(t * .42) + .018 * Math.sin(t * 1.3), flare = .86 + .16 * alarm + .04 * Math.sin(t * 1.1), swayX = Math.sin(t * .85) * .075 + Math.sin(t * 1.9 + 1) * .018, swayZ = Math.sin(t * .6 + 2) * .042 + Math.sin(t * 1.4) * .01 + alarm * .045;
       const want = clamp(((Math.atan2(eye.x - cobra.position.x, eye.z - cobra.position.z) - cobra.rotation.y + 9.4248) % 6.2832) - 3.1416, -1.5, 1.5); gaze += (want - gaze) * (1 - Math.exp(-dt * 1.5)); axis.set(-Math.cos(gaze), 0, Math.sin(gaze)); // its head follows the visitor
-      const bendAt = (d, to) => { where(d, to); { const a = gaze * smooth((to.y - base - .08) / .36), c = Math.cos(a), e = Math.sin(a), x = to.x, z = to.z; to.x = x * c + z * e; to.z = z * c - x * e; } const h = smooth((to.y - base - .06) / .56), low = 1 - smooth((to.y - base) / .1), w = Math.sin(d * 8 - t * .9) * .008 * low, r = Math.hypot(to.x, to.z) || 1; to.x += to.x / r * w + swayX * h * h; to.z += to.z / r * w + swayZ * h * h; to.y += alarm * .04 * h; return to; };
+      const bendAt = (d, to) => { where(d, to); { const a = gaze * smooth((to.y - base - .08) / .36), c = Math.cos(a), e = Math.sin(a), x = to.x, z = to.z; to.x = x * c + z * e; to.z = z * c - x * e; } const h = smooth((to.y - base - .06) / .56), low = 1 - smooth((to.y - base) / .1), w = Math.sin(d * 8 - t * 1.8) * .013 * low, r = Math.hypot(to.x, to.z) || 1; to.x += to.x / r * w + swayX * h * h; to.z += to.z / r * w + swayZ * h * h; to.y += alarm * .04 * h; return to; };
       for (let i = 0; i <= N; i++) {
         const u = us2[i], d = go + u * LEN, n = 1 - (1 - u) * LEN / NECK, lift = smooth((n + .05) / .26), flat = mix(.84, 1, smooth((n + .3) / .4)); bendAt(d, p); bendAt(d + .004, g1); g1.sub(p).normalize();
         side.crossVectors(g1, Y).normalize().lerp(axis, lift); side.addScaledVector(g1, -side.dot(g1)).normalize(); up.crossVectors(side, g1);
@@ -1075,7 +1194,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
         if (i === N) { bendAt(go + LEN + .05, p1); face.position.copy(p1); bendAt(go + LEN + .14, p); lookAt.lookAt(p, p1, Y); face.quaternion.setFromRotationMatrix(lookAt); }
       }
       const R3 = (K + 1) * 3; for (let i = 0; i <= N; i++) for (let j = 0; j <= K; j++) { const o = i * R3 + j * 3, a = Math.max(0, i - 1) * R3 + j * 3, b = Math.min(N, i + 1) * R3 + j * 3, c = i * R3 + (j ? j - 1 : K - 1) * 3, e = i * R3 + (j < K ? j + 1 : 1) * 3, ax = P[b] - P[a], ay = P[b + 1] - P[a + 1], az = P[b + 2] - P[a + 2], bx = P[e] - P[c], by = P[e + 1] - P[c + 1], bz = P[e + 2] - P[c + 2]; let x = by * az - bz * ay, y = bz * ax - bx * az, z = bx * ay - by * ax; const l = Math.hypot(x, y, z) || 1; Q[o] = x / l; Q[o + 1] = y / l; Q[o + 2] = z / l; }
-      g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; const f = (t * .19) % 1, out = smooth((f - .82) / .02) * smooth((.97 - f) / .02); tongue.visible = out > .02; tongue.scale.set(1, 1, .04 + .96 * out); tongue.rotation.x = Math.sin(t * 27) * .3 * out;
+      g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; const f = (t * .3) % 1, out = smooth((f - .78) / .02) * smooth((.97 - f) / .02) * (.6 + .4 * Math.abs(Math.sin(f * 60))); tongue.visible = out > .02; tongue.scale.set(1, 1, .04 + .96 * out); tongue.rotation.x = Math.sin(t * 27) * .3 * out;
     };
     creep(0, 0, 9, V(0, 0, 0)); g.computeBoundingSphere(); g.boundingSphere.radius += .3;
   }
@@ -1274,8 +1393,8 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
         const a = s * (1.1 + i * .17) * (i % 2 ? 1 : -1) + i * 1.9, r = .62 + .22 * Math.sin(s * 1.7 + i * 3);
         dummy.position.set(lampX + Math.sin(a) * r, LY + 1.65 + .28 * Math.sin(s * 2.1 + i * 2), lampZ + Math.cos(a) * r); dummy.rotation.set(.3, a + (i % 2 ? -1.57 : 1.57), 0, "YXZ"); place(moths, i, .1);
       } moths.instanceMatrix.needsUpdate = true;
-      frogs.forEach((f) => { const u = f.userData, k = (s + u.p) / 11, i = Math.floor(k), h = (n) => (Math.sin(n * 91.7 + u.p) * 43758.5) % 1 * .32; f.quaternion.setFromAxisAngle(up1, u.ry + mix(h(i - 1), h(i), smooth((k - i) * 26))).premultiply(u.q); }); // it sits, breathes and blinks, and now and then shifts itself round
-      if (Math.abs(dep - DEN) < 13) creep(s, dt, Math.hypot(cam.position.x - snake.x, cam.position.z - snake.z), cam.position);
+      stir(s, dt, cam.position);
+      if (Math.abs(dep - DEN) < 24) creep(s, dt, Math.hypot(cam.position.x - snake.x, cam.position.z - snake.z), cam.position);
       spiders.forEach((o) => { const L = 1 + .45 * Math.sin(s * .35 + o.p) + .05 * Math.sin(s * 2 + o.p); o.line.scale.y = L; o.m.position.y = o.y - L; o.m.rotation.z = Math.sin(s * .5 + o.p) * .8; });
 
       // The water needs to know where the fires are
