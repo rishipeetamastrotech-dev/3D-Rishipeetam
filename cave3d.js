@@ -1327,13 +1327,18 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const soften = (x, y) => { blur.uniforms.a.value = x.texture; blur.uniforms.s.value.set(1 / x.width, 0); run(blur, y); blur.uniforms.a.value = y.texture; blur.uniforms.s.value.set(0, 1 / x.height); run(blur, x); };
 
   // ---- The walk ----
-  // How far along the cave a given amount of walking brings the visitor. Before every rishi the pace falls to a third and stays low for some metres,
-  // so a little scrolling lets him stand and look; between them it is even, and nowhere does it rush on
-  const linger = (() => { const at = seats7.map((o) => o.d - 2.3), A = 4, SG = 1.05, h = .02, n = Math.round(72 / h), ramp = (e) => smooth((e - 3) / 4) * smooth((75 - e) / 4), stay = (e) => 1 + at.reduce((v, c) => v + A * Math.exp(-Math.pow(Math.abs(e - c) / SG, 4)), 0);
-    let I0 = 0, I1 = 0; for (let i = 0; i < n; i++) { const e = 3 + (i + .5) * h, k = ramp(e); I0 += (1 - k) * h; I1 += k * stay(e) * h; } const K = (72 - I0) / I1, U = new Float32Array(n + 1); // U[i]: walking needed to reach 3 + i*h metres
-    for (let i = 0; i < n; i++) { const e = 3 + (i + .5) * h, k = ramp(e); U[i + 1] = U[i] + mix(1, K * stay(e), k) * h; }
-    return (u) => { if (u <= 3 || u >= 75) return u; const w = u - 3; let lo = 0, hi = n; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (U[m] <= w) lo = m; else hi = m; } return 3 + (lo + (w - U[lo]) / Math.max(1e-6, U[hi] - U[lo])) * h; }; })();
-  const sights = [...seats7.map((o) => [o.d + .75, o.x, o.y0 + 1.72, o.z, .86]), ...FALLS.map((f) => [-f.z, f.x, 1.75, f.z + .2, .3]), [DEN + .5, snake.x, denY + .5, snake.z, .56]]; let seeing = 0, pace = 0, lastZ = null;
+  // How far along the cave a given amount of walking (scrolling) brings the visitor. Every rishi has a stretch of walking of his own: through it the walk
+  // almost stops, the visitor steps up to the stone, stands before it, and steps back, each part as long as the others. Between them the pace is even
+  const RISE = 5.2, HOLD = 1, SLOW = .85, visits = seats7.map((o) => o.d - 2.3), visitOf = (U, k) => smooth((U - visits[k] + HOLD / 2 + RISE) / RISE) * smooth((visits[k] + HOLD / 2 + RISE - U) / RISE);
+  const linger = (() => { const want = visits.slice(), U0 = 2, U1 = 75, h = .02, n = Math.round((U1 - U0) / h), ramp = (u) => smooth((u - U0) / 1.5) * smooth((U1 - u) / 3), D = new Float32Array(n + 1);
+    const pace = (u) => 1 - SLOW * visits.reduce((v, c, k) => Math.max(v, visitOf(u, k)), 0);
+    for (let it = 0; it < 10; it++) { // place each stretch so that the visitor stands still exactly before his rishi
+      let I0 = 0, I1 = 0; for (let i = 0; i < n; i++) { const u = U0 + (i + .5) * h, k = ramp(u); I0 += (1 - k) * h; I1 += k * pace(u) * h; }
+      const B = (U1 - U0 - I0) / I1; for (let i = 0; i < n; i++) { const u = U0 + (i + .5) * h, k = ramp(u); D[i + 1] = D[i] + mix(1, B * pace(u), k) * h; }
+      want.forEach((w, k) => { const i = Math.max(0, Math.min(n, Math.round((visits[k] - U0) / h))); visits[k] += (w - (U0 + D[i])) / B; });
+    }
+    return (u) => { if (u <= U0 || u >= U1) return u; const e = (u - U0) / h, i = Math.min(n - 1, Math.floor(e)); return U0 + mix(D[i], D[i + 1], e - i); }; })();
+  const sights = [...FALLS.map((f) => [-f.z, f.x, 1.75, f.z + .2, .3]), [DEN + .5, snake.x, denY + .5, snake.z, .56]]; let seeing = 0, pace = 0, lastZ = null;
   let W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, wasZ = 99;
   const after = [], POSES = { // [way round the lamp, distance, height of the eye, height it looks at, lamp moved across, lamp moved down]
     wide: [[-1.3, 2.75, 2.3, 1.95, .3, .06], [-1.95, 2.5, 3.1, 3.25, 0, .3], [-2.5, 4.3, 2.2, 1.7, 0, -.185]],
@@ -1381,15 +1386,14 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       const walkY = eyeAt(z) + 1.6 - stoop - Math.pow(Math.abs(Math.cos(step)), 1.6) * .046 * (1 - here) + Math.sin(s * 1.25) * .007 + noise(s * .4, 3, 1) * .016 * inside;
       cam.position.set(mix(c + Math.sin(step) * .042 + noise(s * .33, 7, 2) * .03 * inside + noise(dep * .22, 4, 9) * .25 * inside, lampX + Math.sin(turn) * d, here) + sx * .2, mix(walkY, 2.05, here) - sy * .12, z);
       const az = z - 4.5, ac = az < 0 ? bend(Math.min(-az, LAMP_D)) : 0;
-      const lean7 = seats7.reduce((v, o) => v + o.side * .5 * Math.exp(-Math.pow((dep - o.d + 2.3) / 2.6, 2)), 0); cam.position.x += lean7;
       look.set(mix(ac, lampX, Math.max(here, smooth((dep - LAMP_D + 12) / 6))) + sx * .25, mix(1.75 + .75 * smooth((z - 1) / 8), LY + 1.12, here) - sy * .1, mix(az, lampZ, here));
       // The eye goes where a walker's would: along the ground in low places, aside to the water as it is passed, never quite still
       look.y -= stoop * 1.1; look.x += (noise(s * .21, 1, 5) * .3 + noise(dep * .35, 8, 2) * .5) * inside; look.y += (noise(s * .26, 6, 3) * .16 - .12) * inside;
       // At each rishi the visitor leaves the path, goes up to the stone and stands before it, then steps back and walks on
-      let visit = 0; for (const o of seats7) { const a = Math.exp(-Math.pow(Math.abs(dep - o.d + 2.3) / 1.15, 4)) * (1 - here); if (a < .002) continue; visit = a; const D = tall ? 3.5 : 2.85, k = smooth(a) * .88;
+      let visit = 0; for (const [i, o] of seats7.entries()) { const a = visitOf(U, i) * (1 - here); if (a < .002) continue; visit = a; const D = tall ? 3.5 : 2.85, k = smooth(a) * .88;
         cam.position.x += (o.x + o.sx * D - cam.position.x) * k; cam.position.z += (o.z + o.cx * D - cam.position.z) * k; cam.position.y += (o.y0 + 1.72 - cam.position.y) * k * .8; }
       for (const [at, X, Y, Z, k] of sights) { const w = Math.exp(-Math.pow((dep - at + 3.3) / 1.75, 2)) * (tall ? k > .8 ? 1 : k > .5 ? .94 : .8 : k) * (1 - here); look.x += (X - look.x) * w; look.y += (Y - look.y) * w; look.z += (Z - look.z) * w; }
-      for (const o of seats7) { const a = Math.exp(-Math.pow(Math.abs(dep - o.d + 2.3) / 1.15, 4)) * (1 - here); if (a < .002) continue; const k = smooth(a); look.x += (o.x - look.x) * k; look.y += (o.y0 + 2.2 - look.y) * k; look.z += (o.z - look.z) * k; }
+      for (const [i, o] of seats7.entries()) { const a = visitOf(U, i) * (1 - here); if (a < .002) continue; const k = smooth(a); look.x += (o.x - look.x) * k; look.y += (o.y0 + 2.2 - look.y) * k; look.z += (o.z - look.z) * k; }
       cam.zoom = 1 + .05 * smooth(visit); cam.lookAt(look);
       cam.rotateZ((Math.sin(step) * .0065 + noise(s * .3, 2, 8) * .008 * inside) * (1 - here));
       // Past the walk he stays in the cavern and goes on round the lamp: beside it for the questions, above it for the leaves, and before it again at the end
