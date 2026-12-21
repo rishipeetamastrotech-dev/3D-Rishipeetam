@@ -682,7 +682,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
         void main(){ float fall=19.-w.y, g=sqrt(fall+1.)*3.2, go=t*(4.9+k*.35), d=g-go, s=k*17.3; vec3 eye=cameraPosition-w; float dist=length(eye);
           float a=w.x/(1.+.036*max(0.,fall-6.2)); a+=(vn(vec2(a*1.1+s,d*.45))-.5)*.2+(vn(vec2(a*3.7+s,d*1.1))-.5)*.09;
           float m=abs(a), side=smoothstep(1.3,2.2,m)*smoothstep(4.5,3.2,m+(vn(vec2(a*3.,d*.8+s))-.5)*.8), col=vn(vec2(a*3.1+s,g*.12))*.55+vn(vec2(a*9.1+s,g*.25))*.45;
-          float thin=max(smoothstep(.52,.78,col),smoothstep(.7,.86,vn(vec2(a*5.3+s*1.7,g*.1)))*.7)*smoothstep(3.4,2.6,m), body=max(side*smoothstep(.12,.8,col)*1.05,thin*.72), surge=.3+1.15*vn(vec2(a*2.1+s,d*1.5))*(.45+.95*vn(vec2(a*6.3+s,d*3.6)));
+          float thin=max(max(smoothstep(.49,.77,col),smoothstep(.66,.85,vn(vec2(a*5.3+s*1.7,g*.1)))*.8),.04+.2*vn(vec2(a*1.4+s,d*.6)))*smoothstep(3.4,2.6,m), body=max(side*smoothstep(.1,.78,col)*1.08,thin*.8), surge=.31+1.17*vn(vec2(a*2.1+s,d*1.1+vn(vec2(a*.8,d*.4))*1.5))*(.45+.95*vn(vec2(a*6.3+s,d*3.6)));
           a+=(vn(vec2(a*7.+s,d*3.4))-.5)*.075+(vn(vec2(a*19.+s,d*9.))-.5)*.026; // every strand wanders, meets its neighbour and parts again
           float near=smoothstep(9.,3.,dist), l1=lace(vec2(a*7.+s,d*1.5),10.), l2=lace(vec2(a*15.+s,d*2.7+3.),8.), l3=lace(vec2(a*33.+s,d*5.),6.), l4=lace(vec2(a*70.+s,d*9.),4.)*mix(.55,1.,near);
           float grain=mix(.12+1.75*vn(vec2(a*38.+s,d*11.))*(.35+1.2*vn(vec2(a*85.,d*31.+s))),.1+1.7*vn(vec2(a*70.+s,d*26.))*(.4+vn(vec2(a*150.,d*60.+s))),near), net=(l1*.6*(1.-.85*near)+l2*.72*(1.-.5*near)+l3*.74+l4*.5)*grain, core=smoothstep(.5,1.05,vn(vec2(a*9.+s,d*3.2))*surge*1.3+l2*.18)*body;
