@@ -97,7 +97,7 @@
     const c = document.createElement("canvas"); c.className = "deep-view"; c.setAttribute("aria-hidden", "true");
     try {
       const phone = matchMedia("(max-width:1024px),(pointer:coarse)").matches;
-      const kit = window.FOREST_KIT ? null : script(phone ? "forest-kit-s.js" : "forest-kit.js").catch(() => {}); // the photographed forest comes alongside; without it the forest is painted
+      const kit = Promise.all([window.FOREST_KIT || script(phone ? "forest-kit-s.js" : "forest-kit.js"), window.makeForest || script("forest3d.js"), window.makeAnimals || script("animals3d.js").catch(() => {})]).catch(() => {}); // the forest comes alongside; without it the page opens at the falls
       if (!window.THREE) await script("vendor/three.min.js");
       if (!window.CAVE_TEX) await script("cave-textures.js");
       if (!window.FIRE) await script(phone ? "fire-s.js" : "fire.js");
@@ -107,7 +107,7 @@
       if (still.matches) { view.stop(); loading = false; return; }
       shade = document.createElement("div"); shade.className = "shade"; hero.before(shade);
       document.body.prepend(c); // the cave stays behind the whole page, from the mouth to the last line
-      view.canvas = c; view.phone = phone; cave = view; resize(); root.classList.add("deep"); if (scrollY < innerHeight * .25) { intro = 0; hurry = false; lastT = warm = born = 0; }
+      view.canvas = c; view.phone = phone; cave = view; resize(); root.classList.add("deep"); if (view.forest && scrollY < innerHeight * .25) { intro = 0; hurry = false; lastT = warm = born = 0; }
       view.carve(async (k) => { if (!window.CARVINGS || !CARVINGS[k]) await script(`carvings/${k + 1}${phone ? "s" : ""}.js`); return CARVINGS[k]; }); // the seven carvings arrive one by one, ahead of the visitor
       soundBtn.hidden = !(window.AudioContext || window.webkitAudioContext); ask();
       try { // the palm leaves have a small canvas of their own, so that they move exactly with the page

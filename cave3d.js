@@ -99,9 +99,9 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   });
   const fire = await load(FIRE); fire.wrapS = fire.wrapT = T.ClampToEdgeWrapping; fire.anisotropy = 1; fire.needsUpdate = true;
   const [wc, wn, fc, fn] = await Promise.all([load(CAVE_TEX.wall_c, 1), load(CAVE_TEX.wall_n), load(CAVE_TEX.floor_c, 1), load(CAVE_TEX.floor_n)]);
-  // The forest kit: photographed plants, mossy rocks, bark, leaves and forest floor (Poly Haven, CC0). Without it the forest is painted
-  const KIT = window.FOREST_KIT, kitTex = {}, kitGeo = {}, kitOk = (name) => !!(kitGeo[name] && kitTex[name + ".col"]);
-  if (KIT) {
+  // The forest kit: photographed plants, mossy rocks, bark, leaves and forest floor (Poly Haven, CC0). Without it the page opens at the falls
+  const KIT = window.FOREST_KIT, kitTex = {}, kitGeo = {}, FOREST = !!(KIT && window.makeForest);
+  if (FOREST) {
     await Promise.all(Object.entries(KIT.pics).map(([k, src]) => load(src, k.endsWith(".col")).then((t) => { if (KIT.models[k.split(".")[0]]) { t.flipY = false; t.needsUpdate = true; } kitTex[k] = t; }, () => {})));
     for (const [name, m] of Object.entries(KIT.models)) kitGeo[name] = m.shapes.map((o) => { // positions packed in 16 bits within their box, normals in 8, then texture places and corners
       const b = Uint8Array.from(atob(o.data), (c) => c.charCodeAt(0)).buffer, n = o.n, uo = n * 9 + (4 - n * 9 % 4) % 4, q = new Int16Array(b, 0, n * 3), r = new Int8Array(b, n * 6, n * 3), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
@@ -311,10 +311,10 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   await pause();
 
   // ---- Ground ----
-  const FZ0 = 9, zs = []; for (let z = small ? 62 : 80; z > -END; z -= z > 26 ? (small ? .9 : .6) : small ? .34 : .2) zs.push(z);
+  const zs = []; for (let z = FOREST ? 20 : small ? 62 : 80; z > -END; z -= z > 26 ? (small ? .9 : .6) : small ? .34 : .2) zs.push(z);
   add(grid(zs, small ? 70 : 130, (z, t) => {
     const half = z > 0 ? 24 + Math.max(0, z - 20) * .3 : 10, x = (z < 0 ? bend(-z) : 0) + Math.sign(t - .5) * Math.pow(Math.abs(t * 2 - 1), 1.5) * half;
-    return { x, y: ground(x, z), z };
+    return { x, y: ground(x, z) - (FOREST ? .4 * smooth((z - 15.3) / 2) : 0), z }; // from there on the forest has a floor of its own
   }), rock({ c: fc, n: fn, scale: .5, tint: 0xb4bdb8, moss: .9, wet: 1, bump: 1.1, own: .1, soil: 1, side: T.DoubleSide }));
   await pause();
 
@@ -433,132 +433,10 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   for (let i = 0; i < (small ? 14 : 30); i++) { const w = wall(-rnd(.02, .4), Math.PI / 2 + rnd(-1.3, 1.3)); fern(w.x, w.y, w.z + .05, rnd(.4, .9)); }
   many(frond, plant(fernTex), fronds);
 
-  // ---- The forest before the cave: old trees, a roof of leaves, and undergrowth so thick the path is barely there. The visitor comes through it to the falls ----
-  const seedCave = seed, before = scene.children.length, NEAR = 14.6; seed = 4242; // NEAR: nothing of the forest stands closer to the falls than this, so all of it lies behind the visitor once he has arrived. The forest rolls its own dice, so that nothing in the cave moves when a tree does
+  // ---- The forest before the cave (forest3d.js): the visitor comes through it to the falls ----
   const trail = (z) => Math.sin(z * .13 + .4) * 2.4 * smooth((z - 14) / 9); // the path winds between the trees, then runs straight to the falls
-  const FZ = small ? 58 : 76, open = (x, z) => z < 16.5 ? Math.max(0, 7.5 - Math.abs(x)) * smooth((16.5 - z) / 3) : 0; // keep the clearing before the falls
-  // Sun through the roof of leaves: bright flecks that drift as the leaves above stir. Only under the trees, never at the mouth or in the cave. A wet leaf may shine, but never burns out
-  const FLECK = `{ float fz=smoothstep(12.,15.,vFw.z), fk=smoothstep(.56,.74,vn(vFw.xz*.42+vFw.y*.13+vec2(t*.08,0.))*.65+vn(vFw.xz*1.6-vec2(0.,t*.05))*.35)*fz; reflectedLight.directDiffuse*=mix(1.,.16+fk*1.9,fz); reflectedLight.directSpecular*=mix(1.,.25+fk*1.6,fz); reflectedLight.directSpecular=mix(reflectedLight.directSpecular,vec3(.8,.95,1.)*reflectedLight.directSpecular.g/(1.+3.4*reflectedLight.directSpecular.g)*(.35+.9*vn(vFw.xz*31.+vFw.y*23.)),fz);
-    float low=mix(1.,mix(.34,1.,smoothstep(-.2,4.5,vFw.y)),fz); reflectedLight.indirectDiffuse*=low; reflectedLight.indirectSpecular*=low;
-    #ifdef LEAF
-    reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.05,1.2,.3)*max(0.,dot(-normal,normalize((viewMatrix*vec4(-10.,30.,-12.,0.)).xyz)))*(.1+fk*1.5)*fz; // light coming through the blade from behind
-    #endif
-  }`;
-  const sunlit = (m, more = (s) => s) => { const base = m.onBeforeCompile; m.onBeforeCompile = (s) => { if (base) base(s); s.uniforms.t = time;
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vFw;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvFw=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vFw; uniform float t; ${N2}`).replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n" + FLECK); more(s); }; return m; };
-  // Whatever comes within an arm's length of the eye is pushed aside, the way a walker parts leaves with his shoulders
-  const eyeW = { value: new T.Vector3(0, -99, 0) }, PART = "uniform vec3 eyeW; vec3 part(vec3 w){ vec3 d=w-eyeW; float ahead=smoothstep(2.6,.5,abs(-d.z-.5)); vec2 r=vec2(d.x,(d.y+.12)*.85); float l=length(r)+.001, k=max(0.,1.55-l)*ahead; return vec3(r.x/l*k*1.3,r.y/l*k*.9,k*.3); }";
-  // Leaves: each plant a little different in shade; "mid" is the point of the plant that is pushed aside
-  const foliage = (map, { nor = null, lo = [.7, .8, .56], hi = [1.22, 1.16, .88], shade = false, mid = 0, rough = .42 } = {}) => { const m = sunlit(plant(map), (s) => {
-    s.uniforms.eyeW = eyeW; s.vertexShader = s.vertexShader.replace("mvPosition=modelViewMatrix*mvPosition;", `mvPosition.xyz+=part((instanceMatrix*vec4(0.,${mid.toFixed(2)},0.,1.)).xyz); mvPosition=modelViewMatrix*mvPosition;`)
-      .replace("#include <common>", `#include <common>\nvarying float vTint,vSh; ${PART}${shade ? "\nattribute float sh;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvSh=${shade ? "sh" : "1."}; vTint=fract(sin(dot(instanceMatrix[3].xyz,vec3(12.9898,78.233,37.719)))*43758.5453);`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vTint,vSh;").replace("#include <map_fragment>", `#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(${lo}),vec3(${hi}),vTint)*vSh;`); });
-    m.defines = { LEAF: 1 }; m.roughness = rough; if (nor) { m.normalMap = nor; m.normalScale.set(.8, .8); } return m; };
-  // ---- One branch: a twig that bends under its own weight, with leaves on either side, each folded along its midrib and drooping at the tip ----
-  const sheet = kitTex["leaves.col"], LEAVES = sheet ? [[10, 15, 160, 415], [165, 15, 350, 405], [522, 42, 670, 375], [12, 640, 192, 1005], [215, 588, 368, 1022], [705, 15, 842, 428]].map(([a, b, c, d]) => [a / 1024, 1 - d / 1024, (c - a) / 1024, (d - b) / 1024]) : [[0, 0, 1, 1]];
-  const sprig = (n, len, width, fine, twigR = .006) => {
-    const P = [], U = [], S = [], I = [], at = (t) => [Math.sin(t * 4 + n) * .035 * t, t * (1 - .1 * t), .3 * t * t], stem = sheet ? [.0957, .64] : [.5, .3], rows = fine ? 3 : 2;
-    for (let i = 0; i <= 4; i++) { const t = i / 4, [x, y, z] = at(t), r = twigR * (1 - .75 * t); for (let k = 0; k < 3; k++) { const a = k * 2.094; P.push(x + Math.cos(a) * r, y, z + Math.sin(a) * r); U.push(...stem); S.push(.55); } if (i) for (let k = 0; k < 3; k++) { const a = (i - 1) * 3 + k, b = (i - 1) * 3 + (k + 1) % 3; I.push(a, b, a + 3, b, b + 3, a + 3); } }
-    for (let i = 0; i < n; i++) {
-      const last = i === n - 1, t = last ? .98 : .14 + .82 * i / (n - 1), [bx, by, bz] = at(t), side = last ? 0 : i % 2 ? 1 : -1, L = len * (1 - .35 * Math.abs(t - .45)) * rnd(.8, 1.15), W = L * width, spread = side * rnd(.75, 1.15), rect = LEAVES[i % LEAVES.length], roll = rnd(-.45, .45), sag = rnd(.25, .6), sh = (.62 + .38 * t) * rnd(.72, 1.12);
-      const dx = Math.sin(spread), dy = Math.cos(spread), o = P.length / 3; // along the blade; across it is (dy, -dx) tipped by the roll
-      for (let r = 0; r <= rows; r++) for (let c = -1; c <= 1; c++) { const v = r / rows, a = c * W * .5, d = v * L; P.push(bx + dx * d + dy * a * Math.cos(roll), by + dy * d - dx * a * Math.cos(roll) - sag * .12 * d * v, bz + sag * d * v * .9 - Math.abs(a) * .42 + a * Math.sin(roll)); U.push(rect[0] + rect[2] * (c * .5 + .5), rect[1] + rect[3] * v); S.push(sh); }
-      for (let r = 0; r < rows; r++) for (let c = 0; c < 2; c++) { const a = o + r * 3 + c; I.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
-    }
-    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(U, 2)); g.setAttribute("sh", new T.Float32BufferAttribute(S, 1)); g.setIndex(I); g.computeVertexNormals(); return g;
-  };
-  const leafS = foliage(sheet || leafTex, { shade: true, mid: .5, lo: [.42, .56, .36], hi: [.86, .95, .62], rough: .38 });
-  const near3 = [sprig(9, .34, .42, !small), sprig(12, .27, .4, !small)], far3 = sprig(14, .3, .52, false); // near branches, and coarser ones for the roof
-  const twigs = [[], []], roof = [], crest = [];
-  // nothing grows in the bed of the stream
-  const wet = (o) => o.z < 27 && o.x < -1.5 && Math.abs((o.x + 1.3 + brook(o.z)[0]) * brook(o.z)[1]) < 1.35, dry = (l) => l.filter((o) => !wet(o));
-  const twig = (o) => twigs[twigs[0].length > twigs[1].length ? 1 : 0].push(o);
-  // Bark: the photograph of real bark, darkened by damp, and green with moss low down and on the side that stays wet
-  const barkPic = kitTex["bark.col"], bark = sunlit(new T.MeshStandardMaterial({ color: 0xffffff, roughness: .9 }), (s) => {
-    s.uniforms.tBk = { value: barkPic || null };
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vB,vBl; varying float vR;").replace("#include <project_vertex>", "#include <project_vertex>\nvB=vFw; vBl=transformed; vR=smoothstep(.03,.5,length(instanceMatrix[0].xyz));");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vB,vBl; varying float vR; uniform sampler2D tBk; float ridges;")
-      .replace("#include <map_fragment>", `{ float ang=atan(vBl.x,vBl.z), fat=mix(.18,1.,vR), side=smoothstep(.55,.85,abs(cos(ang))), by=vB.y*.85; vec2 qa=vec2(vBl.z*2.6*fat+3.,by), qb=vec2(vBl.x*2.6*fat+31.,by); // seen from two sides, so that no seam runs up the tree
-        #define SIDES(f,sx,sy) mix(f(qa*vec2(sx,sy)),f(qb*vec2(sx,sy)),side)
-        ridges=SIDES(vn,3.2,.42)*.62+SIDES(vn,9.,1.6)*.38;
-        float moss=clamp(smoothstep(2.6,.0,vB.y)*.55+smoothstep(.4,.72,SIDES(vn,.8,.5)+cos(ang+.6)*.26)*.8,0.,1.), lich=smoothstep(.8,.92,vn(vB.xy*2.3+vB.z));
-        #ifdef PHOTO
-        vec3 ph=mix(texture2D(tBk,qa*vec2(.2,.62)).rgb,texture2D(tBk,qb*vec2(.2,.62)).rgb,side); ridges=dot(ph,vec3(.3,.55,.15))*1.8*fat+ridges*.5; vec3 c=ph*vec3(.3,.265,.215);
-        #else
-        vec3 c=mix(vec3(.052,.043,.036),vec3(.16,.135,.105),smoothstep(.34,.66,ridges));
-        #endif
-        float tuft=vn(vB.xy*7.+vB.z)*.55+SIDES(vn,5.,10.)*.45; c*=mix(.45,1.15,smoothstep(.2,.7,ridges))*mix(vec3(3.,3.1,2.4),vec3(1.),vR); c=mix(c,mix(vec3(.018,.032,.008),vec3(.075,.115,.026),tuft*tuft*1.5),moss*smoothstep(.22,.5,tuft+moss*.25)); c=mix(c,vec3(.16,.18,.14),lich*.3*(1.-moss)); diffuseColor.rgb*=c; }`)
-      .replace("#include <normal_fragment_maps>", "{ vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition), rx=cross(dy,normal), ry=cross(normal,dx); float k=dot(dx,rx), w=ridges*.06*vR; vec3 g=sign(k)*(dFdx(w)*rx+dFdy(w)*ry); g*=min(1.,abs(k)*.55/(length(g)+1e-9)); normal=normalize(abs(k)*normal-g); }");
-  });
-  if (barkPic) bark.defines = { PHOTO: 1 };
-  const trunkGeo = (seed) => { // one unit tall: a flared, buttressed foot and a long, slightly crooked bole
-    const g = new T.LatheGeometry(Array.from({ length: 30 }, (_, i) => { const y = Math.pow(i / 29, 1.7); return new T.Vector2(.62 + .38 * Math.exp(-y * 30) - .3 * y, y); }), small ? 11 : 22), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z), k = 1 + 1.1 * Math.exp(-y * 20) * Math.pow(Math.max(0, Math.cos(a * 5 + seed)), 2.4) + .1 * noise(a * 1.5, y * 9, seed) + .05 * noise(a * 4, y * 26, seed); p.setXYZ(i, x * k + noise(y * 3, seed, 1) * .7 * y, y, z * k + noise(seed, y * 3, 2) * .7 * y); }
-    g.computeVertexNormals(); return g;
-  };
-  // a slim, tapering, bending stem; "bow" is how far it stands from its own foot at a height
-  const bow = (y) => [Math.sin(y * 2.7) * 4.6 * y, Math.sin(y * 3.6 + 1) * 3.2 * y], slim = (() => { const g = new T.CylinderGeometry(.22, 1, 1, small ? 5 : 7, 9).translate(0, .5, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), [bx, bz] = bow(y); p.setXYZ(i, p.getX(i) + bx, y, p.getZ(i) + bz); } g.computeVertexNormals(); return g; })();
-  const trees = [], limbs = [], lianas = [];
-  for (let i = 0, tries = 0; trees.length < (small ? 80 : 150) && tries < 8000; tries++) { // the first few are giants, close beside the path
-    const giant = trees.length < (small ? 11 : 13), z = rnd(FZ0 + 8, FZ), r = giant ? rnd(1, 1.45) : .4 + Math.pow(rnd(), 2) * .7, x = giant ? trail(z) + (rnd() < .5 ? -1 : 1) * rnd(1.4 + r * 1.6, small ? 5 : 7.5) : small ? rnd(-15, 15) : rnd(-34, 34); // a phone held upright sees a narrow, tall strip of the forest
-    if (Math.abs(x - trail(z)) < (giant ? 1.2 : 1.9) + r * 1.5 || open(x, z) > 0) continue;
-    if (trees.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r + r) * 2.2 + 1)) continue;
-    trees.push({ x, y: ground(x, z) - .1, z, r, h: (small ? rnd(23, 32) : rnd(15, 24)) * (.8 + Math.min(r, 1) * .4), k: i++ % 3, rz: rnd(-.09, .09), rx: rnd(-.07, .07), ry: rnd(0, 6.3) });
-  }
-  [0, 1, 2].forEach((k) => many(trunkGeo(k * 2.1 + .7), bark, trees.filter((o) => o.k === k).map((o) => ({ x: o.x, y: o.y, z: o.z, sx: o.r, sy: o.h, sz: o.r, ry: o.ry, rx: o.rx, rz: o.rz })), false));
-  const heart = (o, u) => { const q = o.k * 2.1 + .7; dummy.position.set(o.x, o.y, o.z); dummy.rotation.set(o.rx, o.ry, o.rz, "YXZ"); dummy.scale.set(o.r, o.h, o.r); dummy.updateMatrix(); return new T.Vector3(noise(u * 3, q, 1) * .7 * u, u, noise(q, u * 3, 2) * .7 * u).applyMatrix4(dummy.matrix); }; // the middle of a bent trunk at a height
-  trees.forEach((o) => { // limbs that rise into the roof, each carrying its branches
-    const reach = [], n = (small ? 2 : 3) + (o.r > .6 ? 2 : 0); for (let j = 0; j < n; j++) {
-      const over = small && j < 3 && Math.abs(o.x - trail(o.z)) < 6, a = over ? Math.atan2(trail(o.z) - o.x, rnd(-3, 5)) : rnd(0, 6.3), { x: sx, y: sy, z: sz } = heart(o, over ? rnd(.17, .36) : rnd(.3, .8)), L = rnd(3, 6.5) * (.7 + Math.min(o.r, 1)), tilt = rnd(.55, 1.15), X = Math.sin(a) * Math.sin(tilt), Y = Math.cos(tilt), Z = Math.cos(a) * Math.sin(tilt);
-      limbs.push({ x: sx, y: sy, z: sz, sx: o.r * .2, sy: L, sz: o.r * .2, ry: a, rx: tilt }); reach.push([sx, sy, sz, X * L, Y * L, Z * L]);
-      const S = 15; for (let q = 0; q < S; q++) { const u = rnd(.35, 1), c = rnd(0, 6.3), s = small ? rnd(1.7, 3) : rnd(1.5, 2.7); roof.push({ x: sx + X * L * u + rnd(-.2, .2), y: sy + Y * L * u, z: sz + Z * L * u + rnd(-.2, .2), s, ry: c, rx: rnd(.5, 1.75), rz: rnd(-.3, .3) }); }
-    }
-    for (let j = 0; j < (o.r > .6 ? 3 : 1); j++) { const [x, y, z, X, Y, Z] = reach[rnd() * reach.length | 0], L = rnd(4, o.h * .5), u = .25 + (rnd(.5, .75) - .5) * 2.4; lianas.push({ x: x + X * u, y: y + Y * u, z: z + Z * u, L }); }
-  });
-  // a sapling: a slim stem, and branches that leave it all the way up, longest in the middle
-  const stems = [], sapling = (x, z, h, n, from = .25, size = 1, slimmer = 1) => {
-    const y0 = ground(x, z) - .05, r = rnd(.006, .0115) * h * slimmer; stems.push({ x, y: y0, z, sx: r, sy: h, sz: r });
-    for (let q = 0; q < n; q++) { const v = from + (1 - from) * (q + rnd()) / n, [bx, bz] = bow(v); twig({ x: x + bx * r, y: y0 + v * h, z: z + bz * r, s: rnd(.75, 1.25) * size * (1.15 - .45 * v), ry: q * 2.4 + rnd(-.5, .5), rx: rnd(.7, 1.35) - .5 * v, rz: rnd(-.25, .25) }); } };
-  for (let i = 0, k = 0; k < (small ? 130 : 170) && i < 4000; i++) { const z = rnd(FZ0 + 9, FZ), off = (small ? 1.05 : 1.5) + Math.pow(rnd(), 1.5) * (small ? 5.5 : 13), x = trail(z) + (rnd() < .5 ? -1 : 1) * off; if (open(x, z) > 0 || small && off < 2.2 && z > 34) continue; k++; const h = rnd(1.8, 6); sapling(x, z, h, Math.round(5 + h * (small ? 1.9 : 2.4)), .22, off < 3 ? .9 : 1.15); }
-  // bushes: many branches from one root
-  const shrub = (x, z, n, s) => { const y = ground(x, z) - .04; for (let q = 0; q < n; q++) twig({ x: x + rnd(-.08, .08), y, z: z + rnd(-.08, .08), s: s * rnd(.7, 1.2), ry: q * 2.4 + rnd(-.4, .4), rx: rnd(.12, 1.15), rz: rnd(-.2, .2) }); };
-  for (let i = 0; i < (small ? 330 : 460); i++) { const z = rnd(NEAR, FZ - 1), off = (small ? .85 : 1.35) + Math.pow(rnd(), small ? 1.7 : 1.4) * (small ? 5 : 12), x = trail(z) + (rnd() < .5 ? -1 : 1) * off; if (open(x, z) > .5) continue; shrub(x, z, small ? 7 : 9, Math.min(rnd(.8, 1.7), off - (small ? .35 : .55))); }
-  // Photographed plants of the forest floor: ferns, broad round leaves, glossy heart-shaped leaves and shrubs, thickest along the path, so that the visitor walks between them
-  const kitMat = {}, kitPlant = (name) => kitMat[name] || (kitMat[name] = foliage(kitTex[name + ".col"], { nor: kitTex[name + ".nor"], lo: [.5, .6, .44], hi: [.86, .92, .7], mid: .2 }));
-  const sow = (name, n, near, far, s0, s1, pow = 1) => {
-    if (!kitOk(name)) return; const sh = KIT.models[name].shapes, lists = sh.map(() => []);
-    for (let i = 0, tries = 0; i < n && tries < n * 8; tries++) {
-      const z = rnd(NEAR, FZ - 1), off = near + Math.pow(rnd(), pow) * (far - near), x = trail(z) + (rnd() < .5 ? -1 : 1) * off, k = rnd() * sh.length | 0, s = rnd(s0, s1), half = Math.max(sh[k].span[0], sh[k].span[2]) * .5 * s;
-      if (open(x, z) > .5 || off - half < .45 && sh[k].span[1] * s > .45) continue; // nothing tall reaches across the path
-      lists[k].push({ x, y: ground(x, z) - .04, z, s, ry: rnd(0, 6.3), rx: rnd(-.1, .1), rz: rnd(-.1, .1) }); i++;
-    }
-    lists.forEach((l, k) => { l = dry(l); if (l.length) many(kitGeo[name][k], kitPlant(name), l); });
-  };
-  sow("fern_02", small ? 180 : 300, small ? .5 : .6, small ? 4 : 9, .9, 1.9, 1.7); sow("calathea_orbifolia_01", small ? 85 : 90, small ? .7 : .8, small ? 3.4 : 6, 1.4, 2.6, 1.5);
-  sow("anthurium_botany_01", 70, .8, 5, 1.6, 2.8, 1.5); sow("shrub_02", 60, 1.6, 10, .8, 1.5, 1.2);
-  // The last thicket: branches from the ground to well above the head, right across the way. The cave stays hidden behind it until the visitor pushes through, and they part round him as he does
-  const TZ = 16.8; for (let i = 0; i < (small ? 36 : 64); i++) { const side = i % 2 ? 1 : -1, z = TZ + rnd(-1.3, 1.3), x = trail(z) + side * (i < (small ? 20 : 28) ? .85 + Math.pow(rnd(), 1.2) * 2.6 : rnd(3, 11)); sapling(x, z, rnd(4.8, 6.6), small ? 20 : 27, .04, 1.45, .22); }
-  for (let i = 0; i < (small ? 14 : 26); i++) { const z = TZ + rnd(-1.4, 1.4); shrub(trail(z) + (i % 2 ? 1 : -1) * rnd(.7, 9), z, 11, rnd(1.1, 1.8)); }
-  // The crest of the falls and the cliff over the mouth are overgrown; lower down, where the visitor will stand, the rock stays bare
-  for (let i = 0; i < (small ? 110 : 300); i++) { const w = wall(-rnd(.34, .78), rnd(.25, 2.9)); if (w.y < 9.5) continue; for (let q = 0; q < 3; q++) crest.push({ x: w.x, y: w.y, z: w.z + .1, s: rnd(1.4, 2.8), ry: rnd(-1.2, 1.2), rx: rnd(.6, 2), rz: rnd(-.4, .4) }); }
-  many(slim, bark, dry(stems)); many(slim, bark, limbs); twigs.forEach((l, k) => many(near3[k], leafS, dry(l))); many(far3, leafS, roof);
-  const slab = [lump(small ? 3 : 4, .55, .75, 0), lump(small ? 3 : 4, .7, .6, 20), lump(small ? 3 : 4, .5, 1, 40)];
-  // stones: the path is wet rock, and great mossy boulders lie beside it
-  const stones = [[], [], []]; for (let i = 0; i < (small ? 300 : 340); i++) { const z = rnd(NEAR, FZ - 2), x = trail(z) + rnd(-1.5, 1.5) * (.5 + rnd() * .5), s = rnd(.14, .44); stones[i % 3].push({ x, y: ground(x, z) - s * .12, z, sx: s * rnd(1, 1.6), sy: s * rnd(.45, .7), sz: s * rnd(1, 1.5), ry: rnd(0, 6.3) }); }
-  if (kitOk("rock_moss_set_01")) { const sh = KIT.models.rock_moss_set_01.shapes, lists = sh.map(() => []), mossy = sunlit(new T.MeshStandardMaterial({ map: kitTex["rock_moss_set_01.col"], normalMap: kitTex["rock_moss_set_01.nor"], roughness: .55, color: 0x8f9a80 }));
-    for (let i = 0; i < (small ? 16 : 44); i++) { const z = rnd(NEAR + .6, FZ - 2), k = i % sh.length, s = rnd(.22, .6), half = Math.max(sh[k].span[0], sh[k].span[2]) * .5 * s, x = trail(z) + (rnd() < .5 ? -1 : 1) * rnd(.85 + half, 6); if (open(x, z) > .5) continue; lists[k].push({ x, y: ground(x, z) - sh[k].span[1] * s * .22, z, s, ry: rnd(0, 6.3) }); }
-    lists.forEach((l, k) => l.length && many(kitGeo.rock_moss_set_01[k], mossy, l)); }
-  const pathStone = rock({ scale: .8, tint: 0xa9b0ae, moss: .85, wet: 1.7, own: .1 }); stones.forEach((l, k) => many(slab[k], pathStone, l, false)); // wet with the spray of the falls
-  // lianas hanging from the limbs: they sway and curl, and none hangs in the visitor's face
-  const vine = new T.CylinderGeometry(.024, .009, 1, 5, 16).translate(0, -.5, 0); { const p = vine.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + Math.sin(y * 7) * .13 + Math.sin(y * 17) * .03); p.setZ(i, p.getZ(i) + Math.sin(y * 5 + 1) * .12); } vine.computeVertexNormals(); }
-  many(vine, bark, lianas.filter((o) => Math.abs(o.x - trail(o.z)) > 1.5).map((o) => ({ x: o.x, y: o.y, z: o.z, sx: 1, sz: 1, sy: o.L, rz: rnd(-.04, .04) })));
-  // a few great logs lying where they fell, none across the way
-  for (let i = 0, k = 0; k < (small ? 3 : 7) && i < 200; i++) { const z = rnd(TZ + 5, FZ - 6), x = trail(z) + (rnd() < .5 ? -1 : 1) * rnd(3, 10), r = rnd(.25, .5), L = rnd(5, 9), a = rnd(0, 6.3); let clear = true; for (let q = 0; q <= 1; q += .1) { const lx = x - Math.cos(a) * L * q, lz = z + Math.sin(a) * L * q; if (Math.abs(lx - trail(lz)) < 1.9 || lz < TZ + 3) clear = false; } if (!clear) continue; k++; many(trunkGeo(9 + i), bark, [{ x, y: ground(x, z) + r * .6, z, sx: r, sy: L, sz: r, rz: Math.PI / 2, ry: a }]); }
-  // the walk through it, from deep among the trees to where the scroll takes over
-  const FZS = small ? 40 : 44, forestEye = (z) => { const x = trail(z); return [x, ground(x, z) + 1.4, z]; };
-  const wood = scene.children.slice(before); many(far3, leafS, crest); // everything of the forest, to be put away once it is behind him; only the growth over the falls stays
-  seed = seedCave;
+  const FZ = small ? 58 : 76, FZS = small ? 40 : 44, forestEye = (z) => { const x = trail(z); return [x, ground(x, z) + 1.4, z]; }; // the walk through it, from deep among the trees to where the scroll takes over
+  const woodland = FOREST ? await makeForest({ T, gl, scene, small, time, ground, brook, wall, noise, clamp, mix, smooth, many, grid, stretches, kitTex, kitGeo, KIT, N2, trail, FZ, floorTex: fc, floorNor: fn, animals: window.makeAnimals }) : null, wood = woodland ? woodland.wood : []; // everything of the forest, to be put away once it is behind him
 
   // ---- Water ----
   const lampX = bend(LAMP_D), lampZ = -LAMP_D;
@@ -571,21 +449,27 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     l=l*mix(.03+.97*smoothstep(3.9,2.2,w.y),1.,day)+vec3(.74,.9,1.)*(day*.9)+vec3(.0058,.0084,.009); return l/(1.+.42*max(l.g,l.b)); }
     vec3 glaze(vec3 r,vec3 w,vec3 L){ float day=smoothstep(-9.,3.,w.z); vec3 c=L*(.05+.5*smoothstep(.45,.95,r.y))+vec3(.72,.88,1.)*day*1.15*smoothstep(.25,.7,r.z*.8+r.y*.4);
       for(int i=0;i<${LIT};i++){ vec3 d=lp[i]-w; float q=dot(d,d), k=max(0.,dot(r,d/sqrt(q+.01))); c+=lc[i]/(1.+q)*(pow(k,160.)*9.+pow(k,14.)*.5); } return c; }`;
-  const bake = (fragmentShader) => {
+  const bake = (fragmentShader, uniforms = {}) => {
     const n = small ? 512 : 1024, to = new T.WebGLRenderTarget(n, n, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, depthBuffer: false, anisotropy: small ? 2 : 8 });
     const sc = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }",
-      fragmentShader }));
+      fragmentShader, uniforms }));
     q.frustumCulled = false; sc.add(q); gl.setRenderTarget(to); gl.render(sc, new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)); gl.setRenderTarget(null); return to.texture;
   };
-  crags.value = bake(`varying vec2 u; vec3 h3(vec2 p,float n){ p=mod(p,n)+n*.37; vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xxy+a.yzz)*a.zyx); }
+  // A pattern that is looked up many times over is drawn once first, and then looked up in the drawing: a graphics card takes seconds to prepare it otherwise
+  const twice = (head, H, main) => {
+    if (!gl.extensions.has("EXT_color_buffer_float")) return bake(`varying vec2 u; ${head} ${main}`);
+    const n = small ? 512 : 1024, to = new T.WebGLRenderTarget(n, n, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false }), sc = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: `varying vec2 u; ${head} void main(){ gl_FragColor=vec4(H(u),${H === "vec2" ? "0.,1." : "0.,0.,1."}); }` }));
+    q.frustumCulled = false; sc.add(q); gl.setRenderTarget(to); gl.render(sc, new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)); gl.setRenderTarget(null);
+    const c = H === "vec2" ? ".xy" : ".x", out = bake(`varying vec2 u; uniform sampler2D tH; ${H} H(vec2 p){ p=p*${n}.-.5; vec2 i=floor(p),f=p-i; ivec2 a=ivec2(mod(i,${n}.)),b=ivec2(mod(i+1.,${n}.)); return mix(mix(texelFetch(tH,a,0),texelFetch(tH,ivec2(b.x,a.y),0),f.x),mix(texelFetch(tH,ivec2(a.x,b.y),0),texelFetch(tH,b,0),f.x),f.y)${c}; } ${main}`, { tH: { value: to.texture } }); to.dispose(); return out;
+  };
+  crags.value = twice(`vec3 h3(vec2 p,float n){ p=mod(p,n)+n*.37; vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xxy+a.yzz)*a.zyx); }
         float vp(vec2 p,float n){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h3(i,n).x,h3(i+vec2(1,0),n).x,f.x),mix(h3(i+vec2(0,1),n).x,h3(i+vec2(1,1),n).x,f.x),f.y); }
         // one size of block: its own height and tilt, and the fault between it and its neighbour
         vec2 block(vec2 p,float n,float tilt){ vec2 i=floor(p),f=fract(p); float d=9.,e=9.,h=0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec3 k=h3(i+g,n); vec2 o=g+.12+.76*k.xy-f; float q=length(o*vec2(1.,1.25)); vec3 m=h3(i+g+7.,n); if(q<d){ e=d; d=q; h=m.x*.7-dot(o,m.yz-.5)*tilt; } else e=min(e,q); } return vec2(h,e-d); }
         vec2 H(vec2 u){ vec2 w=vec2(vp(u*5.,5.),vp(u*5.+2.,5.))-.5, v=vec2(vp(u*14.,14.),vp(u*14.+6.,14.))-.5, z=vec2(vp(u*46.,46.),vp(u*46.+9.,46.))-.5; vec2 q=u+w*.09+v*.03+z*.007;
           vec2 a=block(q*3.,3.,1.5), b=block(q*8.+.4,8.,1.5), c=block(q*21.+.7,21.,1.4), d=block((u+v*.02)*55.,55.,1.2); float soft=vp(u*3.+1.,3.), rough=vp(u*110.,110.)*.6+vp(u*220.,220.)*.4;
           float g1=smoothstep(.11,0.,a.y)*smoothstep(.3,.6,vp(u*4.+3.,4.)), g2=smoothstep(.13,0.,b.y)*smoothstep(.35,.65,vp(u*9.+3.,9.)), g3=smoothstep(.16,0.,c.y)*smoothstep(.4,.7,vp(u*17.+3.,17.));
-          float h=soft*.34+a.x*.3+b.x*.17+c.x*.075*(.4+1.2*soft)+d.x*.024+rough*.016-g1*.13-g2*.055-g3*.02; return vec2(h,1.-clamp(g1*.9+g2*.6+g3*.35,0.,1.)); }
-        void main(){ float e=1./700.; vec2 h=H(u), g=vec2(H(u+vec2(e,0.)).x-H(u-vec2(e,0.)).x,H(u+vec2(0.,e)).x-H(u-vec2(0.,e)).x)/(2.*e)*.21; g/=1.+length(g)*.55; float low=(H(u+vec2(.021,.013)).x+H(u-vec2(.021,.013)).x+H(u+vec2(-.013,.021)).x+H(u+vec2(.013,-.021)).x)*.25; // a place lower than all around it stays dark
+          float h=soft*.34+a.x*.3+b.x*.17+c.x*.075*(.4+1.2*soft)+d.x*.024+rough*.016-g1*.13-g2*.055-g3*.02; return vec2(h,1.-clamp(g1*.9+g2*.6+g3*.35,0.,1.)); }`, "vec2", `void main(){ float e=1./700.; vec2 h=H(u), g=vec2(H(u+vec2(e,0.)).x-H(u-vec2(e,0.)).x,H(u+vec2(0.,e)).x-H(u-vec2(0.,e)).x)/(2.*e)*.21; g/=1.+length(g)*.55; float low=(H(u+vec2(.021,.013)).x+H(u-vec2(.021,.013)).x+H(u+vec2(-.013,.021)).x+H(u+vec2(.013,-.021)).x)*.25; // a place lower than all around it stays dark
           gl_FragColor=vec4(clamp(g*.5+.5,0.,1.),clamp(h.x*1.25-.1,0.,1.),clamp(h.y*.55+.45*clamp(.55+(h.x-low)*5.,0.,1.),0.,1.)); }`);
   const churn = bake(`varying vec2 u; vec2 h2(vec2 p,float n){ p=mod(p,n)+n*.37; vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
         float vp(vec2 p,float n){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i,n).x,h2(i+vec2(1,0),n).x,f.x),mix(h2(i+vec2(0,1),n).x,h2(i+vec2(1,1),n).x,f.x),f.y); }
@@ -604,11 +488,10 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
         float web(vec2 p,float n){ vec2 i=floor(p),f=fract(p); float d=9.,e=9.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y),o=g+h2(i+g,n)-f; float q=length(o); if(q<d){ e=d; d=q; } else e=min(e,q); } return 1.-smoothstep(0.,.42,e-d); }
         void main(){ vec2 w=vec2(vp(u*7.,7.),vp(u*7.+3.,7.))-.5, v=vec2(vp(u*19.,19.),vp(u*19.+8.,19.))-.5, q=u+w*.11+v*.045; float m=vp(u*9.+2.,9.)*.6+vp(u*21.,21.)*.4;
           float A=web(q*9.,9.), B=web(q*21.+.3,21.), C=web(q*47.+v*.4,47.); gl_FragColor=vec4(clamp((A*.5+B*.34+C*.2)*(.45+1.1*m),0.,1.),C*.6+web(u*97.,97.)*.4,clamp((B*.55+C*.45)*(.5+m),0.,1.),m); }`);
-  const pour = bake(`varying vec2 u; float h1(vec2 p){ vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }
+  const pour = twice(`float h1(vec2 p){ vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }
         float w1(float y,float n,float k){ y*=n; float i=floor(y),f=y-i; f=f*f*(3.-2.*f); return mix(h1(vec2(mod(i,n),k)),h1(vec2(mod(i+1.,n),k)),f); }
         float ropes(vec2 p,float n,float k){ float x=p.x*n,i=floor(x),s=0.; for(int j=-2;j<=2;j++){ float c=i+float(j),id=mod(c,n)+k; float mid=c+.5+(w1(p.y,5.,id)-.5)*1.5+(w1(p.y,14.,id+50.)-.5)*.5, w=(.2+.3*h1(vec2(id,9.)))*(.45+1.1*w1(p.y,9.,id+99.)); float d=(x-mid)/w; s+=pow(sqrt(max(0.,1.-d*d))*w*2.,3.); } return pow(s,.3333); }
-        float H(vec2 p){ p.x+=(w1(p.y,4.,3.)-.5)*.05; return ropes(p,7.,0.)*.74+ropes(p,16.,200.)*.26+ropes(p,35.,400.)*.035; }
-        void main(){ float e=1./900.,h=H(u); vec2 g=vec2(H(u+vec2(e,0.))-H(u-vec2(e,0.)),H(u+vec2(0.,e))-H(u-vec2(0.,e)))/(2.*e)*vec2(.11,.11); g/=1.+abs(g); gl_FragColor=vec4(clamp(h,0.,1.),g*.5+.5,1.); }`);
+        float H(vec2 p){ p.x+=(w1(p.y,4.,3.)-.5)*.05; return ropes(p,7.,0.)*.74+ropes(p,16.,200.)*.26+ropes(p,35.,400.)*.035; }`, "float", `void main(){ float e=1./900.,h=H(u); vec2 g=vec2(H(u+vec2(e,0.))-H(u-vec2(e,0.)),H(u+vec2(0.,e))-H(u-vec2(0.,e)))/(2.*e)*vec2(.11,.11); g/=1.+abs(g); gl_FragColor=vec4(clamp(h,0.,1.),g*.5+.5,1.); }`);
   // Broken water: round swellings of every size, untwisted [height, slope x, slope y, torn net]
   const burst = bake(`varying vec2 u; vec2 h2(vec2 p,vec2 n){ p=mod(p,n)+n*.37; vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
         vec2 cel(vec2 p,vec2 n){ vec2 i=floor(p),f=fract(p); float d=9.,e=9.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y),o=g+h2(i+g,n)-f; float q=dot(o,o); if(q<d){ e=d; d=q; } else e=min(e,q); } return vec2(sqrt(d),sqrt(e)); }
@@ -948,19 +831,10 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
       fragmentShader: `uniform float t,o; varying vec2 u; varying float d; ${N2} void main(){ float x=abs(u.x-.5)*2., n=vn(vec2(u.x*3.+o,t*.22+o))*.7+vn(vec2(u.x*7.,u.y*5.-t*.3+o))*.5; gl_FragColor=vec4(vec3(1.,.95,.82)*pow(max(0.,1.-x),2.2)*n*smoothstep(0.,.3,u.y)*smoothstep(1.,.7,u.y)*smoothstep(2.5,8.,d)*.035,1.); }` }));
     m.position.set(-2.6 + i * 1.25, 5.4, 3 - (i % 2) * .9); m.rotation.z = -.42 + (i % 3) * .03; on(m, 2, 7);
   }
-  // sun falling in long shafts through gaps in the roof
-  const seedMouth = seed; seed = 77;
-  for (let i = 0; i < (small ? 9 : 20); i++) {
-    const z = rnd(19, FZ - 12), x = trail(z) + rnd(-7, 5), m = new T.Mesh(new T.PlaneGeometry(rnd(.7, 2.2), 24), new T.ShaderMaterial({ uniforms: { t: time, o: { value: i * 2.3 } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
-      vertexShader: "varying vec2 u; varying float d; void main(){ u=uv; vec4 c=modelViewMatrix*vec4(position,1.); d=-c.z; gl_Position=projectionMatrix*c; }",
-      fragmentShader: `uniform float t,o; varying vec2 u; varying float d; ${N2} void main(){ float x=abs(u.x-.5)*2., n=vn(vec2(u.x*3.+o,t*.15+o))*.7+vn(vec2(u.x*7.,u.y*6.-t*.2+o))*.5; gl_FragColor=vec4(vec3(1.,.93,.74)*pow(max(0.,1.-x),2.)*n*smoothstep(0.,.25,u.y)*smoothstep(1.,.55,u.y)*smoothstep(2.,9.,d)*.11,1.); }` }));
-    m.position.set(x, ground(x, z) + 11, z); m.rotation.set(0, rnd(-.6, .6), .32 + rnd(-.08, .08), "YXZ"); on(m, 2, 7);
-  }
-  seed = seedMouth;
-  // the light of the clearing, seen through the trees: the spray of the falls glows there, and everything nearer stands dark against it. It thins as the visitor comes up to it
-  for (const [x, y, z, w, h, k] of [[0, 8, 9, 30, 24, .3], [.6, 6, 20, 22, 16, .15]]) { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.ShaderMaterial({ uniforms: { t: time, k: { value: k } }, transparent: true, depthWrite: false,
+  // the light of the clearing, seen through the trees: the mist of the falls glows there and hides them, and everything nearer stands dark against it. It thins as the visitor comes up to the last thicket
+  if (woodland) for (const [x, y, z, w, h, k, d0, d1] of [[0, 11, 9.5, 54, 46, 1, 4.6, 8.6], [.6, 6, 20, 22, 16, .15, 3, 16]]) { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.ShaderMaterial({ uniforms: { t: time, k: { value: k }, d0: { value: d0 }, d1: { value: d1 } }, transparent: true, depthWrite: false,
     vertexShader: "varying vec2 u; varying float d; void main(){ u=uv*2.-1.; vec4 c=modelViewMatrix*vec4(position,1.); d=-c.z; gl_Position=projectionMatrix*c; }",
-    fragmentShader: `uniform float t,k; varying vec2 u; varying float d; ${N2} void main(){ float e=max(0.,1.-dot(u,u)), n=vn(u*2.6+vec2(t*.05,-t*.03))*.6+vn(u*6.-vec2(t*.07,0.))*.4; gl_FragColor=vec4(vec3(.58,.68,.66),e*e*(.6+.7*n)*k*smoothstep(3.,16.,d)); }` })); m.position.set(x, y, z); on(m, 2, 6); }
+    fragmentShader: `uniform float t,k,d0,d1; varying vec2 u; varying float d; ${N2} void main(){ float e=max(0.,1.-dot(u,u)), n=vn(u*2.6+vec2(t*.05,-t*.03))*.6+vn(u*6.-vec2(t*.07,0.))*.4, a=k>.5?smoothstep(0.,.25,e):e*e*(.6+.7*n)*k; gl_FragColor=vec4(k>.5?mix(vec3(.1,.145,.115),vec3(.27,.36,.3),e*e*(.5+.7*n)):vec3(.58,.68,.66),a*smoothstep(d0,d1,d)); }` })); m.position.set(x, y, z); on(m, 2, k > .5 ? 9 : 6); } // drawn over the torches at the mouth, so that no fire gives the cave away
 
   const pts = (n, f) => {
     const g = new T.BufferGeometry(), a = new Float32Array(n * 4), b = new Float32Array(n * 4), p = new Float32Array(n * 3); for (let i = 0; i < n; i++) f(i, a, b, p);
@@ -1475,19 +1349,19 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); });
   sun.position.set(-9, 17, 21); sun.target.position.set(.5, 2, -2);
   gl.shadowMap.needsUpdate = true;
-  const airWood = new T.Color(0x5f7368), skyDay = new T.Color(0x9fc0cc), skyWood = new T.Color(0xe6f0c4), gndDay = new T.Color(0x39402c), gndWood = new T.Color(0x45652a), airOut = new T.Color(0x33454b), airIn = new T.Color(0x020405), airLamp = new T.Color(0x0a0604), air = new T.Color();
+  const airWood = new T.Color(0x47594b), skyDay = new T.Color(0x9fc0cc), skyWood = new T.Color(0xe6f0c4), gndDay = new T.Color(0x39402c), gndWood = new T.Color(0x45652a), airOut = new T.Color(0x33454b), airIn = new T.Color(0x020405), airLamp = new T.Color(0x0a0604), air = new T.Color();
   scene.fog = new T.FogExp2(0, .03); scene.background = air;
 
   // ---- Lens: glow, vignette and fine grain ----
   const rt = (s = 0) => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: s, depthBuffer: s > 0 });
-  const full = rt(small ? 2 : 4), seen = rt(), flipped = rt(), b1 = rt(), b2 = rt(), c1 = rt(), c2 = rt(), field = rt(); sea.value = field.texture; solid.value = full.texture;
+  const full = rt(small ? 2 : 4), seen = rt(), flipped = rt(), b1 = rt(), b2 = rt(), c1 = rt(), c2 = rt(), r1 = rt(), r2 = rt(), field = rt(); sea.value = field.texture; solid.value = full.texture;
   flipped.depthBuffer = true; grab.value = seen.texture; mirror.value = flipped.texture;
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), card = new T.Mesh(new T.PlaneGeometry(2, 2)), lens = new T.Scene(); card.frustumCulled = false; lens.add(card);
   const pass = (u, f) => new T.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: "varying vec2 u; void main(){u=uv; gl_Position=vec4(position.xy,0.,1.);}", fragmentShader: "varying vec2 u;" + f });
   const bright = pass({ a: { value: null }, s: { value: new T.Vector2() }, k: { value: 1 } }, "uniform sampler2D a; uniform vec2 s; uniform float k; void main(){ vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.); c+=min(texture2D(a,u+o*s).rgb,vec3(8.)); } c*=.25; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*mix(1.,smoothstep(.55,1.6,l),k),1.); }");
   const blur = pass({ a: { value: null }, s: { value: new T.Vector2() } }, "uniform sampler2D a; uniform vec2 s; void main(){ vec3 c=texture2D(a,u).rgb*.227; c+=(texture2D(a,u+s*1.385).rgb+texture2D(a,u-s*1.385).rgb)*.316; c+=(texture2D(a,u+s*3.231).rgb+texture2D(a,u-s*3.231).rgb)*.0703; gl_FragColor=vec4(c,1.); }");
   const soaked = { value: 0 }, shape = { value: 1 };
-  const finish = pass({ a: { value: full.texture }, b: { value: b1.texture }, c: { value: c1.texture }, t: time, soaked, shape }, `uniform sampler2D a,b,c; uniform float t,soaked,shape; ${N2}
+  const finish = pass({ a: { value: full.texture }, b: { value: b1.texture }, c: { value: c1.texture }, t: time, soaked, shape, r: { value: r1.texture }, rk: { value: 0 } }, `uniform sampler2D a,b,c,r; uniform float t,soaked,shape,rk; ${N2}
       // Water left on the eyes after walking through the fall: beads that cling, and runs that slide down
       vec3 beads(vec2 q,float sc,float keep){ vec2 p=q*sc, i=floor(p), f=fract(p)-.5; float h=h21(i), k=h21(i+19.); vec2 o=f-(vec2(h,k)-.5)*.5; o.x*=1.+.3*k; float r=(.1+.26*k)*smoothstep(1.-keep,1.15-keep,h21(i+5.)); float m=smoothstep(r,r*.55,length(o)); return vec3(o/max(r,.01)*m,m); }
       vec3 runs(vec2 q,float n,float keep){ q.x+=sin(q.y*9.+floor(q.x*n)*3.)*.006; vec2 p=vec2(q.x*n,q.y); float i=floor(p.x), h=h21(vec2(i,3.)); float sp=.1+.22*h, y=1.15-fract(t*sp+h*9.)*1.5, f=fract(p.x)-.5-(h-.5)*.4;
@@ -1496,11 +1370,12 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
         if(soaked>.01){ vec2 q=vec2(u.x*shape,u.y); vec3 d=runs(q,7.,soaked)+runs(q+vec2(.37,.2),12.,soaked)*.8+beads(q,16.,soaked*.35)*.7+beads(q+3.1,34.,soaked*.45)*.5;
           float sheet=smoothstep(.75,1.,soaked); d.xy+=(vec2(vn(vec2(q.x*9.,q.y*2.5+t*1.1)),vn(vec2(q.x*13.+4.,q.y*3.+t*1.4)))-.5)*2.2*sheet; p=clamp(u-d.xy*mix(.011,.028,sheet)*smoothstep(.03,.4,soaked),.002,.998); wetness=d.z; }
         vec3 x=texture2D(a,p).rgb; if(soaked>.6) x=mix(x,(x+texture2D(a,p+vec2(.004,.006)).rgb+texture2D(a,p-vec2(.004,.006)).rgb+texture2D(a,p+vec2(-.006,.003)).rgb)*.25,smoothstep(.6,1.,soaked));
-        x*=1.+wetness*.12; x+=texture2D(b,u).rgb*.4+texture2D(c,u).rgb*.5; vec2 q=u-.5; x*=1.-dot(q,q)*.8; gl_FragColor=vec4(x,1.);
+        x*=1.+wetness*.12; if(rk>0.) x+=texture2D(r,u).rgb*rk; x+=texture2D(b,u).rgb*.4+texture2D(c,u).rgb*.5; vec2 q=u-.5; x*=1.-dot(q,q)*.8; gl_FragColor=vec4(x,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       vec3 g=gl_FragColor.rgb; float l=dot(g,vec3(.3,.59,.11)); g=mix(vec3(l),g,1.1); g=mix(g,g*g*(3.-2.*g),.28); // a little more life in colour and contrast
       gl_FragColor.rgb=g+(fract(sin(dot(gl_FragCoord.xy+fract(t)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.02; }`);
+  const rays = woodland && pass(woodland.beams.uniforms, woodland.beams.fragmentShader);
   const run = (m, to) => { card.material = m; gl.setRenderTarget(to); gl.render(lens, flat); };
   const shrink = (from, to, k) => { bright.uniforms.a.value = from.texture; bright.uniforms.s.value.set(1 / from.width, 1 / from.height); bright.uniforms.k.value = k; run(bright, to); };
   const soften = (x, y) => { blur.uniforms.a.value = x.texture; blur.uniforms.s.value.set(1 / x.width, 0); run(blur, y); blur.uniforms.a.value = y.texture; blur.uniforms.s.value.set(0, 1 / x.height); run(blur, x); };
@@ -1530,7 +1405,26 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const framing = (i, T) => { const [x, bottom, top] = FIG[i]; if (!STANDS[i] || tall) return { D: tall ? 3.5 : 2.85, x, y: 1.72, ly: 2.2, lift: .8 };
     const D = 2.1, half = D * .48, rise = smooth((T - visits[i] + HOLD * wide[i] / 2 + RISE * wide[i] * .3) / (HOLD * wide[i] + RISE * wide[i] * .3)), y = mix(bottom + half - .02, top - half + .24, rise); return { D, x, y, ly: y, lift: 1 }; };
   const sights = [...FALLS.map((f) => [-f.z, f.x, 1.75, f.z + .2, .3]), [DEN + .5, snake.x, denY + .5, snake.z, .56]]; let seeing = 0, pace = 0, lastZ = null;
-  let W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, wasZ = 99, sharp = 0;
+  let tick = 0, packed = true, W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, wasZ = 99, sharp = 0;
+  // How fast the visitor may go. The scroll says where he should be; he goes there at a walker's pace, measured by how far he moves and how far he turns his
+  // head together. So one turn of the wheel never throws him forward or swings his gaze round, anywhere in the cave. Far behind, he hurries
+  const toLamp = (dep) => smooth((dep - LAMP_D + 15.5) / 6); // once the last rishi is behind him he looks to the lamp, and keeps looking at it
+  const way = (q) => { // the path of "render" without its breathing: where he is, and which way he looks
+    const go = clamp(q / .82), d = start - walked(line.total * (1 - Math.pow(1 - go, 1.1))) - lampZ, T1 = line.total * (1 - Math.pow(1 - go, 1.1)), here = smooth((q - .745) / .11), turn = -smooth((q - .76) / .2) * .95, z = lampZ + Math.cos(turn) * d, dep = -z, az = z - 4.5;
+    let x = mix(dep > 0 ? bend(Math.min(dep, LAMP_D)) : 0, lampX + Math.sin(turn) * d, here), zz = z, lx = mix(az < 0 ? bend(Math.min(-az, LAMP_D)) : 0, lampX, Math.max(here, toLamp(dep))), lz = mix(az, lampZ, here); const seen = [];
+    for (const [i, o] of seats7.entries()) { const a = visitOf(T1, i) * (1 - here); if (a < .002) continue; const f = framing(i, T1), k = smooth(a); seen.push([o, f, k]); x += (o.x + o.sx * f.D + o.cx * f.x - x) * k * .97; zz += (o.z + o.cx * f.D - o.sx * f.x - zz) * k * .97; }
+    for (const [at, X, , Z, k] of sights) { const w = Math.exp(-Math.pow((dep - at + 3.3) / 1.75, 2)) * (tall ? k > .8 ? 1 : k > .5 ? .94 : .8 : k) * (1 - here); lx += (X - lx) * w; lz += (Z - lz) * w; }
+    for (const [o, f, k] of seen) { lx += (o.x + o.cx * f.x - lx) * k; lz += (o.z - o.sx * f.x - lz) * k; }
+    return [x, zz, Math.atan2(lx - x, zz - lz)];
+  };
+  const PACES = 1800; let effort = null, effortOf = "", at = 0, speed = 0; // effort[i]: seconds of easy walking from the start to scroll i / PACES
+  const spent = (p) => { const e = clamp(p) * PACES, i = Math.min(PACES - 1, Math.floor(e)); return mix(effort[i], effort[i + 1], e - i); };
+  const stride = (p, dt) => {
+    line = timeline(start, start - lampZ - (tall ? 3.9 : 3.2)); const key = start + "/" + tall;
+    if (key !== effortOf) { effortOf = key; effort = new Float32Array(PACES + 1); let a = way(0); for (let i = 1; i <= PACES; i++) { const b = way(i / PACES), t = Math.abs(Math.atan2(Math.sin(b[2] - a[2]), Math.cos(b[2] - a[2]))); effort[i] = effort[i - 1] + Math.hypot(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3.1, t / .85) + 8 / PACES; a = b; } at = spent(q === null ? p : q); speed = 0; }
+    const goal = spent(p); for (let left = dt; left > 1e-4; left -= .02) { const h = Math.min(left, .02), gap = goal - at, want = Math.sign(gap) * Math.min(Math.abs(gap) * 3.2, 1 + 1.3 * Math.max(0, Math.abs(gap) - .5)); speed += (want - speed) * (1 - Math.exp(-h * 13)); at += speed * h; if ((goal - at) * gap < 0) { at = goal; speed = 0; } }
+    let lo = 0, hi = PACES; while (hi - lo > 1) { const m = lo + hi >> 1; if (effort[m] <= at) lo = m; else hi = m; } return (lo + clamp((at - effort[lo]) / (effort[lo + 1] - effort[lo]))) / PACES;
+  };
   const after = [], POSES = { // [way round the lamp, distance, height of the eye, height it looks at, lamp moved across, lamp moved down]
     wide: [[-1.3, 2.75, 2.3, 1.95, .3, .06], [-1.95, 2.5, 3.1, 3.25, 0, .3], [-2.5, 4.3, 2.2, 1.7, 0, -.185]],
     tall: [[-1.3, 2.75, 2.7, 2.9, 0, .41], [-1.95, 2.5, 3.1, 3.4, 0, .3], [-2.5, 3.9, 2.15, 1.7, 0, -.225]],
@@ -1550,12 +1444,12 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   };
   const sizeAll = () => {
     gl.setPixelRatio(dpr); gl.setSize(W, H, false); const w = Math.round(W * dpr), h = Math.round(H * dpr); full.setSize(w, h); res.value.set(w, h); field.setSize(w, h); seen.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); { const k = small ? .4 : .6; flipped.setSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))); }
-    [b1, b2].forEach((r) => r.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2))); [c1, c2].forEach((r) => r.setSize(Math.max(1, w >> 4), Math.max(1, h >> 4))); px.value = h * .03;
+    [b1, b2].forEach((r) => r.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2))); [c1, c2].forEach((r) => r.setSize(Math.max(1, w >> 4), Math.max(1, h >> 4))); if (woodland) [r1, r2].forEach((r) => r.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2))); px.value = h * .03;
   };
   const eyeAt = (z) => { let s = 0; for (let k = -2; k <= 2; k++) { const zz = z + k * .5; s += ground(zz < 0 ? bend(-zz) : 0, zz); } return Math.max(.05, s / 5); };
   const place = (mesh, i, s) => { dummy.scale.setScalar(s); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); };
   const api = {
-    lost: false,
+    lost: false, forest: !!woodland,
     async carve(stone) { // nearest first; a phone only fetches what it is about to reach
       for (const left = [...reliefs]; left.length && !api.lost;) { const here = -(api.now ? api.now.z : 0), far = (r) => Math.abs(r.o.d - here - 4), r = left.sort((a, b) => far(a) - far(b))[0]; if (small && far(r) > 22) { await new Promise((ok) => setTimeout(ok, 300)); continue; } left.shift(); try { await carveOne(r, await stone(r.o.k)); } catch (e) { console.info("carving", e && e.message); } await pause(); }
     },
@@ -1567,7 +1461,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
     point(x, y) { mx = x; my = y; },
     render(p, t, ease, rooms, rest, intro = 1) { // intro: how far the walk through the forest has come, before any scrolling // rooms: how far the visitor has come into the questions, the palm leaves and the farewell
       const dt = Math.min(.1, (t - last) / 1000) || 0; last = t; const s = t / 1000; time.value = s % 4000; fallT.value = time.value * PACE.falls; calmT.value = time.value * PACE.stream; dripT.value = time.value * PACE.drips;
-      q = q === null ? p : q + (p - q) * (1 - Math.exp(-dt * 4.2)); // a body has weight: it takes a moment to start and to stop
+      q = stride(p, dt); // a body has weight: it takes a moment to start and to stop
       sx += (mx - sx) * (1 - Math.exp(-dt * 3)); sy += (my - sy) * (1 - Math.exp(-dt * 3));
       const near = tall ? 3.9 : 3.2, go = clamp(q / .82), line = timeline(start, start - lampZ - near), steps = line.total * (1 - Math.pow(1 - go, 1.1)), U = walked(steps) - start, u0 = -U, d = u0 - lampZ; // the step slows to a halt before each rishi, and only slowly takes up again
      
@@ -1577,7 +1471,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       const walkY = eyeAt(z) + 1.6 - stoop - Math.pow(Math.abs(Math.cos(step)), 1.6) * .046 * (1 - here) + Math.sin(s * 1.25) * .007 + noise(s * .4, 3, 1) * .016 * inside;
       cam.position.set(mix(c + Math.sin(step) * .042 + noise(s * .33, 7, 2) * .03 * inside + noise(dep * .22, 4, 9) * .25 * inside, lampX + Math.sin(turn) * d, here) + sx * .2, mix(walkY, 2.05, here) - sy * .12, z);
       const az = z - 4.5, ac = az < 0 ? bend(Math.min(-az, LAMP_D)) : 0;
-      look.set(mix(ac, lampX, Math.max(here, smooth((dep - LAMP_D + 12) / 6))) + sx * .25, mix(1.75 + .75 * smooth((z - 1) / 8), LY + 1.12, here) - sy * .1, mix(az, lampZ, here));
+      look.set(mix(ac, lampX, Math.max(here, toLamp(dep))) + sx * .25, mix(1.75 + .75 * smooth((z - 1) / 8), LY + 1.12, here) - sy * .1, mix(az, lampZ, here));
       // The eye goes where a walker's would: along the ground in low places, aside to the water as it is passed, never quite still
       look.y -= stoop * 1.1; look.x += (noise(s * .21, 1, 5) * .3 + noise(dep * .35, 8, 2) * .5) * inside; look.y += (noise(s * .26, 6, 3) * .16 - .12) * inside;
       // At each rishi the visitor leaves the path, goes up to the stone and stands before it, then steps back and walks on
@@ -1605,8 +1499,8 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
 
       // Eyes adjust: bright mist outside, deep dark within, gold at the lamp
       const dark = smooth((dep + 9) / 8), gold = smooth((dep - LAMP_D + 25) / 22);
-      const woods = smooth((cam.position.z - 13) / 10); /* by where the eye really is: in the walk through the forest it runs ahead of the scroll */ air.copy(airOut).lerp(airWood, woods).lerp(airIn, dark).lerp(airLamp, gold); scene.fog.color.copy(air); scene.fog.density = mix(mix(mix(.03, .03, woods), .055, dark), .022, gold); woodSun.intensity = 3 * woods; eyeW.value.copy(cam.position);
-      gl.toneMappingExposure = mix(mix(1.15 + .25 * woods, 1.64, dark), 1.2, gold) * (1 + .3 * seeing * dark * (1 - here)); sky.intensity = 1.9 * (1 + 1.8 * seeing * dark) * (1 - .3 * woods); sky.color.copy(skyDay).lerp(skyWood, woods); sky.groundColor.copy(gndDay).lerp(gndWood, woods); // under the trees the light comes down green-gold
+      const woods = smooth((cam.position.z - 13) / 10); /* by where the eye really is: in the walk through the forest it runs ahead of the scroll */ air.copy(airOut).lerp(airWood, woods).lerp(airIn, dark).lerp(airLamp, gold); scene.fog.color.copy(air); scene.fog.density = mix(mix(mix(.03, .026, woods), .055, dark), .022, gold); woodSun.intensity = 3 * woods; if (woodland) { woodland.sunK.value = woods; woodland.eyeW.value.copy(cam.position); if (intro < 1 && woodland.beasts) woodland.beasts.live(s, dt, cam.position, tick = Math.min(intro * 16, intro ? tick + dt * 1.7 : 0)); } // hurried on, the animals run faster, but not absurdly
+      gl.toneMappingExposure = mix(mix(1.15 + .4 * woods, 1.64, dark), 1.2, gold) * (1 + .3 * seeing * dark * (1 - here)); sky.intensity = 1.9 * (1 + 1.8 * seeing * dark) * (1 - .3 * woods); sky.color.copy(skyDay).lerp(skyWood, woods); sky.groundColor.copy(gndDay).lerp(gndWood, woods); // under the trees the light comes down green-gold
       const fl = .5 * Math.sin(s * 7.7) + .3 * Math.sin(s * 17.3) + .2 * Math.sin(s * 29);
       lampLight.intensity = 50 * (1 + .06 * fl);
       // every torch burns from the first step to the last; those round the far bends, out of sight, lend their lamp to nearer ones
@@ -1651,12 +1545,13 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       for (const q of strips) { let a = 0, b = q.zs.length - 1; while (a < b && q.zs[a] > back) a++; while (b > a && q.zs[b] < ahead) b--; a = Math.max(0, a - 1); b = Math.min(q.zs.length - 1, b + 1); q.g.setDrawRange(a * q.row, (b - a) * q.row); }
       for (const [o, lo, hi] of stretches) o.visible = lo < back && hi > ahead;
       if (intro < 1) sharp = sharp || dpr; else if (sharp > dpr) { dpr = Math.min(sharp, dpr / .8); slow = 0; sharp = 0; sizeAll(); } else sharp = 0; // the woods are heavier than the cave: a device that had to lower its sharpness there may try again
-      if (intro >= 1) for (const o of wood) o.visible = false; else for (const o of wood) if (!stretched.has(o)) o.visible = true;
+      if (intro >= 1) for (const o of wood) o.visible = false; else if (packed) for (const o of wood) if (!stretched.has(o)) o.visible = true; packed = intro >= 1;
       const tri = () => { triangles += gl.info.render.triangles; calls += gl.info.render.calls; }; let triangles = 0, calls = 0;
       torrent.visible = z > 1.5; let wetNow = false; for (const o of springs) { const v = o.d > dep - (here > .5 ? 7 : 1.5) && o.d < dep + SIGHT; o.m.visible = o.body.visible = o.likeness.visible = v; if (v) { wetNow = true; o.body.rotation.y = Math.atan2(cam.position.x - o.body.position.x, cam.position.z - o.body.position.z); } o.body.visible = false; }
       if (!among) { drawMirror(ox, oy); tri(); } /* deep among the trees there is no water to mirror anything */ for (const o of springs) { o.body.visible = o.m.visible; o.likeness.visible = false; }
       cam.layers.set(0); gl.setRenderTarget(full); gl.render(scene, cam); tri(); // solid things
       shrink(full, seen, 0); // what the water bends
+      const shafts = woodland && intro < 1 && woods > .01; finish.uniforms.rk.value = shafts ? 1 : 0; if (shafts) { woodland.aim(cam, full); run(rays, r1); soften(r1, r2); } // sun in the mist between the trees
       if (wetNow) { haze.value = scene.fog.density; pj.value = cam.projectionMatrix.elements[5]; gl.setRenderTarget(field); gl.render(drops, cam); tri(); }
       cam.layers.set(1); cam.layers.enable(2); scene.background = null; gl.autoClear = false; gl.setRenderTarget(full); gl.render(scene, cam); tri(); scene.background = air; gl.autoClear = true; // falls, water, spray, fire
       api.stats = { triangles, calls, dpr }; api.now = { z, step, soaked: soaked.value, here };
@@ -1669,7 +1564,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   };
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); api.lost = true; });
   scene.updateMatrixWorld(true);
-  scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry || strips.some((q) => q.g === o.geometry) || !o.geometry.attributes.position || (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) < 5000) return; const b = new T.Box3().setFromObject(o); stretches.push([o, b.min.z, b.max.z]); });
+  scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || woodland && woodland.beasts && woodland.beasts.things.includes(o) || o.geometry.isInstancedBufferGeometry || strips.some((q) => q.g === o.geometry) || !o.geometry.attributes.position || (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) < 5000) return; const b = new T.Box3().setFromObject(o); stretches.push([o, b.min.z, b.max.z]); });
   const stretched = new Set(stretches.map((q) => q[0]));
   // Prepare every shader in the background, so the page never stalls when the cave appears
   try { gl.setRenderTarget(full); await gl.compileAsync(scene, cam); await gl.compileAsync(drops, cam); } catch (e) { /* they are prepared at first sight instead */ } gl.setRenderTarget(null);
