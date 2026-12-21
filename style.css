@@ -33,6 +33,7 @@ a{color:inherit}
 .path .walk{height:1850vh}
 .path .stage{position:sticky;top:0;height:100vh;height:100svh}
 canvas{position:absolute;inset:0;width:100%;height:100%}
+.path .stage::before{background-image:url(img/forest.webp);background-position:50% 50%} /* where the walk can be played, the page opens on its first sight: the forest, never the cave */
 .deep-view{position:fixed;z-index:-1;height:100vh;height:100lvh}
 .deep .stage::before{opacity:0}
 .deep .hero,.deep .shade{will-change:opacity,transform} /* their layers are ready before the first scroll, so it starts without a stall */
@@ -90,6 +91,7 @@ footer a{display:inline-block;padding:.35rem 0}
   .hero p{max-width:31rem;margin:.9rem 0 1.4rem;font-size:1.0625rem;line-height:1.65}
   .shade,.stage::after{background:linear-gradient(rgba(5,7,11,.88),rgba(5,7,11,.7) 42%,rgba(5,7,11,0) 66%)}
   .stage::before{background-image:url(img/cave-tall.webp);background-position:50% 100%}
+  .path .stage::before{background-image:url(img/forest-tall.webp);background-position:50% 50%}
 }
 @media(max-width:760px){
   .path .walk{height:1500vh}
