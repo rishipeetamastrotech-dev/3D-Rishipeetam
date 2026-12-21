@@ -494,8 +494,8 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
           float d=vI.x; if(d<-.04) discard;
           vec3 toEye=cameraPosition-vW; float dist=length(toEye); vec3 v=toEye/dist;
           // the big fall beats on the pool in a line; the inner falls beat on a point
-          float q=vW.z-2.45, side=smoothstep(6.,4.,abs(vW.x)), k=exp(-abs(q)*.62)*side, wob=vn(vec2(vW.x*1.3,t*1.7));
-          vec2 g=vec2(wob-.5,sign(q)*cos(abs(q)*6.5-t*7.+wob*5.+vW.x*.7))*.2*k; float turb=k*1.05;
+          float q=vW.z-3.5, side=smoothstep(6.5,4.5,abs(vW.x)), k=exp(-abs(q)*.62)*side, wob=vn(vec2(vW.x*1.3,t*1.7));
+          vec2 g=vec2(wob-.5,sign(q)*cos(abs(q)*6.5-t*7.+wob*5.+vW.x*.7))*.2*k; float turb=k*.56;
           for(int i=0;i<3;i++){ vec2 e=vW.xz-fl[i]; float l=length(e)+.001; g+=e/l*cos(l*12.-t*8.5+vn(e*3.)*2.)*.26*exp(-l*.85); turb=max(turb,exp(-l*l*.95)); }
           // current: three sizes of ripple carried toward the mouth, quicker over the shallows
           vec2 s=vec2(vI.z,vW.z); vec3 a=wv(vec2(s.x*.31,s.y*.2-t*.09)), b=wv(vec2(s.x*.83+.3,s.y*.5-t*.3)), c=wv(vec2(s.x*2.1+a.x*.1,s.y*1.35-t*.95));
@@ -671,14 +671,26 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     springs.push({ m, body, likeness, d: -z });
   };
   {
-    // At the mouth: two heavy falls break on ledges either side; a thin veil crosses the way in
-    const L = [ledge(-3.6, 4.5, 1.15, 1.35, 81), ledge(-4.7, 2.5, 1.2, 1.15, 95), ledge(-3.75, .45, 1.75, 1.05, 87), ledge(-2.65, .1, 2.35, .62, 99)], R = [ledge(3.9, 3.7, 1.05, 1.3, 84), ledge(4.9, 2, 1.3, 1.1, 92), ledge(3.75, .4, 1.8, 1, 89), ledge(2.75, .05, 2.5, .58, 97)];
-    stream({ id: 0, a: [-4.1, 12.6, 1.7], b: [-2.95, 12.6, 1.8], fan: .42, v: [0, .12], out: [.15, 1], rocks: L, cols: 46, seed: 1.3, flux: 1, order: 3 });
-    stream({ id: 0, a: [-3.95, 12.6, 1.98], b: [-3.2, 12.6, 2.06], fan: .8, v: [.05, .2], out: [.2, 1], rocks: L, cols: 34, seed: 3.1, flux: .62, order: 5 });
-    stream({ id: 0, a: [3.25, 12.6, 1.8], b: [4.45, 12.6, 1.7], fan: .42, v: [0, .12], out: [-.15, 1], rocks: R, cols: 46, seed: 5.2, flux: 1, order: 3 });
-    stream({ id: 0, a: [3.45, 12.6, 2.06], b: [4.2, 12.6, 2], fan: .8, v: [-.05, .2], out: [-.2, 1], rocks: R, cols: 34, seed: 7.4, flux: .62, order: 5 });
-    [[L, .25], [R, -.25]].forEach(([K, turn], k) => K.forEach((q, i) => { if (i < 3) spill(q, K.slice(i + 1), 0, turn, 31 + k * 9 + i * 2.7); }));
-    stream({ id: 0, a: [-2.2, 12.6, 1.95], b: [2.3, 12.6, 1.95], v: [0, .1], out: [0, 1], rocks: [], cols: 30, seed: 9.6, flux: .1, order: 4 });
+    // At the mouth: one great curtain of water, heavy at both sides and thin before the way in, so that the torches glow through it
+    [[-4.5, .1, 5.3, 1, 81], [-3.3, .02, 5, .48, 95], [-2.6, 0, 4.3, .34, 99], [2.8, .02, 4.4, .48, 97], [3.6, -.04, 5.3, .34, 89], [4.7, .12, 5.9, 1.05, 84], [6.3, .2, 5, 1.1, 92], [-6.2, .2, 4.8, 1.1, 87]].forEach((q) => ledge(...q, 1));
+    stream({ id: 0, a: [-4.6, 12.6, 3.3], b: [4.6, 12.6, 3.3], fan: 1.6, v: [0, .1], out: [0, 1], rocks: [], cols: 60, seed: 9.6, flux: .19, order: 4 });
+    for (let i = 0; i < 90; i++) { const e = i % 3 ? (i % 2 ? 1 : -1) * rnd(2.4, 5.8) : rnd(-2.4, 2.4); lands.push([e, 3.4 + rnd(-.5, .7), 1, 0]); hits.push([e, .04, 3.5 + rnd(-.4, .6), rnd(-.3, .3), .9, rnd(0, .5), i % 3 ? rnd(4, 7) : 3.2]); }
+    for (const [i, z] of (small ? [4.1, 3.2] : [4.2, 3.6, 3]).entries()) on(new T.Mesh(new T.PlaneGeometry(20, 19.1).translate(0, 9.45, z), new T.ShaderMaterial({ uniforms: { t: fallT, ...lightU, k: { value: i } }, transparent: true, depthWrite: false, side: T.DoubleSide,
+      vertexShader: "varying vec3 w; void main(){ w=position; w.z-=.006*w.x*w.x; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }",
+      fragmentShader: `uniform float t,k; varying vec3 w; ${N2} ${AIR}
+        float lace(vec2 p,float e){ return pow(1.-abs(vn(p)*2.-1.),e); } // thin bright lines that part and meet again, as falling water does
+        void main(){ float fall=19.-w.y, g=sqrt(fall+1.)*3.2, go=t*(4.9+k*.35), d=g-go, s=k*17.3; vec3 eye=cameraPosition-w; float dist=length(eye);
+          float a=w.x/(1.+.036*max(0.,fall-6.2)); a+=(vn(vec2(a*1.1+s,d*.45))-.5)*.2+(vn(vec2(a*3.7+s,d*1.1))-.5)*.09;
+          float m=abs(a), side=smoothstep(1.3,2.2,m)*smoothstep(4.5,3.2,m+(vn(vec2(a*3.,d*.8+s))-.5)*.8), col=vn(vec2(a*3.1+s,g*.12))*.55+vn(vec2(a*9.1+s,g*.25))*.45;
+          float thin=max(smoothstep(.52,.78,col),smoothstep(.7,.86,vn(vec2(a*5.3+s*1.7,g*.1)))*.7)*smoothstep(3.4,2.6,m), body=max(side*smoothstep(.12,.8,col)*1.05,thin*.72), surge=.3+1.15*vn(vec2(a*2.1+s,d*1.5))*(.45+.95*vn(vec2(a*6.3+s,d*3.6)));
+          a+=(vn(vec2(a*7.+s,d*3.4))-.5)*.075+(vn(vec2(a*19.+s,d*9.))-.5)*.026; // every strand wanders, meets its neighbour and parts again
+          float near=smoothstep(9.,3.,dist), l1=lace(vec2(a*7.+s,d*1.5),10.), l2=lace(vec2(a*15.+s,d*2.7+3.),8.), l3=lace(vec2(a*33.+s,d*5.),6.), l4=lace(vec2(a*70.+s,d*9.),4.)*mix(.55,1.,near);
+          float grain=mix(.12+1.75*vn(vec2(a*38.+s,d*11.))*(.35+1.2*vn(vec2(a*85.,d*31.+s))),.1+1.7*vn(vec2(a*70.+s,d*26.))*(.4+vn(vec2(a*150.,d*60.+s))),near), net=(l1*.6*(1.-.85*near)+l2*.72*(1.-.5*near)+l3*.74+l4*.5)*grain, core=smoothstep(.5,1.05,vn(vec2(a*9.+s,d*3.2))*surge*1.3+l2*.18)*body;
+          float o=body*surge*(net*.95+.02)+core*(.2+.3*l3+.2*l4)*grain;
+          vec2 q=vec2(w.x*30.+s,d*26.); o+=step(.93,h21(floor(q)))*smoothstep(.45,.1,length(fract(q)-.5))*(.1+.6*body)*smoothstep(1.,6.,fall); // loose drops between the strands
+          float foot=smoothstep(1.25,0.,w.y+(vn(vec2(w.x*1.3,t*.9+s))-.5)*1.1)*smoothstep(7.2,5.,abs(w.x)); o=mix(o,o*.7+.12,foot*.7);
+          vec3 L=airLight(w); vec3 c=dot(L,vec3(.35,.5,.15))*mix(vec3(.36,.54,.78),vec3(.9,1.03,1.18),clamp(net*.75+core*.5,0.,1.)); vec3 fire=vec3(0.); for(int i=0;i<${LIT};i++){ vec3 e=lp[i]-w; fire+=lc[i]/(1.5+dot(e,e)); } c+=fire*vec3(1.,.8,.6)*.12;
+          gl_FragColor=vec4(c*vec3(1.02,1.18,1.36),clamp(o*.92,0.,.9)*smoothstep(.4,3.2,dist)*smoothstep(0.,5.,fall)); }` })), 1, 3 + i);
     // Inside: water breaks from the dark of the roof, falls on a shelf of rock, leaves its lip and falls again
     for (const [i, f] of FALLS.entries()) {
       const s = i ? 1 : -1, K = [ledge(f.x + s * .1, i ? 2.55 : 2.2, f.z - .42, .78, 141 + i * 3), ledge(f.x + s * .22, i ? .85 : .62, f.z + .1, .92, 101 + i * 7), ledge(f.x + s * .75, .3, f.z + .62, .55, 119 + i), ledge(f.x - s * .62, .12, f.z + .72, .42, 123 + i)];
@@ -1402,7 +1414,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       near2.forEach((n) => { n.of.lamp.intensity *= 1 - n.w; });
       lampPos.value[LIT - 1].copy(lampLight.position); lampCol.value[LIT - 1].set(1, .62, .3).multiplyScalar(lampLight.intensity * .035);
       // Walking through the fall soaks the view; it dries over the next few steps
-      const under2 = Math.exp(-Math.pow((z - 2.3) / .75, 2)) * smooth(Math.abs(z - wasZ) / Math.max(dt, .004) / .5); wasZ = z; soaked.value = Math.max(under2, soaked.value * Math.exp(-dt / 3.2)); shape.value = W / H;
+      const under2 = Math.exp(-Math.pow((z - 3.6) / .8, 2)) * smooth(Math.abs(z - wasZ) / Math.max(dt, .004) / .5); wasZ = z; soaked.value = Math.max(under2, soaked.value * Math.exp(-dt / 3.2)); shape.value = W / H;
 
       const back = z + mix(9, 48, on2), ahead = z - (z > 2 ? 50 : SIGHT);
       for (const q of strips) { let a = 0, b = q.zs.length - 1; while (a < b && q.zs[a] > back) a++; while (b > a && q.zs[b] < ahead) b--; a = Math.max(0, a - 1); b = Math.min(q.zs.length - 1, b + 1); q.g.setDrawRange(a * q.row, (b - a) * q.row); }
