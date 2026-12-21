@@ -42,13 +42,14 @@
     queued = false;
     if (cave && cave.lost) endCave();
     if (!cave) return;
-    const p = progress(), c = Math.min(1, p * 5), dt = Math.min(.1, (t - (lastT || t)) / 1000); lastT = t;
+    const p = progress(), c = Math.min(1, p * 9), dt = Math.min(.1, (t - (lastT || t)) / 1000); lastT = t;
     if (intro < 1 && !hurry && warm < 8 && t - (born || (born = t)) < 2500) warm = dt > 0 && dt < .04 ? warm + 1 : 0; // it sets out once the pictures have reached the graphics card and frames come evenly
     else if (intro < 1) intro = Math.min(1, intro + dt * (hurry ? Math.max(.7, (1 - intro) / .9) : 1 / INTRO)); // any scrolling hurries it to its end
-    const fade = Math.max(0, 1 - p * 10.5) * (intro < 1 ? Math.max(1 - smooth(intro * INTRO / 1.6), smooth((intro - .74) / .24)) : 1); // the words of the loading page fade as the walk sets out, and return at the falls
+    const fade = Math.max(0, 1 - p * 13) * (intro < 1 ? Math.max(1 - smooth(intro * INTRO / 1.6), smooth((intro - .74) / .24)) : 1); // the words of the loading page fade as the walk sets out, and return at the falls
     hero.style.opacity = shade.style.opacity = fade;
     hero.style.transform = fade < 1 ? `translateY(${-(1 - fade) * 40}px)` : "";
     hero.style.visibility = fade === 0 ? "hidden" : "";
+    down.classList.toggle("away", intro < 1 || p > .004);
     if (leaves && leaves.lost) endLeaves(); else if (leaves) leaves.draw(t);
     ask();
     const rest = cave.phone && p === 1 && t - moved > 500; // a phone being read, not scrolled, draws the cave half as often and stays cool
@@ -66,6 +67,23 @@
   for (const e of ["wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(e, () => { if (intro < 1) hurry = true; }, { passive: true });
   still.addEventListener("change", () => { if (still.matches) { endCave(); setPath(false); } else beginCave(); });
   if (matchMedia("(hover:hover) and (pointer:fine)").matches) addEventListener("pointermove", (e) => { if (cave) cave.point(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
+
+  // ---- The button at the falls: it walks the visitor in, through the water and up to the first rishi. Any scroll, key or touch of his own takes over ----
+  const down = document.querySelector(".down"); let stroll = 0;
+  const waiting = () => root.classList.contains("path") && !cave; // the picture of the forest is showing and the walk has not begun
+  const cue = () => { down.hidden = false; down.classList.toggle("away", waiting() || !!cave && intro < 1 || scrollY > innerHeight * .15); };
+  addEventListener("scroll", () => { if (!cave) cue(); }, { passive: true });
+  for (const e of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(e, () => { stroll = 0; }, { passive: true });
+  down.addEventListener("click", () => {
+    if (!cave) return parts[0].scrollIntoView({ behavior: still.matches ? "instant" : "smooth" });
+    const [p, seconds] = cave.firstStop(), from = scrollY, way = walk.offsetTop + p * (walk.offsetHeight - innerHeight) - from, T = Math.max(1.5, seconds * 1.15) * 1000, mine = stroll = performance.now();
+    const step = (t) => {
+      if (stroll !== mine) return; const k = Math.min(1, Math.max(0, t - mine) / T), a = .14, e = k < a ? k * k / (2 * a) : k > 1 - a ? 1 - a - (1 - k) * (1 - k) / (2 * a) : k - a / 2; // sets out and comes to rest gently, and keeps an even pace between
+      scrollTo({ top: from + way * e / (1 - a), behavior: "instant" }); if (k < 1) requestAnimationFrame(step); else stroll = 0;
+    };
+    requestAnimationFrame(step);
+  });
+  cue();
 
   // ---- Sound of the cave: silent until the visitor asks for it ----
   const soundBtn = document.querySelector(".sound");
@@ -87,12 +105,12 @@
   function endCave() {
     if (!cave) return;
     soundOn = false; soundBtn.setAttribute("aria-pressed", false); soundBtn.hidden = true; endLeaves();
-    cave.stop(); cave.canvas.remove(); shade.remove(); cave = null; root.classList.remove("deep"); hero.removeAttribute("style"); hush(); setPath(false);
+    cave.stop(); cave.canvas.remove(); shade.remove(); cave = null; root.classList.remove("deep"); hero.removeAttribute("style"); hush(); setPath(false); cue();
   }
   function endLeaves() { if (leaves) { leaves.stop(); leaves = null; root.classList.remove("leaves"); } }
   async function beginCave() {
     if (cave || loading) return;
-    if (!able()) return setPath(false);
+    if (!able()) { setPath(false); return cue(); }
     loading = true; setPath(true);
     const c = document.createElement("canvas"); c.className = "deep-view"; c.setAttribute("aria-hidden", "true");
     try {
@@ -118,7 +136,7 @@
           leaves = makeLeaves(parts[1], phone); new ResizeObserver(() => leaves && leaves.resize()).observe(parts[1]);
         }
       } catch (e) { root.classList.remove("leaves"); leaves = null; console.info("Palm leaves stay flat.", e && e.message); }
-    } catch (e) { c.remove(); cave = null; setPath(false); console.info("3D cave not available; its photograph stays.", e && e.message); }
+    } catch (e) { c.remove(); cave = null; setPath(false); cue(); console.info("3D cave not available; its photograph stays.", e && e.message); }
     loading = false;
   }
   if (document.readyState === "complete") beginCave(); else addEventListener("load", beginCave);

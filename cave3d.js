@@ -1388,7 +1388,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   // ---- The walk ----
   // The walk is measured in steps of scrolling. Between the rishis a step carries the visitor a metre along the cave. At each rishi he is given steps of
   // his own, in which the walk barely moves: he steps up to the stone, stands before it, and steps back. So the visits add to the walk, and never hurry it
-  const RISE = 4.4, LEAVE = 8.2, HOLD = 3.6, SLOW = .92, visits = seats7.map(() => 0), wide = seats7.map(() => 1);
+  const RISE = 2.2, LEAVE = 3.2, HOLD = 1, SLOW = .92, visits = seats7.map(() => 0), wide = seats7.map(() => 1);
   const visitOf = (T, k) => { const R = RISE * wide[k], L = LEAVE * wide[k], H = HOLD * wide[k] / 2; return smooth((T - visits[k] + H + R) / R) * smooth((visits[k] + H + L - T) / L); }; // stepping back is gentler than stepping up
   let line = null;
   const timeline = (from, span) => { // from: metres before the mouth where the walk begins; span: metres walked in all
@@ -1404,11 +1404,10 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
     line = { from, span, total, h, n, W }; return line;
   };
   const walked = (t) => { const e = clamp(t / line.h, 0, line.n), i = Math.min(line.n - 1, Math.floor(e)); return mix(line.W[i], line.W[i + 1], e - i); };
-  // Where each rishi's figure lies in his stone, measured from the carvings themselves (tools/carve.py makes them): across from the middle, bottom and top, in metres.
-  // Atri and Vishwamitra stand, tall and narrow: the visitor comes closer to them and, while he stays, his eye rises slowly from their feet to their faces
-  const FIG = [[0, .6, 3.22], [-.15, .6, 3.47], [0, .6, 3.12], [.025, .6, 3.41], [0, .6, 2.97], [0, .6, 3.18], [0, .6, 3.36]], STANDS = [0, 1, 0, 1, 0, 0, 0];
-  const framing = (i, T) => { const [x, bottom, top] = FIG[i]; if (!STANDS[i] || tall) return { D: tall ? 3.5 : 2.85, x, y: 1.72, ly: 2.2, lift: .8 };
-    const D = 2.1, half = D * .48, rise = smooth((T - visits[i] + HOLD * wide[i] / 2 + RISE * wide[i] * .3) / (HOLD * wide[i] + RISE * wide[i] * .3)), y = mix(bottom + half - .02, top - half + .24, rise); return { D, x, y, ly: y, lift: 1 }; };
+  // Where the visitor stands before each rishi: just so far off that the whole figure fills the screen together with the name carved under him.
+  // [distance, height of the eye over the foot of the stone], for wide screens; an upright screen shows more than that anyway
+  const VIEW = [[3.86, 1.49], [4.26, 1.775], [3.84, 1.53], [4.12, 1.73], [3.8, 1.46], [3.86, 1.54], [4.1, 1.6]];
+  const framing = (i) => tall ? { D: 3.6, y: 1.72, ly: 1.78, lift: .8 } : { D: VIEW[i][0], y: VIEW[i][1], ly: VIEW[i][1], lift: 1 };
   const sights = [...FALLS.map((f) => [-f.z, f.x, 1.75, f.z + .2, .3]), [DEN + .5, snake.x, denY + .5, snake.z, .56]]; let seeing = 0, pace = 0, lastZ = null;
   let tick = 0, packed = true, W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, wasZ = 99, sharp = 0;
   // How fast the visitor may go. The scroll says where he should be; he goes there at a walker's pace, measured by how far he moves and how far he turns his
@@ -1417,19 +1416,28 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const way = (q) => { // the path of "render" without its breathing: where he is, and which way he looks
     const go = clamp(q / .82), d = start - walked(line.total * (1 - Math.pow(1 - go, 1.1))) - lampZ, T1 = line.total * (1 - Math.pow(1 - go, 1.1)), here = smooth((q - .745) / .11), turn = -smooth((q - .76) / .2) * .95, z = lampZ + Math.cos(turn) * d, dep = -z, az = z - 4.5;
     let x = mix(dep > 0 ? bend(Math.min(dep, LAMP_D)) : 0, lampX + Math.sin(turn) * d, here), zz = z, lx = mix(az < 0 ? bend(Math.min(-az, LAMP_D)) : 0, lampX, Math.max(here, toLamp(dep))), lz = mix(az, lampZ, here); const seen = [];
-    for (const [i, o] of seats7.entries()) { const a = visitOf(T1, i) * (1 - here); if (a < .002) continue; const f = framing(i, T1), k = smooth(a); seen.push([o, f, k]); x += (o.x + o.sx * f.D + o.cx * f.x - x) * k * .97; zz += (o.z + o.cx * f.D - o.sx * f.x - zz) * k * .97; }
+    let stands = 0; for (const [i, o] of seats7.entries()) { const a = visitOf(T1, i) * (1 - here); if (a < .002) continue; stands = Math.max(stands, a); const f = framing(i), k = smooth(a); seen.push([o, k]); x += (o.x + o.sx * f.D - x) * k * .97; zz += (o.z + o.cx * f.D - zz) * k * .97; }
     for (const [at, X, , Z, k] of sights) { const w = Math.exp(-Math.pow((dep - at + 3.3) / 1.75, 2)) * (tall ? k > .8 ? 1 : k > .5 ? .94 : .8 : k) * (1 - here); lx += (X - lx) * w; lz += (Z - lz) * w; }
-    for (const [o, f, k] of seen) { lx += (o.x + o.cx * f.x - lx) * k; lz += (o.z - o.sx * f.x - lz) * k; }
-    return [x, zz, Math.atan2(lx - x, zz - lz)];
+    for (const [o, k] of seen) { lx += (o.x - lx) * k; lz += (o.z - lz) * k; }
+    return [x, zz, Math.atan2(lx - x, zz - lz), stands];
   };
+  const CAVE = .769, share = (p) => p < CAVE ? p * .82 / CAVE : .82 + (p - CAVE) * .18 / (1 - CAVE); // the first 77% of the scrolling leads through the cave, the rest round the lamp; the path itself counts them as 82 and 18
   const PACES = 1800; let effort = null, effortOf = "", at = 0, speed = 0; // effort[i]: seconds of easy walking from the start to scroll i / PACES
   const spent = (p) => { const e = clamp(p) * PACES, i = Math.min(PACES - 1, Math.floor(e)); return mix(effort[i], effort[i + 1], e - i); };
   const stride = (p, dt) => {
+    p = share(p);
     line = timeline(start, start - lampZ - (tall ? 3.9 : 3.2)); const key = start + "/" + tall;
-    if (key !== effortOf) { effortOf = key; effort = new Float32Array(PACES + 1); let a = way(0); for (let i = 1; i <= PACES; i++) { const b = way(i / PACES), t = Math.abs(Math.atan2(Math.sin(b[2] - a[2]), Math.cos(b[2] - a[2]))); effort[i] = effort[i - 1] + Math.hypot(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3.1, t / .85) + 8 / PACES; a = b; } at = spent(q === null ? p : q); speed = 0; }
-    const goal = spent(p); for (let left = dt; left > 1e-4; left -= .02) { const h = Math.min(left, .02), gap = goal - at, want = Math.sign(gap) * Math.min(Math.abs(gap) * 3.2, 1 + 1.3 * Math.max(0, Math.abs(gap) - .5)); speed += (want - speed) * (1 - Math.exp(-h * 13)); at += speed * h; if ((goal - at) * gap < 0) { at = goal; speed = 0; } }
+    if (key !== effortOf) { effortOf = key; effort = new Float32Array(PACES + 1);
+      const far = new Float32Array(PACES + 1), v2 = new Float32Array(PACES + 1).fill(1), GENTLE = 1.5; let a = way(0); // far: what each stretch asks of him; v2: how fast he may take it, squared. He slows down before he stops at a rishi, and sets out again gently
+      for (let i = 1; i <= PACES; i++) { const b = way(i / PACES), t = Math.abs(Math.atan2(Math.sin(b[2] - a[2]), Math.cos(b[2] - a[2]))); far[i] = Math.hypot(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3.1, t / .85); v2[i] = Math.min(b[3] > .985 ? .02 : 1, v2[i - 1] + 2 * GENTLE * far[i]); a = b; }
+      for (let i = PACES; i > 0; i--) v2[i - 1] = Math.min(v2[i - 1], v2[i] + 2 * GENTLE * far[i]);
+      for (let i = 1; i <= PACES; i++) effort[i] = effort[i - 1] + far[i] / Math.sqrt((v2[i - 1] + v2[i]) / 2) + 8 / PACES;
+      at = spent(q === null ? p : q); speed = 0; }
+    const goal = spent(p); for (let left = dt; left > 1e-4; left -= .02) { const h = Math.min(left, .02), gap = goal - at, want = Math.sign(gap) * Math.min(Math.abs(gap) * 3.2, 1 + .6 * Math.max(0, Math.abs(gap) - .8) + .7 * Math.max(0, Math.abs(gap) - 5)); speed += (want - speed) * (1 - Math.exp(-h * 13)); at += speed * h; if ((goal - at) * gap < 0) { at = goal; speed = 0; } }
     let lo = 0, hi = PACES; while (hi - lo > 1) { const m = lo + hi >> 1; if (effort[m] <= at) lo = m; else hi = m; } return (lo + clamp((at - effort[lo]) / (effort[lo + 1] - effort[lo]))) / PACES;
   };
+  // Where the scrolling must be for the visitor to stand before the first rishi, and how many seconds of easy walking that is from here
+  const firstStop = () => { const s = Math.pow(Math.max(0, 1 - visits[0] / line.total), 1 / 1.1), p = (1 - s) * CAVE; return [p, Math.abs(spent(share(p)) - at)]; };
   const after = [], POSES = { // [way round the lamp, distance, height of the eye, height it looks at, lamp moved across, lamp moved down]
     wide: [[-1.3, 2.75, 2.3, 1.95, .3, .06], [-1.95, 2.5, 3.1, 3.25, 0, .3], [-2.5, 4.3, 2.2, 1.7, 0, -.185]],
     tall: [[-1.3, 2.75, 2.7, 2.9, 0, .41], [-1.95, 2.5, 3.1, 3.4, 0, .3], [-2.5, 3.9, 2.15, 1.7, 0, -.225]],
@@ -1464,6 +1472,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       cam.fov = 2 * Math.atan(H / 2 / f) * 180 / Math.PI; start = tall ? 13 : 11; sizeAll();
     },
     point(x, y) { mx = x; my = y; },
+    firstStop,
     render(p, t, ease, rooms, rest, intro = 1) { // intro: how far the walk through the forest has come, before any scrolling // rooms: how far the visitor has come into the questions, the palm leaves and the farewell
       const dt = Math.min(.1, (t - last) / 1000) || 0; last = t; const s = t / 1000; time.value = s % 4000; fallT.value = time.value * PACE.falls; calmT.value = time.value * PACE.stream; dripT.value = time.value * PACE.drips;
       q = stride(p, dt); // a body has weight: it takes a moment to start and to stop
@@ -1480,10 +1489,10 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       // The eye goes where a walker's would: along the ground in low places, aside to the water as it is passed, never quite still
       look.y -= stoop * 1.1; look.x += (noise(s * .21, 1, 5) * .3 + noise(dep * .35, 8, 2) * .5) * inside; look.y += (noise(s * .26, 6, 3) * .16 - .12) * inside;
       // At each rishi the visitor leaves the path, goes up to the stone and stands before it, then steps back and walks on
-      let visit = 0; const seen7 = []; for (const [i, o] of seats7.entries()) { const a = visitOf(steps, i) * (1 - here); if (a < .002) continue; visit = a; const f = framing(i, steps), k = smooth(a); seen7.push([o, f, k]);
-        cam.position.x += (o.x + o.sx * f.D + o.cx * f.x - cam.position.x) * k * .97; cam.position.z += (o.z + o.cx * f.D - o.sx * f.x - cam.position.z) * k * .97; cam.position.y += (o.y0 + f.y - cam.position.y) * k * f.lift; }
+      let visit = 0; const seen7 = []; for (const [i, o] of seats7.entries()) { const a = visitOf(steps, i) * (1 - here); if (a < .002) continue; visit = a; const f = framing(i), k = smooth(a); seen7.push([o, f, k]);
+        cam.position.x += (o.x + o.sx * f.D - cam.position.x) * k * .97; cam.position.z += (o.z + o.cx * f.D - cam.position.z) * k * .97; cam.position.y += (o.y0 + f.y - cam.position.y) * k * f.lift; }
       for (const [at, X, Y, Z, k] of sights) { const w = Math.exp(-Math.pow((dep - at + 3.3) / 1.75, 2)) * (tall ? k > .8 ? 1 : k > .5 ? .94 : .8 : k) * (1 - here); look.x += (X - look.x) * w; look.y += (Y - look.y) * w; look.z += (Z - look.z) * w; }
-      for (const [o, f, k] of seen7) { look.x += (o.x + o.cx * f.x - look.x) * k; look.y += (o.y0 + f.ly - look.y) * k; look.z += (o.z - o.sx * f.x - look.z) * k; }
+      for (const [o, f, k] of seen7) { look.x += (o.x - look.x) * k; look.y += (o.y0 + f.ly - look.y) * k; look.z += (o.z - look.z) * k; }
       let introK = 1; if (intro < 1) { // through the forest to the falls: it ends exactly where the scrolled walk begins
         const g = intro * intro * (3 - 2 * intro), zf = mix(FZS, start, g), [fx, fy, fz] = forestEye(zf), [ax, ay, az2] = forestEye(zf - 5.5); introK = smooth((intro - .8) / .2);
         held.copy(cam.position); cam.position.set(fx + noise(s * .23, 7, 2) * .04, fy + noise(s * .31, 3, 9) * .025, fz).lerp(held, introK);
