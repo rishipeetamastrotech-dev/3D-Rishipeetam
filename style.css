@@ -7,7 +7,8 @@
 }
 *{box-sizing:border-box;margin:0}
 html{background:var(--night);color:var(--cream);font:400 1.125rem/1.75 var(--body);-webkit-text-size-adjust:100%}
-html[data-lang=te] [lang=en],html[data-lang=en] body [lang=te]{display:none}
+html body{margin:0;background:none;color:inherit;font:inherit}:root{color-scheme:dark} /* the page may be served inside a host's own frame, which paints the body white */
+html:not([data-lang=en]) body [lang=en],html[data-lang=en] body [lang=te]{display:none}
 h1,h2,h3{font-family:var(--display);font-weight:400;line-height:1.3;text-wrap:balance}
 h2{font-size:clamp(2rem,4.4vw,3.5rem);color:var(--cream)}
 a{color:inherit}
