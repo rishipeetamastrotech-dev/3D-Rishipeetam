@@ -1,5 +1,5 @@
 // Rishipeetam: the cave (guha). Needs vendor/three.min.js (window.THREE) and cave-textures.js (window.CAVE_TEX) and fire.js (window.FIRE).
-// The visitor passes under a waterfall, walks a natural cave, and reaches a lit deepam in a cavern.
+// The visitor passes under a waterfall, walks a natural cave, and reaches the Siddha in a cavern.
 // main.js loads this after the page is showing. If anything fails, the drawn corridor stays.
 window.makeCave = async (canvas, small) => {
   const T = THREE;
@@ -863,28 +863,12 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     on(m, 2, 7);
   }
 
-  // ---- The two deepams, one at each side of the flat rock ----
+  // ---- What polished metal and wet eyes reflect ----
   const env = new T.Scene(); env.background = new T.Color(0x070809);
   [[0xffb060, 7, 1.6, 6, -5, 1, 2], [0xff8030, 4, 1.2, 6, 5, 0, 1], [0xbfe0f0, 2.5, 2, 1, 0, 5, 1], [0xff9040, 2, 6, 1, 0, -3, 4], [0xffc080, 3, 1, 5, 2.4, 1, 5]].forEach(([c, k, w, h, x, y, z]) => {
     const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
   });
   const pm = new T.PMREMGenerator(gl), envMap = pm.fromScene(env, .03).texture; pm.dispose();
-  const brass = new T.MeshStandardMaterial({ color: 0xb98a3c, metalness: 1, roughness: .34, envMap, envMapIntensity: .3, side: T.DoubleSide }), wicks = { value: Array.from({ length: 5 }, () => new T.Vector3()) };
-  brass.onBeforeCompile = (m) => { // old brass: tarnished in its grooves, rubbed bright on its rims, and showing each of its five flames as a small streak
-    m.uniforms.wicks = wicks; m.uniforms.t = time;
-    m.vertexShader = m.vertexShader.replace("#include <common>", "#include <common>\nattribute float worn; varying float vWorn; varying vec3 vAt,vOut,vTo;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWorn=worn; vAt=position; vTo=cameraPosition-(modelMatrix*vec4(position,1.)).xyz; vOut=normalize(mat3(modelMatrix)*normal);");
-    m.fragmentShader = m.fragmentShader.replace("#include <common>", `#include <common>\nuniform vec3 wicks[5]; uniform float t; varying float vWorn; varying vec3 vAt,vOut,vTo; ${N2}\n float stain;`)
-      .replace("#include <map_fragment>", `vec2 sq=vec2(atan(vAt.x-wicks[0].x,vAt.z-wicks[0].z+.5)*1.2,vAt.y); stain=vn(sq*vec2(5.,9.))*.55+vn(sq*vec2(17.,31.)+3.)*.3+vn(sq*vec2(60.,90.))*.15; float old=smoothstep(.72,.2,vWorn+(stain-.5)*.7);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.2,.19,.13),old*.85); diffuseColor.rgb*=.82+.3*stain;`)
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor=roughness+old*.35+(stain-.5)*.22+(vn(vec2(sq.x*3.,sq.y*260.))-.5)*.08;")
-      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
-        reflectedLight.directSpecular*=.05; { vec3 n=normalize(vOut), e=normalize(vTo); if(dot(n,e)<0.) n=-n; vec3 w=reflect(-e,n); float rr=max(.12,roughnessFactor); vec3 g=vec3(0.);
-          for(int i=0;i<5;i++){ vec3 d=wicks[i]+vec3(0.,.1,0.)-vAt; float l=length(d); d/=l; vec3 q=w-d; q.y*=.55; float k=exp(-dot(q,q)/(rr*rr*.55)), lam=max(0.,dot(n,d));
-            float th=(1.3-vAt.y)/max(.001,wicks[i].y-vAt.y); vec2 hit=mix(vAt.xz,wicks[i].xz,th)-wicks[0].xz-vec2(0.,-.5); float open=vAt.y>1.33?1.:smoothstep(.34,.46,length(hit)); // the bowl keeps its own stem in shade
-            g+=(vec3(1.,.66,.3)*k*2.6*smoothstep(-.05,.25,dot(n,d))+vec3(1.,.6,.25)*lam*lam*.42)*open/(.35+l*l*.9); }
-          reflectedLight.directSpecular+=g*diffuseColor.rgb; }`);
-  };
-  const turned = (list, seg, round) => new T.LatheGeometry(new T.SplineCurve(list.map(([r, y]) => new T.Vector2(r, y))).getPoints(list.length * round).map((p) => (p.x = Math.max(0, p.x), p)), seg);
   const shadeUp = (g) => { // join the first and last edge so no seam shows
     g.computeVertexNormals(); const n = g.attributes.normal, rows = g.parameters.points.length, e = g.parameters.segments * rows, a = new T.Vector3(), b = new T.Vector3();
     for (let i = 0; i < rows; i++) { a.fromBufferAttribute(n, i).add(b.fromBufferAttribute(n, e + i)).normalize(); n.setXYZ(i, a.x, a.y, a.z); n.setXYZ(e + i, a.x, a.y, a.z); } return g;
@@ -892,40 +876,13 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const reshape = (g, f) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = f(Math.atan2(x, z), y, Math.hypot(x, z)); p.setX(i, x * k); p.setZ(i, z * k); } return shadeUp(g); };
   const flute = (n, dep, y0, y1) => (a, y) => y > y0 && y < y1 ? 1 + dep * (Math.abs(Math.cos(a * n / 2)) - .5) : 1;
   const LY = .62;
-  const wear = (g) => { // how far each ring stands out from its neighbours: rims are rubbed, grooves keep their dirt
-    const p = g.attributes.position, rows = g.parameters.points, R = rows.map((q) => q.x), Y = rows.map((q) => q.y), W = new Float32Array(p.count), v = R.map((x, i) => { let a = 0, b = 0; for (let j = 0; j < R.length; j++) { const k = Math.exp(-Math.pow((Y[j] - Y[i]) / .035, 2)); a += R[j] * k; b += k; } return smooth(.5 + (x - a / b) * 16); });
-    for (let i = 0; i < p.count; i++) W[i] = v[i % R.length]; g.setAttribute("worn", new T.BufferAttribute(W, 1)); return g;
-  };
-  const stem = reshape(reshape(turned([[0, 0], [.46, 0], [.46, .05], [.4, .08], [.38, .13], [.28, .17], [.25, .22], [.13, .3], [.08, .38], [.07, .44], [.13, .48], [.14, .52], [.08, .56], [.055, .62], [.055, .74], [.11, .79], [.13, .84], [.11, .89], [.055, .94], [.05, 1.06], [.1, 1.1], [.1, 1.13], [.05, 1.17], [.12, 1.23], [.1, 1.25]], small ? 48 : 80, 4), flute(16, .07, .1, .24)), flute(12, .16, .78, .9));
-  const bowl = reshape(turned([[0, 1.2], [.1, 1.21], [.25, 1.26], [.35, 1.33], [.38, 1.38], [.39, 1.4], [.37, 1.4], [.33, 1.35], [.2, 1.31], [0, 1.3]], 120, 3), (a, y, r) => 1 + .42 * Math.pow(Math.max(0, Math.cos(a * 5)), 8) * smooth((r - .2) / .17));
-  const top = shadeUp(turned([[.05, 1.28], [.06, 1.36], [.035, 1.42], [.035, 1.52], [.08, 1.57], [.09, 1.62], [.06, 1.68], [.03, 1.72], [.045, 1.76], [.03, 1.81], [.006, 1.93], [0, 1.94]], 40, 4));
-  const SIDE = .3, deepams = [-1, 1].map((q) => [lampX + q * 1.62, SIDE, lampZ + .35]); // their feet
-  [stem, bowl, top].forEach((g) => { wear(g); deepams.forEach((at) => add(g, brass, true).position.set(...at)); });
-  // In the middle a flat-topped natural rock, and beside it a smaller one for each lamp.
+  // In the middle a flat-topped natural rock: over it the Siddha sits in the air
   const plinth = lump(small ? 9 : 16, .32, .6, 70);
   { const p = plinth.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), .42 + noise(p.getX(i) * 4, 0, p.getZ(i) * 4) * .02)); weld(plinth); }
-  many(plinth, boulderMat, [{ x: lampX, y: LY - .56, z: lampZ, s: 1.35 }, ...deepams.map(([x, y, z], i) => ({ x, y: y - .415 * .74, z, s: .74, ry: 1 + i * 2.2 }))], true);
+  many(plinth, boulderMat, [{ x: lampX, y: LY - .56, z: lampZ, s: 1.35 }], true);
   many(shapes[0], boulderMat, Array.from({ length: 11 }, (_, i) => { // smaller stones packed round its foot
     const a = i / 11 * 6.283 + rnd(-.2, .2), k = rnd(1.15, 1.5), x = lampX + Math.sin(a) * k, z = lampZ + Math.cos(a) * k, s = rnd(.24, .46); return { x, y: ground(x, z) + s * .15, z, s, ry: rnd(0, 6), rx: rnd(-.3, .3) };
   }), true);
-
-  // ---- Flames of the deepams. They lean to the Siddha as he breathes in ----
-  const flames = [], lean = { value: 0 }, dim = { value: 1 };
-  for (const [x, y, z] of deepams) for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; flames.push({ x: x + Math.sin(a) * .5, y: y + 1.39, z: z + Math.cos(a) * .5, s: .25 }); wicks.value[i].set(Math.sin(a) * .5, 1.39, Math.cos(a) * .5); }
-  const fgeo = new T.InstancedBufferGeometry(), quad = new T.PlaneGeometry(1, 1); fgeo.index = quad.index; fgeo.attributes.position = quad.attributes.position;
-  const fpos = new Float32Array(flames.length * 4), fon = new Float32Array(flames.length); flames.forEach((f, i) => { fpos.set([f.x, f.y, f.z, f.s], i * 4); fon[i] = 1; });
-  const onAttr = new T.InstancedBufferAttribute(fon, 1);
-  fgeo.setAttribute("at", new T.InstancedBufferAttribute(fpos, 4)); fgeo.setAttribute("on", onAttr); fgeo.instanceCount = flames.length;
-  const fm = new T.Mesh(fgeo, new T.ShaderMaterial({ uniforms: { t: time, lean, dim }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `uniform float lean,t; attribute vec4 at; attribute float on; varying vec2 p; varying float o,ph,dist,aura; void main(){ aura=at.w>.24?.2:1.; p=position.xy*9.; o=on; ph=at.x*7.+at.z*3.1;
-      vec4 c=modelViewMatrix*vec4(at.xyz,1.); dist=-c.z; c.xy+=p*at.w+vec2(0.,at.w*.5); if(at.w>.24&&p.y>-.5) c.xyz+=mat3(viewMatrix)*vec3(sign(${lampX.toFixed(3)}-at.x)*lean*.1*pow(max(0.,p.y+.5),1.5)*(1.+.25*sin(t*19.+ph)),0.,0.); c.xyz*=1.-min(.5,.2/max(.2,dist)); gl_Position=projectionMatrix*c; }`,
-    fragmentShader: `uniform float t,dim; varying vec2 p; varying float o,ph,dist,aura; void main(){ if(o<.01) discard; float f=.5*sin(t*5.+ph)+.3*sin(t*9.7+ph*2.)+.2*sin(t*17.+ph);
-      vec2 q=p; float h=(q.y+.5)/(.96+.05*f), c=clamp(h,0.,1.); q.x+=(.035*f+.03*sin(t*1.7+ph))*c*c; float w=.155*pow(c,.42)*pow(1.-c,.78)*1.75+.012*(1.-c), x=abs(q.x)/max(w,.004), in1=step(0.,h)*step(h,1.);
-      float body=smoothstep(1.,.55,x)*in1*smoothstep(1.,.86,h), heart=smoothstep(.85,.0,x)*smoothstep(.1,.42,h)*smoothstep(1.,.62,h), foot=smoothstep(1.1,.6,x)*smoothstep(.26,.02,h)*in1, dusk=smoothstep(.6,.0,length(vec2(q.x*9.,(h-.13)*5.)));
-      vec3 col=mix(vec3(1.5,.62,.12),vec3(1.35,.34,.05),smoothstep(.35,1.,h))*body*(1.-.72*dusk)*smoothstep(.0,.2,h)+vec3(1.5,1.12,.5)*heart*1.25*(1.-.6*dusk)+vec3(.05,.16,.55)*foot*.5;
-      float wick=smoothstep(.03,.012,abs(q.x))*smoothstep(-.06,-.02,h)*smoothstep(.16,.12,h); col=mix(col,vec3(1.6,.36,.05)*smoothstep(.06,.15,h),wick*.85);
-      float r=length(p)/4.5, e=max(0.,1.-r); col+=vec3(1.,.46,.13)*(pow(e,6.)*.3+e*e*.03)*aura*mix(smoothstep(-.95,.3,p.y),1.,step(aura,.5))*(1.+.08*f)*o*smoothstep(0.,1.,dist); gl_FragColor=vec4(col*o*dim,1.); }` }));
-  on(fm, 1, 8);
 
   // ---- Creatures ----
   const merge = (list) => {
@@ -979,7 +936,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       .replace("#include <emissivemap_fragment>", "float lick=.75+.5*vn(vec2(t*7.,vI*3.7)); totalEmissiveRadiance+=vec3(1.,.36,.07)*lick*(smoothstep(.47,.6,up)*.3*wear+step(dot(diffuseColor.rgb,vec3(1.)),.1)*smoothstep(.45,.6,up)*pow(wear,3.)*3.);"); };
   many(torchGeo, bronze, torches).receiveShadow = false;
   {
-    const g = new T.InstancedBufferGeometry(); g.index = quad.index; g.attributes.position = quad.attributes.position;
+    const quad = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry(); g.index = quad.index; g.attributes.position = quad.attributes.position;
     g.setAttribute("at", new T.InstancedBufferAttribute(new Float32Array(torches.flatMap((o) => [o.fx, o.fy, o.fz, o.i * 3.7])), 4)); g.instanceCount = torches.length;
     const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { t: time, F: { value: fire } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       vertexShader: "attribute vec4 at; varying vec2 p; varying float ph,dist; void main(){ p=position.xy*4.4; ph=at.w; vec4 c=modelViewMatrix*vec4(at.xyz,1.); dist=-c.z; c.xy+=p*.62+vec2(0.,.12); c.xyz*=1.-min(.25,.2/max(.3,dist)); gl_Position=projectionMatrix*c; vec4 e=projectionMatrix*vec4(c.xy,c.z+min(.7,.35*dist),1.); gl_Position.z=e.z/e.w*gl_Position.w; }",
@@ -1022,8 +979,8 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
     m.customProgramCacheKey = () => "flap" + speed; return m;
   };
   const away = (n) => Array.from({ length: n }, () => ({ x: 0, y: -9, z: 0 }));
-  const BATS = small ? 14 : 22, bats = many(batGeo, flap(17), away(BATS)), moths = many(batGeo, flap(31, 0x6b5638), away(6));
-  bats.receiveShadow = moths.receiveShadow = false; // they move, the stored shadows do not
+  const BATS = small ? 14 : 22, bats = many(batGeo, flap(17), away(BATS));
+  bats.receiveShadow = false; // they move, the stored shadows do not
   const fly = Array.from({ length: BATS }, (_, i) => ({ a: rnd(0, 6.3), r: rnd(1.6, 4.6), h: rnd(4.5, 5.6), v: rnd(.5, .9) * (i % 2 ? 1 : -1), o: rnd(0, 1.3), x: rnd(-1.1, 1.1), y: rnd(-.35, .9), home: i < 6 }));
   // Roosting bats
   const roost = []; for (let i = 0; i < 26; i++) { const w = wall([13.5, 33.5, 43, 62.5][i % 4] + rnd(-.5, .5), Math.PI / 2 + [.35, -.4, .5, -.3][i % 4] + rnd(-.13, .13)); roost.push({ x: w.x, y: w.y - .02, z: w.z, s: rnd(.8, 1.15), ry: rnd(0, 6) }); }
@@ -1339,12 +1296,12 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   cloud(pts(small ? 190 : 480, (i, a, b, p) => { const z = -rnd(3, LAMP_D + 7); p.set([bend(-z) + rnd(-3, 3), rnd(.2, 4), z], i * 3); a.set([rnd(0, 6), rnd(.5, 1), rnd(.3, 1), 0], i * 4); }),
     "uniform float t,px; attribute vec4 a,b; varying float o; void main(){ vec3 q=position+vec3(sin(t*.2+a.x*3.)*.25,sin(t*.16+a.x*5.)*.2,0.); vec4 c=modelViewMatrix*vec4(q,1.); o=smoothstep(.4,1.8,-c.z)*smoothstep(9.,3.,-c.z); gl_PointSize=px*a.z*.7/-c.z; gl_Position=projectionMatrix*c; }",
     "varying float o; void main(){ gl_FragColor=vec4(vec3(1.,.72,.42)*smoothstep(.5,0.,length(gl_PointCoord-.5))*o*.28,1.); }", true);
-  // Sparks that leave the deepam's flames and drift up through the dark, behind the visitors' questions
-  const drift = { value: 0 }, sway = { value: new T.Vector3() }, embers = cloud(pts(small ? 90 : 210, (i, a, b, p) => { const f = flames[i % flames.length]; p.set([f.x, f.y + .12, f.z], i * 3); a.set([rnd(0, 1), rnd(7, 15), rnd(.45, 1), rnd(0, 6.283)], i * 4); b.set([rnd(-1, 1), rnd(.75, 1.35), rnd(-1, 1), rnd()], i * 4); }),
+  // Motes of light that go on leaving the palm leaves once they have formed, and drift up through the dark behind the visitors' questions
+  const drift = { value: 0 }, sway = { value: new T.Vector3() }, embers = cloud(pts(small ? 90 : 210, (i, a, b, p) => { p.set([lampX + rnd(-.52, .52), LY + .24, lampZ + .02 + rnd(-.16, .16)], i * 3); a.set([rnd(0, 1), rnd(7, 15), rnd(.45, 1), rnd(0, 6.283)], i * 4); b.set([rnd(-1, 1), rnd(.75, 1.35), rnd(-1, 1), rnd()], i * 4); }),
     `uniform float t,px,drift; uniform vec3 sway; attribute vec4 a,b; varying float o,k,big; void main(){ k=fract(t/a.y+a.x); float s=k*a.y, w=smoothstep(0.,.35,k);
       vec3 q=position+vec3(b.x,0.,b.z)*(.05+k*1.25)*(.4+w)+sway*(k*k*.7+k*.5)*b.y; q.y+=(1.-exp(-k*2.3))*2.75*b.y; q+=vec3(sin(s*1.1+a.w),sin(s*.7+a.w*2.)*.6,cos(s*.9+a.w*1.7))*.16*w+vec3(sin(s*2.9+a.w*3.),0.,cos(s*2.3+a.w))*.045*w;
       vec4 c=modelViewMatrix*vec4(q,1.); o=drift*step(b.w,drift*1.2)*smoothstep(0.,.02,k)*pow(1.-k,1.15)*(.55+.45*sin(s*(3.+a.z*5.)+a.w*5.))*smoothstep(.3,1.,-c.z); big=smoothstep(1.7,.5,-c.z); gl_PointSize=px*a.z*(1.5+big*2.)/max(.4,-c.z); gl_Position=projectionMatrix*c; }`,
-    "varying float o,k,big; void main(){ float r=length(gl_PointCoord-.5)*2., e=max(0.,1.-r); vec3 c=mix(vec3(1.,.62,.2),vec3(1.,.24,.04),smoothstep(.1,.8,k)); gl_FragColor=vec4(c*mix(pow(e,5.)*4.5+e*e*.22,smoothstep(1.,.75,r)*.3,big)*o,1.); }", true);
+    "varying float o,k,big; void main(){ float r=length(gl_PointCoord-.5)*2., e=max(0.,1.-r); vec3 c=mix(vec3(1.,.94,.8),vec3(1.,.72,.4),smoothstep(.1,.8,k)); gl_FragColor=vec4(c*mix(pow(e,5.)*4.5+e*e*.22,smoothstep(1.,.75,r)*.3,big)*o,1.); }", true);
   embers.material.uniforms.drift = drift; embers.material.uniforms.sway = sway;
   await pause();
   const shrine = makeShrine({ T, scene, small, time, px, O: { x: lampX, y: LY, z: lampZ }, on, envMap, N2, netOf }); // the Siddha at the end of the walk, and the book he becomes
@@ -1362,7 +1319,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); });
   sun.position.set(-9, 17, 21); sun.target.position.set(.5, 2, -2);
   gl.shadowMap.needsUpdate = true;
-  const airWood = new T.Color(0x47594b), skyDay = new T.Color(0x9fc0cc), skyWood = new T.Color(0xe6f0c4), gndDay = new T.Color(0x39402c), gndWood = new T.Color(0x45652a), airOut = new T.Color(0x33454b), airIn = new T.Color(0x020405), airLamp = new T.Color(0x0a0604), air = new T.Color();
+  const airWood = new T.Color(0x47594b), skyDay = new T.Color(0x9fc0cc), skyWood = new T.Color(0xe6f0c4), gndDay = new T.Color(0x39402c), gndWood = new T.Color(0x45652a), airOut = new T.Color(0x33454b), airIn = new T.Color(0x020405), airLamp = new T.Color(0x07080a), air = new T.Color();
   scene.fog = new T.FogExp2(0, .03); scene.background = air;
 
   // ---- Lens: glow, vignette and fine grain ----
@@ -1417,10 +1374,10 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const VIEW = [[3.86, 1.49], [4.26, 1.775], [3.84, 1.53], [4.12, 1.73], [3.8, 1.46], [3.86, 1.54], [4.1, 1.6]];
   const framing = (i) => tall ? { D: 3.6, y: 1.72, ly: 1.78, lift: .8 } : { D: VIEW[i][0], y: VIEW[i][1], ly: VIEW[i][1], lift: 1 };
   const sights = [...FALLS.map((f) => [-f.z, f.x, 1.75, f.z + .2, .3]), [DEN + .5, snake.x, denY + .5, snake.z, .56]]; let seeing = 0, pace = 0, lastZ = null;
-  let change = 0, dwell = 0, bookOnly = false, round = null, spinning = 0, tick = 0, packed = true, W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, wasZ = 99, sharp = 0;
+  let change = 0, dwell = 0, drawn = 0, bookOnly = false, round = null, spinning = 0, tick = 0, packed = true, W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, wasZ = 99, sharp = 0;
   // Before the Siddha he comes to a halt. When the Siddha has become the book, he goes up to it. Metres from the middle of the rock, height of the eye, height he looks at
   // After the change he goes up to the palm leaves and looks down on them (b in shrineAt)
-  const CHANGE = .845, HOLDS = .872, BEFORE = () => tall ? 5.5 : 4.5, shrineAt = (q) => { const k = smooth((q - HOLDS - .004) / .1), a = tall ? [5.5, 1.62, 2.12] : [4.5, 1.6, 2.06], b = tall ? [.5, 2.45, .82] : [.32, 1.8, .82]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]; };
+  const CHANGE = .845, HOLDS = .872, BEFORE = () => tall ? 5.5 : 4.5, shrineAt = (q) => { const k = smooth((q - HOLDS - .004) / .1), a = tall ? [5.5, 1.62, 2.45] : [4.5, 1.6, 2.3], b = tall ? [.5, 2.45, .82] : [.32, 1.8, .82]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]; };
   // How fast the visitor may go. The scroll says where he should be; he goes there at a walker's pace, measured by how far he moves and how far he turns his
   // head together. So one turn of the wheel never throws him forward or swings his gaze round, anywhere in the cave. Far behind, he hurries
   const toLamp = (dep) => smooth((dep - LAMP_D + 15.5) / 6); // once the last rishi is behind him he looks to the lamp, and keeps looking at it
@@ -1492,7 +1449,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       const dt = Math.min(.1, (t - last) / 1000) || 0; last = t; const s = t / 1000; time.value = s % 4000; fallT.value = time.value * PACE.falls; calmT.value = time.value * PACE.stream; dripT.value = time.value * PACE.drips;
       if (q === null && p > .97) change = 60; // whoever opens the page further down finds the book already there
       const wait = change < RITE.land + .35; q = stride(wait ? Math.min(p, CAVE + (HOLDS - .82) * (1 - CAVE) / .18) : p, dt); // a body has weight: it takes a moment to start and to stop. While the Siddha turns to light, the visitor stands still
-      dwell = q > .812 ? dwell + dt : 0; if (q > CHANGE && (change || dwell > 2.4 || bookOnly) && (shrine.ready() || bookOnly)) change = Math.min(60, bookOnly && !change ? 60 : change + dt * (rooms && rooms[0] > .25 && wait ? 2.6 : 1)); else if (q < CHANGE - .006 && change > 0 && !bookOnly) change = Math.max(0, Math.min(change, RITE.land + .2) - dt * 2.4); // going back, he returns out of the light
+      dwell = q > .812 ? dwell + dt : 0; if (q > CHANGE && (change || dwell > 4.6 || bookOnly) && (shrine.ready() || bookOnly)) change = Math.min(60, bookOnly && !change ? 60 : change + dt * (rooms && rooms[0] > .25 && wait ? 2.6 : 1)); else if (q < CHANGE - .006 && change > 0 && !bookOnly) change = Math.max(0, Math.min(change, RITE.land + .2) - dt * 2.4); // going back, he returns out of the light
       sx += (mx - sx) * (1 - Math.exp(-dt * 3)); sy += (my - sy) * (1 - Math.exp(-dt * 3));
       const near = BEFORE(), go = clamp(q / .82), line = timeline(start, start - lampZ - near), steps = line.total * (1 - Math.pow(1 - go, 1.1)), U = walked(steps) - start, u0 = -U, [stand, eyeY, lookY] = shrineAt(q), d = u0 - lampZ - near + stand; // the step slows to a halt before each rishi, and only slowly takes up again
      
@@ -1515,11 +1472,20 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
         held.copy(cam.position); cam.position.set(fx + noise(s * .23, 7, 2) * .04, fy + noise(s * .31, 3, 9) * .025, fz).lerp(held, introK);
         held.copy(look); look.set(ax, ay - .1 + 1.2 * smooth((zf - 24) / 16), az2).lerp(held, introK);
       }
+      // Standing before him, the eye is drawn slowly in to his face. When he turns to light it draws back and follows the light up into the star, and down with it to the leaves
+      const kB = smooth((q - HOLDS - .004) / .1), there2 = here * (1 - kB); drawn += (smooth((dwell - .5) / 3) * (1 - smooth((change - .7) / 2.8)) * (change > RITE.land ? 0 : 1) - drawn) * (1 - Math.exp(-dt * 3));
+      if (there2 > .001) {
+        const pin = drawn * smooth((q - .8) / .03) * (1 - kB), [cD, cY, cL] = tall ? [1.75, 2.74, 2.82] : [1.45, 2.82, 2.92], ex = cam.position.x - lampX, ez = cam.position.z - lampZ, ed = Math.hypot(ex, ez) || 1, nd = mix(ed, cD, pin);
+        cam.position.x = lampX + ex / ed * nd; cam.position.z = lampZ + ez / ed * nd; cam.position.y = mix(cam.position.y, cY, pin);
+        look.x = mix(look.x, lampX, pin); look.y = mix(look.y, cL, pin); look.z = mix(look.z, lampZ + .08, pin);
+        const up = smooth((change - RITE.leave - .3) / 1.3) * (1 - smooth((change - RITE.fall + .1) / 1)), down = smooth((change - RITE.fall + .1) / 1.4);
+        look.y = mix(look.y, shrine.STAR.y - .8, up * there2); look.y = mix(look.y, tall ? 1.3 : 1.2, down * there2);
+      }
       cam.zoom = 1 + .05 * smooth(visit); cam.lookAt(look);
       cam.rotateZ((Math.sin(step) * .0065 + noise(s * .3, 2, 8) * .008 * inside) * (1 - here));
       // Past the walk he stays in the cavern and goes on round the lamp: beside it for the questions, above it for the leaves, and before it again at the end
       if (rooms) rooms.forEach((v, i) => { after[i] = after[i] === undefined ? v : after[i] + (v - after[i]) * (1 - Math.exp(-dt * 3.4)); });
-      const [toQ, inQ, toH, inH, toF] = after.map((v, i) => i === 1 || i === 3 ? v : smooth(v)), on2 = here * toQ * smooth((change - RITE.land) / 1.5); let ox = 0, oy = 0; drift.value = smooth((here - .7) / .3) * mix(mix(.12, 1, toQ), .3, toF);
+      const [toQ, inQ, toH, inH, toF] = after.map((v, i) => i === 1 || i === 3 ? v : smooth(v)), on2 = here * toQ * smooth((change - RITE.land) / 1.5); let ox = 0, oy = 0; drift.value = smooth((here - .7) / .3) * mix(mix(.12, 1, toQ), .3, toF) * smooth((change - RITE.form) / 1.5);
       if (on2 > 0) {
         const P = tall ? POSES.tall : POSES.wide, at = P[0].map((v, k) => mix(mix(mix([turn, d, eyeY, lookY, 0, 0][k], v + (k ? 0 : -.45 * inQ), on2), P[1][k] + (k ? 0 : -1.9 * inH), toH), P[2][k], toF)), [aim, r, y, ly] = at;
         if (round === null) round = turn; const ask = clamp((aim - round) * 2.6, -.85, .85); spinning += (ask - spinning) * (1 - Math.exp(-dt * 4)); round += spinning * dt; const a = round; // round the book he walks, however fast the page is turned
@@ -1533,9 +1499,9 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       const dark = smooth((dep + 9) / 8), gold = smooth((dep - LAMP_D + 25) / 22);
       const woods = smooth((cam.position.z - 13) / 10); /* by where the eye really is: in the walk through the forest it runs ahead of the scroll */ air.copy(airOut).lerp(airWood, woods).lerp(airIn, dark).lerp(airLamp, gold); scene.fog.color.copy(air); scene.fog.density = mix(mix(mix(.03, .026, woods), .055, dark), .022, gold); woodSun.intensity = 3 * woods; if (woodland) { woodland.sunK.value = woods; woodland.eyeW.value.copy(cam.position); if (intro < 1 && woodland.beasts) woodland.beasts.live(s, dt, cam.position, tick = Math.min(intro * 16, intro ? tick + dt * 1.7 : 0)); } // hurried on, the animals run faster, but not absurdly
       gl.toneMappingExposure = mix(mix(1.15 + .4 * woods, 1.64, dark), 1.2, gold) * (1 + .3 * seeing * dark * (1 - here)); sky.intensity = 1.9 * (1 + 1.8 * seeing * dark) * (1 - .3 * woods); sky.color.copy(skyDay).lerp(skyWood, woods); sky.groundColor.copy(gndDay).lerp(gndWood, woods); // under the trees the light comes down green-gold
-      const at = shrine.update(s, dt, change, dep > LAMP_D - 34 || on2 > 0, cam.position, scene.fog.color, scene.fog.density), hush = mix(1, at.dim, here); lean.value = at.lean; dim.value = at.dim; if (at.shake) { cam.position.y += at.shake; cam.rotateZ(at.shake * .25); }
+      const at = shrine.update(s, dt, change, dep > LAMP_D - 34 || on2 > 0, cam.position, scene.fog.color, scene.fog.density), hush = mix(1, at.dim, here); if (at.shake) { cam.position.y += at.shake; cam.rotateZ(at.shake * .25); }
       const fl = .5 * Math.sin(s * 7.7) + .3 * Math.sin(s * 17.3) + .2 * Math.sin(s * 29);
-      lampLight.intensity = 50 * at.light * (1 + .04 * fl); lampLight.position.copy(at.at);
+      lampLight.intensity = 50 * at.light * (1 + .04 * fl * at.warm); lampLight.position.copy(at.at); lampLight.color.setRGB(mix(.84, 1, at.warm), mix(.9, .565, at.warm), mix(1, .233, at.warm));
       // every torch burns from the first step to the last; those round the far bends, out of sight, lend their lamp to nearer ones
       let first = torches.findIndex((o) => o.d > dep - 9); if (first < 0) first = torches.length; first = Math.min(first, torches.length - pool.length);
       for (let j = first; j < first + pool.length; j++) {
@@ -1559,10 +1525,6 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
         }
         place(bats, i, b.home ? 1 : .8);
       }); bats.instanceMatrix.needsUpdate = true;
-      for (let i = 0; i < 6; i++) { // moths at the flame
-        const a = s * (1.1 + i * .17) * (i % 2 ? 1 : -1) + i * 1.9, r = .62 + .22 * Math.sin(s * 1.7 + i * 3);
-        dummy.position.set(deepams[i % 2][0] + Math.sin(a) * r, SIDE + 1.65 + .28 * Math.sin(s * 2.1 + i * 2), deepams[i % 2][2] + Math.cos(a) * r); dummy.rotation.set(.3, a + (i % 2 ? -1.57 : 1.57), 0, "YXZ"); place(moths, i, .1);
-      } moths.instanceMatrix.needsUpdate = true;
       stir(s, dt, cam.position);
       if (Math.abs(dep - DEN) < 24) creep(s, dt, Math.hypot(cam.position.x - snake.x, cam.position.z - snake.z), cam.position);
       spiders.forEach((o) => { const L = 1 + .45 * Math.sin(s * .35 + o.p) + .05 * Math.sin(s * 2 + o.p); o.line.scale.y = L; o.m.position.y = o.y - L; o.m.rotation.z = Math.sin(s * .5 + o.p) * .8; });
@@ -1570,7 +1532,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       // The water needs to know where the fires are
       pool.forEach((l, i) => { lampPos.value[i].copy(l.position); lampCol.value[i].set(1, .7, .42).multiplyScalar(l.intensity * .1); });
       near2.forEach((n) => { n.of.lamp.intensity *= 1 - n.w; });
-      lampPos.value[LIT - 1].copy(lampLight.position); lampCol.value[LIT - 1].set(1, .62, .3).multiplyScalar(lampLight.intensity * .035);
+      lampPos.value[LIT - 1].copy(lampLight.position); lampCol.value[LIT - 1].set(mix(.86, 1, at.warm), mix(.92, .62, at.warm), mix(1, .3, at.warm)).multiplyScalar(lampLight.intensity * .035);
       // Walking through the fall soaks the view; it dries over the next few steps
       const under2 = Math.exp(-Math.pow((z - 3.6) / .8, 2)) * smooth(Math.abs(z - wasZ) / Math.max(dt, .004) / .5); wasZ = z; soaked.value = Math.max(under2, soaked.value * Math.exp(-dt / 3.2)); shape.value = W / H;
 

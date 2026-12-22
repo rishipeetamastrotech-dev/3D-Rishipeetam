@@ -78,7 +78,7 @@ window.makeLeaves = (how, small) => {
     draw(t) {
       const r = how.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !W) return;
       const s = t / 1000, f = .5 * Math.sin(s * 6.1) + .3 * Math.sin(s * 13.7) + .2 * Math.sin(s * 23.3); glow.value = 1 + .055 * f;
-      const eye = innerHeight * .5 - r.top; lamp.value.set(W * .16 + f * 9, H / 2 - eye - Math.max(innerHeight * .62, 460) + f * 7, 560); // the deepam burns just below the visitor's sight
+      const eye = innerHeight * .5 - r.top; lamp.value.set(W * .16 + f * 9, H / 2 - eye - Math.max(innerHeight * .62, 460) + f * 7, 560); // a warm light, the bundle's, lies just below the visitor's sight
       leaves.forEach((l, i) => {
         const at = l.li.getBoundingClientRect(), L = l.box.w, u = l.u; if (l.from === null && at.top + at.height * .5 < innerHeight * .84 && (!i || leaves[i - 1].e > .34)) l.from = t;
         l.e = l.from === null ? 0 : Math.min(1, (t - l.from) / (small ? 2100 : 2700)); const e = l.e, go = e * e * (3 - 2 * e) * .55 + smooth(e * 1.02) * .45, start = HOLE + 26;
