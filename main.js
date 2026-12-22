@@ -16,13 +16,15 @@
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const walk = document.querySelector(".walk"), hero = document.querySelector(".hero");
-  const parts = [".questions", ".how", ".follow"].map((q) => document.querySelector(q));
+  const parts = [".questions", ".how", ".follow"].map((q) => document.querySelector(q)), offer = document.querySelector(".services"); // the services come first after the walk: for the camera, they and the questions are one room
   // Phones and upright tablets: words above, picture below. Keep in step with style.css.
   const stacked = matchMedia("(max-width:760px),(max-aspect-ratio:1/1)");
   const able = () => !still.matches && !navigator.connection?.saveData && !!window.WebGL2RenderingContext;
   let intro = 1, lastT = 0, warm = 0, born = 0, holdTill = 0; // the walk through the forest: 0 to 1, played by itself when the cave first appears
   const INTRO = matchMedia("(max-width:760px)").matches ? 10.5 : 12, smooth = (v) => (v = Math.min(1, Math.max(0, v)), v * v * (3 - 2 * v));
-  let cave = null, shade = null, leaves = null, sound = null, soundOn = false, queued = false, moved = 0, skip = false;
+  let cave = null, shade = null, leaves = null, sound = null, soundOn = false, queued = false, moved = 0, skip = false, unveiled = false;
+  // The services may show once the palm-leaf bundle has fully opened, or at once where there is no walk: the page gets the class "opened" and the event "rishipeetam:open"
+  const reveal = () => { if (unveiled) return; unveiled = true; root.classList.add("opened"); document.dispatchEvent(new CustomEvent("rishipeetam:open")); };
 
   // Where there can be no walk, the cave's photograph fills one screen and the page goes straight on to the questions
   const setPath = (on) => {
@@ -37,7 +39,7 @@
   const unit = (v) => Math.min(1, Math.max(0, v));
   const progress = () => { const r = walk.getBoundingClientRect(); return unit(-r.top / Math.max(1, r.height - innerHeight)); };
   // How far the visitor has come into each part below the walk, and how far through it
-  const rooms = () => parts.flatMap((e) => { const r = e.getBoundingClientRect(); return [unit(1 - r.top / innerHeight), unit(-r.top / Math.max(1, r.height - innerHeight))]; }).slice(0, 5);
+  const rooms = () => parts.flatMap((e, i) => { const r = e.getBoundingClientRect(), top = !i && offer && offer.offsetHeight ? Math.min(r.top, offer.getBoundingClientRect().top) : r.top, h = r.bottom - top; return [unit(1 - top / innerHeight), unit(-top / Math.max(1, h - innerHeight))]; }).slice(0, 5);
   const draw = (t) => {
     queued = false;
     if (cave && cave.lost) endCave();
@@ -50,6 +52,7 @@
     hero.style.transform = fade < 1 ? `translateY(${-(1 - fade) * 40}px)` : "";
     hero.style.visibility = fade === 0 ? "hidden" : "";
     down.classList.toggle("away", intro < 1 || p > .004);
+    if (!unveiled && cave.now && cave.now.opened >= .999) reveal();
     if (leaves && leaves.lost) endLeaves(); else if (leaves) leaves.draw(t);
     ask();
     const rest = cave.phone && p === 1 && t - moved > 500; // a phone being read, not scrolled, draws the cave half as often and stays cool
@@ -111,12 +114,12 @@
   function endCave() {
     if (!cave) return;
     soundOn = false; soundBtn.setAttribute("aria-pressed", false); soundBtn.hidden = true; endLeaves();
-    cave.stop(); cave.canvas.remove(); shade.remove(); cave = null; root.classList.remove("deep"); hero.removeAttribute("style"); hush(); setPath(false); cue();
+    cave.stop(); cave.canvas.remove(); shade.remove(); cave = null; root.classList.remove("deep"); hero.removeAttribute("style"); hush(); setPath(false); cue(); reveal();
   }
   function endLeaves() { if (leaves) { leaves.stop(); leaves = null; root.classList.remove("leaves"); } }
   async function beginCave() {
     if (cave || loading) return;
-    if (!able()) { setPath(false); return cue(); }
+    if (!able()) { setPath(false); reveal(); return cue(); }
     loading = true; if (scrollY < 2 && !location.hash) holdTill = performance.now() + 8000; setPath(true); // only a visitor who starts at the top is held while it loads: a link into the page, or a reload further down, is left where it is
     const c = document.createElement("canvas"); c.className = "deep-view"; c.setAttribute("aria-hidden", "true");
     try {
@@ -126,6 +129,7 @@
       if (!window.CAVE_TEX) await script("cave-textures.js");
       if (!window.FIRE) await script(phone ? "fire-s.js" : "fire.js");
       if (!window.makeShrine) await script("shrine3d.js");
+      if (!window.makeLensWater) await script("lens-water.js").catch(() => {}); // water on the lens; without it the view stays dry
       if (!window.makeCave) await script("cave3d.js");
       await kit;
       const view = await makeCave(c, phone);
@@ -144,7 +148,7 @@
           leaves = makeLeaves(parts[1], phone); new ResizeObserver(() => leaves && leaves.resize()).observe(parts[1]);
         }
       } catch (e) { root.classList.remove("leaves"); leaves = null; console.info("Palm leaves stay flat.", e && e.message); }
-    } catch (e) { c.remove(); cave = null; setPath(false); cue(); console.info("3D cave not available; its photograph stays.", e && e.message); }
+    } catch (e) { c.remove(); cave = null; setPath(false); cue(); reveal(); console.info("3D cave not available; its photograph stays.", e && e.message); }
     loading = false;
   }
   if (document.readyState === "complete") beginCave(); else addEventListener("load", beginCave);

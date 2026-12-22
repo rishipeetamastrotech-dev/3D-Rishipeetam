@@ -725,7 +725,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
           vec3 col=thr*mix(vec3(.97,1.,1.),vec3(.5,.56,.56),deep)*(1.-.5*F-.25*rim)+soft*(.006+.016*deep+.02*rim*rim+white*.05)+glint*(.35+.65*F)*calmer;
           float a=smoothstep(mix(.12,.05,afar),mix(.34,1.15,afar),f)*mix(1.,.72,film)*mix(.02,1.,smoothstep(top+.3,top-.55,P.y+(vn(P.xy*3.)-.5)*.5))*exp(-haze*haze*z*z); gl_FragColor=vec4(col,a); }`.replace("projectionMatrix11", "pj") })), 1, 5);
     body.material.fragmentShader = body.material.fragmentShader.replace("uniform float t,top,", "uniform float t,top,pj,"); body.material.uniforms.pj = pj; body.position.set(x, tall2 / 2 - 1.4, z + .3);
-    springs.push({ m, body, likeness, d: -z });
+    springs.push({ m, body, likeness, d: -z, at: { x, y, z, w } });
   };
   {
     // At the mouth: one great curtain of water, heavy at both sides and thin before the way in, so that the torches glow through it
@@ -1352,17 +1352,12 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const pass = (u, f) => new T.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: "varying vec2 u; void main(){u=uv; gl_Position=vec4(position.xy,0.,1.);}", fragmentShader: "varying vec2 u;" + f });
   const bright = pass({ a: { value: null }, s: { value: new T.Vector2() }, k: { value: 1 } }, "uniform sampler2D a; uniform vec2 s; uniform float k; void main(){ vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.); c+=min(texture2D(a,u+o*s).rgb,vec3(8.)); } c*=.25; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*mix(1.,smoothstep(.55,1.6,l),k),1.); }");
   const blur = pass({ a: { value: null }, s: { value: new T.Vector2() } }, "uniform sampler2D a; uniform vec2 s; void main(){ vec3 c=texture2D(a,u).rgb*.227; c+=(texture2D(a,u+s*1.385).rgb+texture2D(a,u-s*1.385).rgb)*.316; c+=(texture2D(a,u+s*3.231).rgb+texture2D(a,u-s*3.231).rgb)*.0703; gl_FragColor=vec4(c,1.); }");
-  const soaked = { value: 0 }, shape = { value: 1 }, dawn = { value: 0 }, dawnAt = { value: new T.Vector3(.5, .5, 0) }, heartAt = new T.Vector3();
-  const finish = pass({ a: { value: full.texture }, b: { value: b1.texture }, c: { value: c1.texture }, t: time, soaked, shape, dawn, dawnAt, r: { value: r1.texture }, rk: { value: 0 } }, `uniform sampler2D a,b,c,r; uniform float t,soaked,shape,rk,dawn; uniform vec3 dawnAt; ${N2}
-      // Water left on the eyes after walking through the fall: beads that cling, and runs that slide down
-      vec3 beads(vec2 q,float sc,float keep){ vec2 p=q*sc, i=floor(p), f=fract(p)-.5; float h=h21(i), k=h21(i+19.); vec2 o=f-(vec2(h,k)-.5)*.5; o.x*=1.+.3*k; float r=(.1+.26*k)*smoothstep(1.-keep,1.15-keep,h21(i+5.)); float m=smoothstep(r,r*.55,length(o)); return vec3(o/max(r,.01)*m,m); }
-      vec3 runs(vec2 q,float n,float keep){ q.x+=sin(q.y*9.+floor(q.x*n)*3.)*.006; vec2 p=vec2(q.x*n,q.y); float i=floor(p.x), h=h21(vec2(i,3.)); float sp=.1+.22*h, y=1.15-fract(t*sp+h*9.)*1.5, f=fract(p.x)-.5-(h-.5)*.4;
-        float dy=(q.y-y)*n, r=.17+.08*h, on=step(1.-keep*.75,h21(vec2(i,8.+floor(t*sp+h*9.)))); float hd=smoothstep(r,r*.5,length(vec2(f,dy*.75))), tr=smoothstep(r*.5,r*.15,abs(f))*smoothstep(0.,.3,dy)*smoothstep(4.5,.5,dy)*.6; return vec3(vec2(f/r,dy*hd/r)*max(hd,tr),max(hd,tr))*on; }
-      void main(){ vec2 p=u; float wetness=0.;
-        if(soaked>.01){ vec2 q=vec2(u.x*shape,u.y); vec3 d=runs(q,7.,soaked)+runs(q+vec2(.37,.2),12.,soaked)*.8+beads(q,16.,soaked*.35)*.7+beads(q+3.1,34.,soaked*.45)*.5;
-          float sheet=smoothstep(.75,1.,soaked); d.xy+=(vec2(vn(vec2(q.x*9.,q.y*2.5+t*1.1)),vn(vec2(q.x*13.+4.,q.y*3.+t*1.4)))-.5)*2.2*sheet; p=clamp(u-d.xy*mix(.011,.028,sheet)*smoothstep(.03,.4,soaked),.002,.998); wetness=d.z; }
-        vec3 x=texture2D(a,p).rgb; if(soaked>.6) x=mix(x,(x+texture2D(a,p+vec2(.004,.006)).rgb+texture2D(a,p-vec2(.004,.006)).rgb+texture2D(a,p+vec2(-.006,.003)).rgb)*.25,smoothstep(.6,1.,soaked));
-        x*=1.+wetness*.12; if(rk>0.) x+=texture2D(r,u).rgb*rk; x+=texture2D(b,u).rgb*.4+texture2D(c,u).rgb*.5; if(dawn>.001){ vec2 e=(u-dawnAt.xy)*vec2(shape,1.); x*=1.+dawn*(.4+1.2*exp(-dot(e,e)*mix(14.,2.,dawnAt.z))); } vec2 q=u-.5; /* the light out of his heart opens over everything, then draws back: all is lit up by it, nothing is veiled */ x*=1.-dot(q,q)*.8; gl_FragColor=vec4(x,1.);
+  const shape = { value: 1 }, dawn = { value: 0 }, dawnAt = { value: new T.Vector3(.5, .5, 0) }, heartAt = new T.Vector3();
+  // Water left on the lens by the falls (lens-water.js): the last pass draws the picture through it. Without that file the view stays dry
+  const wet = window.makeLensWater ? makeLensWater(T, { mouth: 3.6, falls: springs.map((o) => ({ ...o.at, d: o.d })), scene, small }) : { uniforms: {}, glsl: "vec3 wetLens(vec2 u){ return texture2D(a,u).rgb; }", update() {}, level: () => 0 };
+  const finish = pass({ a: { value: full.texture }, b: { value: b1.texture }, c: { value: c1.texture }, t: time, shape, dawn, dawnAt, r: { value: r1.texture }, rk: { value: 0 }, ...wet.uniforms }, `uniform sampler2D a,b,c,r; uniform float t,shape,rk,dawn; uniform vec3 dawnAt; ${N2}
+      ${wet.glsl}
+      void main(){ vec3 x=wetLens(u); if(rk>0.) x+=texture2D(r,u).rgb*rk; x+=texture2D(b,u).rgb*.4+texture2D(c,u).rgb*.5; if(dawn>.001){ vec2 e=(u-dawnAt.xy)*vec2(shape,1.); x*=1.+dawn*(.4+1.2*exp(-dot(e,e)*mix(14.,2.,dawnAt.z))); } vec2 q=u-.5; /* the light out of his heart opens over everything, then draws back: all is lit up by it, nothing is veiled */ x*=1.-dot(q,q)*.8; gl_FragColor=vec4(x,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       vec3 g=gl_FragColor.rgb; float l=dot(g,vec3(.3,.59,.11)); g=mix(vec3(l),g,1.1); g=mix(g,g*g*(3.-2.*g),.28); // a little more life in colour and contrast
@@ -1396,7 +1391,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const VIEW = [[3.86, 1.49], [4.26, 1.775], [3.84, 1.53], [4.12, 1.73], [3.8, 1.46], [3.86, 1.54], [4.1, 1.6]];
   const framing = (i) => tall ? { D: 3.6, y: 1.72, ly: 1.78, lift: .8 } : { D: VIEW[i][0], y: VIEW[i][1], ly: VIEW[i][1], lift: 1 };
   const sights = [...FALLS.map((f) => [-f.z, f.x, 1.75, f.z + .2, .3]), [DEN + .5, snake.x, denY + .5, snake.z, .56]]; let seeing = 0, pace = 0, lastZ = null;
-  let change = 0, dwell = 0, drawn = 0, openK = 0, jump = false, bookOnly = false, round = null, spinning = 0, tick = 0, packed = true, W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, wasZ = 99, sharp = 0;
+  let change = 0, dwell = 0, drawn = 0, openK = 0, jump = false, bookOnly = false, round = null, spinning = 0, tick = 0, packed = true, W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, sharp = 0;
   // Before the Siddha he comes to a halt. When the Siddha has become the book, he goes up to it. Metres from the middle of the rock, height of the eye, height he looks at
   // After the change he goes up to the palm leaves and looks down on them (b in shrineAt)
   const CHANGE = .823, HOLDS = .85, QUICK = 2.2, BEFORE = () => tall ? 5.5 : 4.5, shrineAt = (q) => { const k = smooth((q - HOLDS - .004) / .1), a = tall ? [5.5, 1.62, 2.45] : [4.5, 1.6, 2.3], b = tall ? [.5, 2.45, .82] : [.32, 1.8, .82]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]; }; // he changes the moment the visitor moves on towards him, and QUICK times faster than RITE is written: a Siddha does not stay to be looked at
@@ -1561,7 +1556,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       near2.forEach((n) => { n.of.lamp.intensity *= 1 - n.w; });
       lampPos.value[LIT - 1].copy(lampLight.position); lampCol.value[LIT - 1].set(mix(.86, 1, at.warm), mix(.92, .62, at.warm), mix(1, .3, at.warm)).multiplyScalar(lampLight.intensity * .035);
       // Walking through the fall soaks the view; it dries over the next few steps
-      const under2 = Math.exp(-Math.pow((z - 3.6) / .8, 2)) * smooth(Math.abs(z - wasZ) / Math.max(dt, .004) / .5); wasZ = z; soaked.value = Math.max(under2, soaked.value * Math.exp(-dt / 3.2)); shape.value = W / H;
+      wet.update({ dt, s, z, dep, cam, intro, here, W, H }); shape.value = W / H;
 
       const back = Math.max(z, cam.position.z) + mix(9, 48, on2), among = cam.position.z > 19, ahead = among ? -7 : Math.min(z, cam.position.z) - (z > 2 ? 50 : SIGHT); // in the walk through the forest the eye is far ahead of the scroll
       for (const q of strips) { let a = 0, b = q.zs.length - 1; while (a < b && q.zs[a] > back) a++; while (b > a && q.zs[b] < ahead) b--; a = Math.max(0, a - 1); b = Math.min(q.zs.length - 1, b + 1); q.g.setDrawRange(a * q.row, (b - a) * q.row); }
@@ -1576,7 +1571,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       const shafts = woodland && intro < 1 && woods > .01; finish.uniforms.rk.value = shafts ? 1 : 0; if (shafts) { woodland.aim(cam, full); run(rays, r1); soften(r1, r2); } // sun in the mist between the trees
       if (wetNow) { haze.value = scene.fog.density; pj.value = cam.projectionMatrix.elements[5]; gl.setRenderTarget(field); gl.render(drops, cam); tri(); }
       cam.layers.set(1); cam.layers.enable(2); scene.background = null; gl.autoClear = false; gl.setRenderTarget(full); gl.render(scene, cam); tri(); scene.background = air; gl.autoClear = true; // falls, water, spray, fire
-      api.stats = { triangles, calls, dpr }; api.now = { z, step, soaked: soaked.value, here, breath: at.breath, phase: at.phase, change, thuds: at.thuds, strikes };
+      api.stats = { triangles, calls, dpr }; api.now = { z, step, soaked: wet.level(), here, breath: at.breath, phase: at.phase, change, thuds: at.thuds, strikes, opened: at.done || 0 };
       shrink(full, b1, 1); soften(b1, b2); shrink(b1, c1, 0); soften(c1, c2); soften(c1, c2); run(finish, null);
 
       // Keep it smooth: lower the sharpness if this device cannot keep up.

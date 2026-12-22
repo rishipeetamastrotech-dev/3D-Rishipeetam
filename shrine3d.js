@@ -224,7 +224,7 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf, soul
 
   // ---- Every frame ----
   const inhale = (k) => k < .38 ? smooth(k / .38) : k < .47 ? 1 : k < .92 ? 1 - smooth((k - .47) / .45) : 0;
-  let clock = 0, landed = 99, was = 0, warm = 0; const away = new T.Vector3(), MID = new T.Vector3(O.x, BOOK.y + .1, BOOK.z); const out = { light: 1, own: 0, at: new T.Vector3(), warm: 0, shake: 0, lean: 0, dim: 1, breath: 0, phase: 0, thuds: 0, open: 0, flash: 0, spread: 0 };
+  let clock = 0, landed = 99, was = 0, warm = 0; const away = new T.Vector3(), MID = new T.Vector3(O.x, BOOK.y + .1, BOOK.z); const out = { light: 1, own: 0, at: new T.Vector3(), warm: 0, shake: 0, lean: 0, dim: 1, breath: 0, phase: 0, thuds: 0, open: 0, flash: 0, spread: 0, done: 0 };
   return {
     load, picture, ready: () => !!figure, BOOK, HEART, OPEN,
     // s: seconds of the page; r: seconds of the change, 0 before it begins; near: is the place within sight; eyeAt: where the visitor's eye is; open: 1 while the bundle should open, 2 to find it open at once; tall: an upright screen
@@ -252,7 +252,7 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf, soul
       leaves.forEach((f, i) => { const t0 = 2 + i * .5, u = clamp((ot - t0) / 1.5), e = smooth(u); f.m.visible = f.ready && u > 0; if (!f.m.visible) return; bez(f.m.position, f.from, f.via, f.to, e); f.m.position.addScaledVector(upU, Math.sin(s * .7 + i * 1.9) * .01 * e); turnY(f.m.position, face * e);
         f.m.rotation.set(smooth(u * 1.2) * tilt, face * e + Math.sin(s * .45 + i * 2.1) * .012 * e, Math.sin(u * Math.PI) * .14 * (i % 2 ? 1 : -1)); const [L, Wd] = LEAF[mode][i]; f.m.scale.set(mix(BOOK.w - .01, L, e), 1, mix(BOOK.d - .012, Wd, e)); f.u.reveal.value = clamp((ot - t0 - 1.3) / 1.7); f.u.gleam.value = .035 + .015 * Math.sin(s * 1.1 + i * 2); }); // each rises, turns to face him, and settles into its place; then its words come
       if (there && r <= 0 && wrote === mode && !warmed) { warmed = true; book.visible = topLeaf.visible = true; book.position.y = O.y - 60; leaves.forEach((f) => { f.m.visible = true; }); } // shown once out of sight, so that the leaves are ready before they are wanted
-      out.open = smooth((ot - .9) / 2.2);
+      out.open = smooth((ot - .9) / 2.2); out.done = ot / OPENED; // done: 1 once every leaf has risen and its words are written
       out.shake = landed < 1.2 ? Math.exp(-landed * 5) * Math.sin(landed * 62) * .022 : 0; out.lean = r > 0 && r < R.gone ? rush * (1 - smooth(r - R.leave)) : landed < 1.5 ? -1.6 * Math.exp(-landed * 3.4) : r > R.gone ? 0 : (b0 - .5) * .22; out.dim = lamps.value = 1 - .62 * smooth((r - .4) / 1.4) * (1 - smooth((r - R.form) / .8));
       out.warm = smooth((r - R.form + .2) / 1.3); out.light = (figure || r > 0 ? mix(.85 + .5 * b * before + .9 * blaze.value + gather * 1.1, .9 + 1.4 * Math.exp(-Math.max(0, r - R.form) * 1.3), smooth(r - R.fall)) : 1) + 2 * flash; if (r > R.form) out.at.set(O.x - 1.3, O.y + 3.3, O.z + 3.2); else out.at.set(O.x, HEART.y + .1, O.z + mix(.95, .6, gather)); out.breath = r > 0 ? 0 : b0; out.phase = k; out.light *= 1 - .2 * out.open; return out; // the cavern is lit from his heart
     },
