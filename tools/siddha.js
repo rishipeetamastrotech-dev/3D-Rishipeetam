@@ -1,4 +1,4 @@
-// The Siddha at the end of the walk: a yogi of immense age, worn to skin and bone by his penance, with creepers grown over him, risen a little into the air.
+// The Siddha at the end of the walk: a yogi of immense age, worn to skin and bone by his penance, risen a little into the air. Nothing grows on him: he sits in a cave, not among trees.
 // His face is the face of the painting the owner chose (anatomy/painting.png, which is kept out of the repository), laid over the sculpted head. The rest is worked
 // with the rishis' own tools (rishis.js, carve.js, body.js), but in flesh and hair instead of stone, so every place also has a colour.
 // Runs as a worker: { W } in, finished maps out.
@@ -80,19 +80,6 @@ const siddha = async (S, stage) => {
     for (let o = 0; o < n; o++) if (worn.cloth[o] && S.fig[o] === 1) S.fig[o] = CLOTH; }
   S.mat = BEAD; reseed(3); beads(S, [[.55, 4.85], [.95, 4], [.8, 2.9], [0, 2.15], [-.8, 2.9], [-.95, 4], [-.55, 4.85]], .085, { big: 9, gold: 0 }); beads(S, [[.5, 4.9], [.7, 4.2], [.45, 3.5], [0, 3.2], [-.45, 3.5], [-.7, 4.2], [-.5, 4.9]], .075, { big: 12, gold: 0 });
   for (const q of ["L", "R"]) { beadRing(S, F.at("lowerarm01." + q), F.at("wrist." + q), .9, .205, .05, { gold: 0 }); beadRing(S, F.at("upperarm01." + q), F.at("lowerarm01." + q), .6, .29, .055, { gold: 0 }); }
-
-  // ---- Creepers and roots that have grown over him ----
-  const leafAt = (c, dir, out, l, tone) => { // one leaf of the creeper: heart-shaped, its midrib sunk, its tip drawn out
-    const D = norm3(dir), N1 = norm3(add3(out, D, -dot3(out, D))), Q = cross3(D, N1), nu = 14, nv = 12, K = 6, A = new Float64Array((nu + 1) * (nv + 1) * K), faces = [], id = ++count, bow = rnd(.1, .35), cup = rnd(.05, .3), tw = rnd(-.3, .3);
-    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const t = i / nu, v = j / nv * 2 - 1, w = .5 * Math.pow(Math.sin(Math.PI * Math.pow(t, .62)), .85) * (1 - .35 * t) + .004, o = (i * (nv + 1) + j) * K, lift = -bow * t * t + cup * v * v * w * 1.6 + .02 * Math.sin(v * 9 + t * 11) + .05 * Math.abs(v) * w, back = t < .12 ? -.1 * Math.abs(v) * (1 - t / .12) : 0, p = add3(add3(add3(c, D, l * (t + back)), Q, l * w * v), N1, l * (lift + tw * v * w)); A.set(p, o); A[o + 3] = t; A[o + 4] = v; A[o + 5] = id + clamp(tone, 0, .999); if (i && j) { const b = i * (nv + 1) + j; faces.push([b - nv - 2, b - nv - 1, b, b - 1]); } }
-    S.draw(faces, A, K, { keep: S.lay, fig: LEAF }); };
-  const vine = (path, r, every, size, o = {}) => { const e = rnd(0, 50); cordOf(S, path, (t) => r * (1 - .6 * t) * (1 + .2 * noise(t * 14, e, 2)), { around: 12, mat: VINE, tone: rnd(.2, .8), form: (t, a, u) => 1 + .08 * Math.cos(3 * a + u * 4) }); let run = rnd(0, every), k = 0;
-    for (let i = 1; i < path.length - 1; i++) { run += len3(sub3(path[i], path[i - 1])); if (run < every) continue; run -= every * rnd(.75, 1.2); k++; const d = norm3(sub3(path[i + 1], path[i - 1])), s = k % 2 ? 1 : -1, side = norm3(cross3(d, [0, 0, 1])), dir = [side[0] * s * .8 + d[0] * .4 + rnd(-.3, .3), side[1] * s * .8 + d[1] * .4 - .35 + rnd(-.3, .2), rnd(.2, .6)], c = add3(path[i], norm3(dir), r + .03), l = size * rnd(.7, 1.25) * (o.small ? 1 - .4 * i / path.length : 1); cordOf(S, [path[i], mix3(path[i], c, .5), c, add3(c, norm3(dir), .05)], () => .012, { around: 6, mat: VINE, tone: .6 }); leafAt(c, dir, [rnd(-.45, .45), rnd(.0, .7), 1], l, rnd()); } };
-  reseed(21); S.still();
-  { const [a, b, c] = ["upperarm01.L", "lowerarm01.L", "wrist.L"].map(F.at), coilOn = (t0, t1, turns, ph, r0) => Array.from({ length: 150 }, (_, i) => { const t = mix(t0, t1, i / 149), p = t < 1 ? mix3(a, b, t) : mix3(b, c, t - 1), ax = norm3(t < 1 ? sub3(b, a) : sub3(c, b)), e1 = norm3(cross3(ax, [0, 0, 1])), e2 = cross3(e1, ax), g = ph + (t - t0) / (t1 - t0) * turns * 6.28319 + .4 * noise(t * 5, ph, 2), R = r0 + mix(.47, .25, smooth((t - .2) / 1.5)) + .03 * noise(t * 9, 3, ph); return add3(add3(p, e1, Math.cos(g) * R), e2, Math.sin(g) * R); });
-    vine(coilOn(1.93, .35, 3.6, .4, .02), .05, .42, .33, { small: 1 }); vine(coilOn(1.6, .1, 2.3, 2.6, .03), .032, .5, .28);
-    const up = laid(S, [[2.5, -1.95, 2.3], [2.42, -1.35], [2.2, -.55], [1.75, .35], [1.5, 1.2], [1.42, 2.1], [1.6, 3], [1.5, 3.9], [1.72, 4.45]], .06, .2, 150); vine(up, .062, .4, .34); S.still();
-    vine(laid(S, [[-3.05, -1.98, 2.2], [-2.95, -1.2], [-2.75, -.55], [-2.3, .1], [-1.7, .75], [-1.6, 1.5]], .05, .2, 130), .055, .46, .3); S.still(); }
 
   // ---- Hair and beard ----
   reseed(17); const L = F.L, hl = curve([[.55, 7.36], [.62, 7.22], [.68, 7.05], [.72, 6.88], [.75, 6.7]], 40), root = (s, u) => { const [x, y] = hl[Math.round(clamp(u) * 40)], q = F.root(s * x, y); return q ? add3(q.p, q.n, -.02) : F.head([s * x, y, 1.1]); };

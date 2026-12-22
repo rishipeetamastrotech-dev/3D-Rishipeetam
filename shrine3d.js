@@ -4,7 +4,7 @@
 // The Siddha is sculpted beforehand by tools/siddha.js (python tools/carve.py siddha); his face is the painting the owner chose. The picture on the bundle is shown just as it is.
 // cave3d.js calls this once, then `update` for every frame. `RITE` says when each part of the change happens, in seconds.
 window.RITE = { breathIn: 1.7, leave: 1.35, gone: 3.5, fall: 4.3, form: 5.2, land: 5.95, end: 8 };
-window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf }) => {
+window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf, soul, SOUL }) => {
   const R = window.RITE, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
   let dice = 4711; const rnd = (a = 0, b = 1) => a + (b - a) * ((dice = (dice * 16807) % 2147483647) / 2147483647);
   const SZ = .842, LIFT = .42, AT = new T.Vector3(O.x, O.y - .06 + LIFT, O.z - .45), PW = 2.9, PH = 3.1; // his picture is worked in units of .842 m; AT is the middle of its foot. He floats LIFT metres over his seat
@@ -24,8 +24,7 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf }) =>
       `varying vec2 p; varying float h; uniform float t,br,blaze,glow,come,rite,starK,since; ${N2} ${o.lib || ""} void main(){ ${f} }`, { ...o, uniforms: { size: { value: new T.Vector2(w, h) }, ...o.uniforms } })), 1, order); m.position.copy(at); return m;
   };
 
-  // ---- The star that is born over his crown as he turns to light, and the thread of light from his crown to it. Before that his only light is his own, rising from his body (haloOf) ----
-  let aura = null;
+  // ---- The star that is born over his crown as he turns to light, and the thread of light from his crown to it. Before that his only light is his own, which lights the rock and the air round him (soul, in cave3d.js) ----
   const beam = board(.9, 1, new T.Vector3(O.x, 0, CROWN.z), `float x=abs(p.x), w=mix(.06,.018,h)*(1.+.25*br+.45*blaze), core=exp(-pow(x/w,2.)), veil=exp(-x/(w*3.2));
       float run=.72+.5*vn(vec2(p.x*30.,h*7.-t*2.1))+.4*vn(vec2(3.,h*22.-t*4.3)); vec3 c=mix(vec3(1.,.97,.92),vec3(.84,.91,1.),smoothstep(.05,.7,h));
       gl_FragColor=vec4(c*(core*1.05+veil*.28*smoothstep(.45,.2,x))*run*smoothstep(0.,.08,h)*starK*(.5+.5*br+.35*blaze),1.);`, 6, { upright: 1 });
@@ -35,10 +34,10 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf }) =>
   // ---- The Siddha ----
   let figure = null, grains = null; const skin = { value: null }, sheet = { value: null }, eye = { value: new T.Vector3(0, 1.4, 5) };
   const LIGHT = { left: [-1.15, 2.95, 2.5], right: [1.15, 2.95, 2.5], torch: [-1.2, 2.7, 3.6], star: [0, 4.2, 1.75] }; // the same places, tints and reach tools/siddha.js casts his shadows from and takes out of the painting
-  const flesh = new T.ShaderMaterial({ uniforms: { ...all, skin, sheet, eye }, alphaToCoverage: true, side: T.DoubleSide,
-    vertexShader: `uniform sampler2D sheet; uniform float t; varying vec2 u; varying vec3 P; varying vec2 tilt; varying float far; ${BREATHE}
-      void main(){ u=uv; vec3 q=breathe(position); float hair=smoothstep(.5,1.,texture2D(sheet,vec2((1.+clamp(uv.x,.002,.998))*.5,clamp(uv.y,.002,.998)*.25)).r), low=smoothstep(2.45,1.,position.y); q.x+=hair*low*(sin(t*.55+position.y*1.6+position.x*.7)+.45*sin(t*1.23+position.y*3.3))*.012; const float e=.02; tilt=vec2(breathe(position+vec3(e,0.,0.)).z-q.z,breathe(position+vec3(0.,e,0.)).z-q.z)/e; P=position+q; vec4 c=modelViewMatrix*vec4(P,1.); far=length(c.xyz); gl_Position=projectionMatrix*c; }`,
-    fragmentShader: `uniform sampler2D skin,sheet; uniform vec3 eye,fogC; uniform float t,blaze,gone,glow,come,fogK,lamps,starK,br; varying vec2 u; varying vec3 P; varying vec2 tilt; varying float far; ${N2} ${ORDER}
+  const flesh = new T.ShaderMaterial({ uniforms: { ...all, skin, sheet, eye, soul }, alphaToCoverage: true, side: T.DoubleSide,
+    vertexShader: `uniform sampler2D sheet; uniform float t; varying vec2 u; varying vec3 P; varying vec2 tilt; varying float far; varying vec3 Wp; ${BREATHE}
+      void main(){ u=uv; vec3 q=breathe(position); float hair=smoothstep(.5,1.,texture2D(sheet,vec2((1.+clamp(uv.x,.002,.998))*.5,clamp(uv.y,.002,.998)*.25)).r), low=smoothstep(2.45,1.,position.y); q.x+=hair*low*(sin(t*.55+position.y*1.6+position.x*.7)+.45*sin(t*1.23+position.y*3.3))*.012; const float e=.02; tilt=vec2(breathe(position+vec3(e,0.,0.)).z-q.z,breathe(position+vec3(0.,e,0.)).z-q.z)/e; P=position+q; Wp=(modelMatrix*vec4(P,1.)).xyz; vec4 c=modelViewMatrix*vec4(P,1.); far=length(c.xyz); gl_Position=projectionMatrix*c; }`,
+    fragmentShader: `uniform sampler2D skin,sheet; uniform vec3 eye,fogC; uniform float t,blaze,gone,glow,come,fogK,lamps,starK,br; varying vec2 u; varying vec3 P; varying vec2 tilt; varying float far; varying vec3 Wp; ${N2} ${ORDER} ${SOUL}
       float tile(float a,float b){ return texture2D(sheet,vec2((a+clamp(u.x,.002,.998))*.5,1.-(b+1.-clamp(u.y,.002,.998))*.25)).r; }
       void lamp(vec3 at,vec3 tint,float r,float seen,vec3 n,vec3 v,float flesh,float hair,inout vec3 s,inout vec3 g){ vec3 d=at-P; float l=length(d); d/=l; float f=1./(.35+l*l/r), k=dot(n,d); vec3 w=flesh*vec3(.2,.12,.08)+hair*.25;
         s+=tint*f*max(vec3(0.),(k+w)/(1.+w))*mix(vec3(seen),vec3(1.),flesh*vec3(.05,.015,0.)); vec3 h=normalize(d+v); float a=max(0.,dot(n,h)); g+=tint*f*seen*(flesh*(pow(a,22.)*.06+pow(a,90.)*.05)+hair*pow(a,14.)*.05+(1.-flesh-hair)*pow(a,20.)*.03); }
@@ -47,9 +46,9 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf }) =>
         float aw=glow*(.75+.4*br); lamp(${v3(LIGHT.left)},vec3(1.75,1.75,1.85)*aw,1.6,tile(0.,2.),n,v,flesh,hair,s,g); lamp(${v3(LIGHT.right)},vec3(1.6,1.62,1.75)*aw,1.6,tile(1.,2.),n,v,flesh,hair,s,g);
         lamp(${v3(LIGHT.torch)},vec3(1.09,.8,.5),2.4,tile(0.,3.),n,v,flesh,hair,s,g); lamp(${v3(LIGHT.star)},vec3(3.,3.,3.1)*max(starK,glow*.9)*(.55+.55*br)*(1.+.7*face),1.9,tile(1.,1.),n,v,flesh,hair,s,g);
         float edge=1.-max(0.,dot(n,v)), rim=pow(edge,2.4)*smoothstep(-.9,.5,n.y)*(.25+.75*ao)*(.5+.8*br+2.*blaze)*glow; vec3 c=k.rgb*(s*(.35+.65*ao)+vec3(.06,.055,.05)*ao)+g+rim*vec3(.95,.97,1.)*(.26+k.rgb)*1.6;
-        float light=smoothstep(0.,1.,blaze); float form=dot(n,normalize(vec3(-.35,.55,.76)))*.5+.5; c=mix(c,vec3(1.25,1.12,.92)*(.12+1.5*k.rgb*form*(.3+.7*ao)*1.6+.75*edge*edge)+vec3(1.,.97,.9)*pow(form,7.)*.25,light*.9); // he turns to light: white, never fire
+        float light=smoothstep(0.,1.,blaze); float form=dot(n,normalize(vec3(-.35,.55,.76)))*.5+.5; c=mix(c,vec3(1.25,1.12,.92)*(.12+1.5*max(k.rgb,vec3(.4))*form*(.3+.7*ao)*1.6+.75*edge*edge)+vec3(1.,.97,.9)*pow(form,7.)*.25,light*.9); // he turns to light: white, never fire
         float burn=exp(-max(0.,f-gone)*26.)*step(-.15,gone); c+=vec3(2.9,2.7,2.3)*burn; c=mix(vec3(1.5,1.48,1.42),c,come);
-        gl_FragColor=vec4(mix(fogC,c,exp(-fogK*fogK*far*far)),a*come); }` });
+        gl_FragColor=vec4(mix(fogC,c,exp(-fogK*fogK*far*far))+soulAir(Wp,t)*.0005,a*come); }` });
 
   // ---- What the light does in between: grains that leave him, gather in the star, and come down as the book ----
   const BOOK = { w: 1.15, h: .15, d: .36, y: O.y + .066, z: O.z + .02 }, N = small ? 6500 : 17000, half = BOOK.d / 2, mid = BOOK.h / 2;
@@ -70,39 +69,20 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf }) =>
         vec4 c=modelViewMatrix*vec4(p,1.); hot=.4+.6*a.y; warm=f; o=smoothstep(0.,.04,u)*(1.-smoothstep(${(R.form + .1).toFixed(2)},${(R.form + 1.1).toFixed(2)},rite)*step(.5,k))*(.6+.4*sin(rite*9.+a.w*9.)); gl_PointSize=px*(.5+1.1*a.z*a.z)*.95/max(.5,-c.z); gl_Position=projectionMatrix*c; if(o<.005) gl_Position=vec4(2.,2.,2.,1.); }`,
       "varying float o,hot,warm; void main(){ float e=max(0.,1.-length(gl_PointCoord-.5)*2.); gl_FragColor=vec4(mix(mix(vec3(.92,.95,1.),vec3(1.,.95,.86),hot),mix(vec3(1.,.55,.16),vec3(1.,.86,.55),hot),warm)*(pow(e,4.)*1.9+e*e*.16)*o,1.); }")), 2, 9);
   };
-  // his light: his own outline blurred near, middling and far, so that it rises softly from the whole of him, head, shoulders, arms and knees, never as a drawn line; uneven, drifting upward, and widening as he breathes in
-  const haloOf = (there, w, H) => {
-    const M = .7, PX = 64, gw = Math.round((2.9 + 2 * M) * PX), gh = Math.round((3.1 + 2 * M) * PX), X = w - 1, Y = H - 1, mask = new Float32Array(gw * gh);
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const a = Math.round(((i / PX - M - 1.45) / 2.9 + .5) * X), b = Math.round((1 - (j / PX - M) / 3.1) * Y); mask[i + j * gw] = a >= 0 && a <= X && b >= 0 && b <= Y && there[a + b * w] ? 1 : 0; }
-    const blur = (src, r) => { const a = Float32Array.from(src), b = new Float32Array(a.length), k = 1 / (2 * r + 1); for (let pass = 0; pass < 3; pass++) {
-      for (let j = 0; j < gh; j++) { const o = j * gw; let q = 0; for (let i = -r; i <= r; i++) q += a[o + clamp(i, 0, gw - 1)]; for (let i = 0; i < gw; i++) { b[o + i] = q * k; q += a[o + Math.min(gw - 1, i + r + 1)] - a[o + Math.max(0, i - r)]; } }
-      for (let i = 0; i < gw; i++) { let q = 0; for (let j = -r; j <= r; j++) q += b[i + clamp(j, 0, gh - 1) * gw]; for (let j = 0; j < gh; j++) { a[i + j * gw] = q * k; q += b[i + Math.min(gh - 1, j + r + 1) * gw] - b[i + Math.max(0, j - r) * gw]; } } } return a; };
-    const near = blur(mask, 2), mid = blur(mask, 7), far = blur(mask, 16), soft = blur(mask, 1), d = new Uint8Array(gw * gh * 4); for (let n = 0; n < gw * gh; n++) d.set([near[n] * 255, mid[n] * 255, far[n] * 255, soft[n] * 255], n * 4);
-    const tx = new T.DataTexture(d, gw, gh, T.RGBAFormat); tx.magFilter = tx.minFilter = T.LinearFilter; tx.needsUpdate = true; sheets.push(tx);
-    const m = on(new T.Mesh(new T.PlaneGeometry(2.9 + 2 * M, 3.1 + 2 * M), shader("varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      `uniform sampler2D halo; uniform float t,br,glow,blaze,gone; varying vec2 u; ${N2} void main(){ vec2 c=vec2(.5,.45), q=c+(u-c)/(1.+.035*br), f=vec2(vn(q*vec2(7.,4.)+vec2(0.,-t*.18))-.5,vn(q*vec2(5.,3.)+vec2(4.,-t*.14))-.5);
-        vec4 m=texture2D(halo,q), w=texture2D(halo,q+f*.05-vec2(0.,.025+.01*sin(t*.4))); float up=smoothstep(.25,.85,q.y), n1=.55+.9*vn(q*vec2(4.,2.4)+vec2(t*.05,-t*.21)), rise=pow(vn(vec2(q.x*8.+sin(q.y*4.+t*.22)*.5,q.y*1.7-t*.22)),2.)*w.b;
-        float a=(m.r*.08+w.g*(.34+.14*br)*n1+w.b*(.17+.07*br)*(.7+.6*up)+rise*.2)*(1.-smoothstep(.3,.8,m.a)*.9*(1.-smoothstep(-.25,.05,gone))); vec3 col=mix(vec3(.85,.91,1.),vec3(1.,.98,.94),clamp(w.g*1.5,0.,1.));
-        gl_FragColor=vec4(col*a*1.35*glow*(.75+.4*br+1.3*blaze),1.); }`, { uniforms: { halo: { value: tx } } })), 1, 5); m.position.set(0, 1.55, .15); return m;
-  };
   const load = async ([a, b, c], open) => { // his colour, his sheet of slopes and lights, his height
     const [k, s, h] = await Promise.all([open(a), open(b), open(c)]), pic = async (i, o) => { const t = new T.Texture(await createImageBitmap(i, { imageOrientation: "flipY", colorSpaceConversion: "none", premultiplyAlpha: "none" })); t.flipY = false; t.anisotropy = small ? 4 : 12; t.minFilter = T.LinearMipmapLinearFilter; Object.assign(t, o); t.needsUpdate = true; return t; };
     skin.value = await pic(k, { colorSpace: T.SRGBColorSpace }); sheet.value = await pic(s, { format: T.RedFormat });
     const cv = document.createElement("canvas"), w = cv.width = h.width, H = cv.height = h.height, x = cv.getContext("2d", { willReadFrequently: true }); x.drawImage(h, 0, 0); const d = x.getImageData(0, 0, w, H).data, there = new Uint8Array(w * H); for (let n = 0; n < w * H; n++) there[n] = d[n * 4 + 1] > 127 ? 1 : 0;
-    const { g, Z } = await netOf(d, w, H, small ? .02 : .01, there); figure = new T.Mesh(g, flesh); figure.position.copy(AT); figure.scale.setScalar(SZ); figure.frustumCulled = false; figure.visible = false; scene.add(figure); aura = haloOf(there, w, H); figure.add(aura);
+    const { g, Z } = await netOf(d, w, H, small ? .02 : .01, there); figure = new T.Mesh(g, flesh); figure.position.copy(AT); figure.scale.setScalar(SZ); figure.frustumCulled = false; figure.visible = false; scene.add(figure);
     makeGrains(Z, w, H, there); await Promise.race([writing, new Promise((ok) => setTimeout(ok, 3000))]); return [skin.value, sheet.value, ...sheets];
   };
-  // beneath him: a soft shadow on the seat he has risen from, and round it the white of his light on the rock
-  const under = on(new T.Mesh(new T.PlaneGeometry(3.3, 2.5).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: "varying vec2 p; void main(){ p=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: "varying vec2 p; void main(){ float r=length(p*vec2(1.,1.05)); gl_FragColor=vec4(0.,0.,0.,.46*smoothstep(1.,.25,r)); }" })), 0, 1); under.position.set(O.x, O.y + .035, O.z + .02);
-  const beneath = on(new T.Mesh(new T.PlaneGeometry(4.6, 3.6).rotateX(-Math.PI / 2), shader("varying vec2 p; void main(){ p=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", `varying vec2 p; uniform float t,glow,br; ${N2} void main(){ float r=length(p*vec2(.8,1.1)), k=exp(-r*r*1.3)*.13+exp(-r*2.4)*.09; gl_FragColor=vec4(vec3(.86,.91,1.)*k*glow*(.75+.4*br)*(.88+.12*vn(p*3.+t*.25)),1.); }`)), 1, 6); beneath.position.set(O.x, O.y + .045, O.z - .1); beneath.visible = false;
-
   // ---- Prana: fine motes drawn towards him as he breathes in, let go as he breathes out; and his breath, a faint warm mist in the cold air ----
   { const n = small ? 50 : 120, P = new Float32Array(n * 3), A = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const y = rnd(-1, 1), a = rnd(0, 6.283), r = Math.sqrt(1 - y * y); P.set([Math.cos(a) * r, y, Math.sin(a) * r * .8 + .1], i * 3); A.set([rnd(.6, 1.6), rnd(0, 6.283), rnd(.4, 1), rnd()], i * 4); }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(P, 3)); g.setAttribute("a", new T.BufferAttribute(A, 4));
     on(new T.Points(g, shader(`uniform float t,px,br,blaze,glow; attribute vec4 a; varying float o; void main(){ float r=a.x*mix(1.14,.74-.45*blaze,br)*(1.+.05*sin(t*.7+a.y)), w=t*.12*(a.w>.5?1.:-1.)/a.x; vec3 d=position; d.xz=mat2(cos(w),sin(w),-sin(w),cos(w))*d.xz; vec3 q=${v3([HEART.x, HEART.y + .15, HEART.z])}+d*r+vec3(0.,.06*sin(t*.5+a.y*3.),0.);
       vec4 c=modelViewMatrix*vec4(q,1.); o=glow*(.45+.55*sin(t*(1.+a.z)+a.y*7.))*smoothstep(.55,.95,r)*(.5+.9*br); gl_PointSize=px*a.z*.8/max(.5,-c.z); gl_Position=projectionMatrix*c; }`,
       "varying float o; void main(){ float e=max(0.,1.-length(gl_PointCoord-.5)*2.); gl_FragColor=vec4(vec3(.88,.93,1.)*(pow(e,5.)*1.3+e*e*.1)*max(0.,o),1.); }")), 2, 8); }
-  const PERIOD = 6.4, NOSE = [O.x, AT.y + 2.31 * SZ, AT.z + .63 * SZ];
+  const PERIOD = 6.4, NOSE = [O.x, AT.y + 2.31 * SZ, AT.z + .63 * SZ], SOULS = [[.55, .45, .8], [1.35, .42, 1], [2.05, .35, .7]], SOULK = 18; // his light: from the lap, the heart and the head, over his foot and before it, and how strong at each
   { const g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(1, 1), n = small ? 10 : 18, A = new Float32Array(n * 4); for (let i = 0; i < n; i++) A.set([.47 + .27 * i / n, i % 2 ? 1 : -1, rnd(), rnd(0, 6.283)], i * 4); g.index = q.index; g.attributes.position = q.attributes.position; g.setAttribute("a", new T.InstancedBufferAttribute(A, 4)); g.instanceCount = n;
     on(new T.Mesh(g, shader(`uniform float phase; attribute vec4 a; varying vec2 u; varying float o,s; void main(){ float g=fract(phase-a.x)*${PERIOD.toFixed(1)}, k=1.-exp(-g*1.15); u=position.xy*2.; s=a.w; vec3 q=${v3(NOSE)}+vec3(a.y*(.03+.16*k*(.4+a.z))+.05*sin(a.w+g),-.42*k+.02*g*g,.62*k*(.7+.5*a.z)); vec4 c=modelViewMatrix*vec4(q,1.); c.xy+=position.xy*(.07+.42*k); o=smoothstep(0.,.18,g)*exp(-g*1.05)*(1.-smoothstep(2.2,3.4,g)); gl_Position=projectionMatrix*c; }`,
       `varying vec2 u; varying float o,s; uniform float t,glow; ${N2} void main(){ float e=max(0.,1.-length(u)), n=vn(u*2.4+s+t*.25)*.65+vn(u*5.5-t*.3+s)*.35; gl_FragColor=vec4(vec3(.86,.9,1.)*e*e*n*.17*o*glow,1.); }`)), 1, 9); }
@@ -241,7 +221,7 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf }) =>
 
   // ---- Every frame ----
   const inhale = (k) => k < .38 ? smooth(k / .38) : k < .47 ? 1 : k < .92 ? 1 - smooth((k - .47) / .45) : 0;
-  let clock = 0, landed = 99, was = 0, warm = 0; const away = new T.Vector3(), MID = new T.Vector3(O.x, BOOK.y + .1, BOOK.z); const out = { light: 1, at: new T.Vector3(), warm: 0, shake: 0, lean: 0, dim: 1, breath: 0, phase: 0, thuds: 0, open: 0 };
+  let clock = 0, landed = 99, was = 0, warm = 0; const away = new T.Vector3(), MID = new T.Vector3(O.x, BOOK.y + .1, BOOK.z); const out = { light: 1, own: 0, at: new T.Vector3(), warm: 0, shake: 0, lean: 0, dim: 1, breath: 0, phase: 0, thuds: 0, open: 0 };
   return {
     load, picture, ready: () => !!figure, BOOK, STAR, OPEN,
     // s: seconds of the page; r: seconds of the change, 0 before it begins; near: is the place within sight; eyeAt: where the visitor's eye is; open: 1 while the bundle should open, 2 to find it open at once; tall: an upright screen
@@ -250,7 +230,9 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf }) =>
       br.value = r > R.gone ? 0 : b; phase.value = k; rite.value = r; fogC.value.copy(air); fogK.value = density; come.value = there ? Math.min(1, come.value + dt / 1.4) : figure ? 1 : 0;
       gone.value = r <= 0 ? -.4 : -.2 + 1.35 * clamp((r - R.leave) / (R.gone - R.leave)); blaze.value = smooth((r - .5) / 1.1) * (r > R.gone ? Math.max(0, 1 - (r - R.gone) * 3) : 1);
       const gather = smooth((r - R.leave - .6) / 1.6) * (1 - smooth((r - R.fall - .2) / 1.1)); glow.value = come.value * before; starK.value = r <= 0 ? 0 : smooth((r - .35) / 1.3) * (1 - smooth((r - R.fall) / 1.2)) * (figure ? 1 : 0) + gather * .75; // the star is born only as he begins to turn to light
-      if (figure) { figure.visible = near && r < R.gone + .15; figure.position.y = AT.y + (b0 - .5) * .03 + Math.sin(s * .5) * .016; eye.value.copy(eyeAt).sub(figure.position).divideScalar(SZ); } if (grains) grains.visible = near && r > R.leave - .1 && r < R.form + 1.3; if (aura) aura.visible = glow.value > .004; beam.visible = star.visible = near && starK.value > .004; under.visible = beneath.visible = near && !!figure && r < R.gone;
+      if (figure) { figure.visible = near && r < R.gone + .15; figure.position.y = AT.y + (b0 - .5) * .03 + Math.sin(s * .5) * .016; eye.value.copy(eyeAt).sub(figure.position).divideScalar(SZ); }
+      const own = figure && near && r < R.gone ? glow.value * (1 - smooth((r - R.leave) / (R.gone - R.leave))) : 0, sw = own * (.85 + .3 * b) * (1 + .6 * blaze.value) * SOULK; out.own = own;
+      SOULS.forEach(([y, z, k], i) => soul.value[i].set(O.x, (figure ? figure.position.y : AT.y) + y, AT.z + z, sw * k)); if (grains) grains.visible = near && r > R.leave - .1 && r < R.form + 1.3; beam.visible = star.visible = near && starK.value > .004;
       const y0 = r < R.fall ? mix(CROWN.y - .02, STAR.y - .12, smooth((r - R.gone + .75) / .7)) : mix(STAR.y - .12, BOOK.y + .5, smooth((r - R.fall) / .55)); beam.position.y = (y0 + STAR.y) / 2; beam.material.uniforms.size.value.y = STAR.y - y0;
       // the book takes shape a hand's breadth over its stand, and then its weight brings it down
       const has = r > R.form, fall = clamp((r - R.land + .28) / .28); book.visible = stand.visible = near && has; ghost.visible = near && r > R.fall + .4 && r < R.form + 1.4; book.position.set(O.x, BOOK.y + .3 * (1 - fall * fall), BOOK.z); ghost.position.copy(book.position);

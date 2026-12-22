@@ -54,9 +54,11 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
 
   // ---- The shape of the cave. Depth d = metres in from the mouth. ----
   const END = 94, LAMP_D = 82, CY = 1.25, BENDS = 7, apex = (k) => 9 + 10 * k, outer = (k) => k % 2 ? -1 : 1; // seven bends, ten metres apart; at the outside of each a rishi sits
-  const keys = [[0, 4.3, 4.1], [2, 3.6, 3.7], [5, 2.9, 3.2], ...Array.from({ length: BENDS }, (_, k) => [[apex(k), 3.35, 3.3 + (k % 3) * .25], [apex(k) + 5, [2.75, 3.3, 2.7, 3.1, 3.3, 2.7, 2.9][k], [2.9, 3.6, 2.8, 3.1, 4, 2.8, 3.1][k]]]).flat(), [LAMP_D - 6, 5.2, 5], [LAMP_D - 1, 8, 7.2], [LAMP_D + 5, 7.4, 6.6], [LAMP_D + 10, 4, 4], [END, .2, .2]];
+  const keys = [[0, 4.3, 4.1], [2, 3.6, 3.7], [5, 2.9, 3.2], ...Array.from({ length: BENDS }, (_, k) => [[apex(k), 3.35, 3.3 + (k % 3) * .25], [apex(k) + 5, [2.75, 3.3, 2.7, 3.1, 3.3, 2.7, 2.9][k], [2.9, 3.6, 2.8, 3.1, 4, 2.8, 3.1][k]]]).flat(), [LAMP_D - 6.5, 2.4, 3.2], [LAMP_D - 4.5, 3.1, 3.4], [LAMP_D - .5, 7.6, 7], [LAMP_D + 5, 7.4, 6.6], [LAMP_D + 10, 4, 4], [END, 0, 0]];
   const size = (d) => { let i = 0; while (i < keys.length - 2 && d > keys[i + 1][0]) i++; const a = keys[i], b = keys[i + 1], t = smooth((d - a[0]) / (b[0] - a[0])); return [mix(a[1], b[1], t), mix(a[2], b[2], t)]; };
-  const bend = (d) => 2.55 * Math.sin((d - 4) * Math.PI / 10) * smooth((d - .5) / 7) * (1 - smooth((d - 68.5) / 7.5));
+  // Past the last rishi the way turns hard to the left round a shoulder of rock, so that the Siddha's cavern opens only round that corner. TURN: where the turn begins and ends, and from where to where it crosses
+  const weave = (d) => 2.55 * Math.sin((d - 4) * Math.PI / 10) * smooth((d - .5) / 7) * (1 - smooth((d - 68.5) / 7.5)), TURN = [69.6, 75.4, 2.62, -5];
+  const bend = (d) => d <= 69 ? weave(d) : mix(weave(d), mix(TURN[2], TURN[3], smooth((d - TURN[0]) / (TURN[1] - TURN[0]))), smooth((d - 69) / 1.5));
   const alcove = (d, side) => { let n = 0; for (let k = 0; k < BENDS; k++) if (outer(k) === side) n = Math.max(n, smooth((3 - Math.abs(d - apex(k))) / 1.5)); return n; };
   // Where the seven are carved: flat faces of the wall itself, each turned towards whoever is coming
   const SC = 1.2, seats7 = Array.from({ length: BENDS }, (_, k) => { const d = apex(k), side = outer(k), x = bend(d) + side * (size(d)[0] + .6), z = -d, ex = bend(d - 2.9) + side * .5, ez = -(d - 2.9), ry = Math.atan2(ex - x, ez - z); return { k, d, side, x, z, ry, cx: Math.cos(ry), sx: Math.sin(ry) }; });
@@ -64,7 +66,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const wall = (u, a) => {
     let rx, ry, z, x0 = 0, amp = 1;
     if (u < 0) { const e = -u, r = Math.pow(9, e); rx = 4.3 * r; ry = 4.1 * r; z = 5.5 * Math.pow(e, 1.4); amp = 1 + e * 2.4; }
-    else { [rx, ry] = size(u); z = -u; x0 = bend(u); if (u > LAMP_D - 9) amp = 1.5 * clamp((END - u) / 6); }
+    else { [rx, ry] = size(u); z = -u; x0 = bend(u); if (u > LAMP_D - 9) amp = mix(1, 1.5, smooth((u - LAMP_D + 5) / 3)) * clamp((END - u) / 6); }
     const ca = Math.cos(a), sa = Math.sin(a), x = x0 + ca * rx, y = CY + sa * ry;
     const big = noise(x * .33, y * .33, z * .33) * 1.5, mid = ridge(x * .85 + 9, y * .85, z * .85) * .42 - .2;
     const crack = Math.pow(Math.max(0, ridge(x * .55, y * .9 + 4, z * .55)), 6) * .5;
@@ -112,6 +114,12 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   }
   // Cheap moving noise, shared by water, mist and fire
   const N2 = "float h21(vec2 p){p=mod(p,289.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}";
+  // The Siddha's own light, from three places along his body (xyz, and its strength in w): on every stone that can see him, and in the air round him, where it drifts like thin smoke. A fourth, at the mouth of his cavern, is that light spilling out round the last turn onto the walls and floor that face it, so that something bright is felt ahead before he can be seen; the air of the turn stays dark
+  const soul = { value: [0, 1, 2, 3].map(() => new T.Vector4(0, -99, 0, 0)) }, SOUL = `uniform vec4 soul[4];
+    vec3 soulOn(vec3 p,vec3 n){ float s=0.; if(soul[1].w<=0.||p.z>-66.) return vec3(0.); float inr=smoothstep(72.5,75.5,-p.z); for(int i=0;i<3;i++){ vec3 d=soul[i].xyz-p; float l2=dot(d,d); s+=soul[i].w*clamp(dot(n,d)*inversesqrt(l2)*.7+.3,0.,1.)/(.8+.5*l2)*smoothstep(170.,60.,l2); } s*=inr;
+      vec3 e=soul[3].xyz-p; float m2=dot(e,e); s+=soul[3].w*max(dot(n,e),0.)*inversesqrt(m2)/(1.+.1*m2)*smoothstep(100.,16.,m2)*(1.-inr); return vec3(.9,.95,1.)*s/(1.+.25*s); }
+    vec3 soulAir(vec3 p,float T){ vec3 o=cameraPosition, v=p-o; float L=length(v), a=0., b=L, g=0.; if(soul[1].w<=0.) return vec3(0.); v/=L; if(abs(v.z)>1e-5){ float tz=(-73.-o.z)/v.z; if(v.z<0.) a=max(a,tz); else b=min(b,tz); } else if(o.z>-73.) b=-1.;
+      if(b>a) for(int i=0;i<3;i++){ vec3 q=soul[i].xyz-o; float t0=dot(q,v), d=sqrt(max(dot(q,q)-t0*t0,0.)+.1); vec3 c=o+v*clamp(t0,a,b); float w=.5+vn(c.xy*1.7+vec2(c.z*.6,-T*.11))*.8+vn(c.xy*4.1-vec2(c.z,T*.23))*.25; g+=soul[i].w*(atan((b-t0)/d)-atan((a-t0)/d))/d*exp(-d*.6)*w; } return vec3(.86,.91,1.)*(g>0.?min(g,4e3):0.); }`;
   const crags = { value: null };
   const rock = ({ c = wc, n = wn, scale = .42, tint = 0xffffff, moss = 0, wet = .5, bump = 1.25, ao = false, run = null, calm = 0, carve = null, algae = 1, own = .45, broken = 1, soil = 0, ...rest }) => { // own: how much of the photograph's own colour daylight leaves
     const m = new T.MeshStandardMaterial({ color: tint, roughness: .9, metalness: 0, ...rest });
@@ -123,7 +131,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     if (soil) m.defines = { ...m.defines, SOIL: 1 };
     if (soil && kitTex["ground.col"]) m.defines = { ...m.defines, SOILPH: 1 };
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { ...run, ...carve, tt: fallT, tC: { value: c }, tN: { value: n }, sc: { value: scale }, moss: { value: moss }, wet: { value: wet }, bmp: { value: bump }, alg: { value: algae }, own: { value: own }, fl: { value: landings }, tQ: crags, brk: { value: broken }, tG: { value: kitTex["ground.col"] || null }, tGN: { value: kitTex["ground.nor"] || null } });
+      Object.assign(s.uniforms, { ...run, ...carve, soul, tt: fallT, tC: { value: c }, tN: { value: n }, sc: { value: scale }, moss: { value: moss }, wet: { value: wet }, bmp: { value: bump }, alg: { value: algae }, own: { value: own }, fl: { value: landings }, tQ: crags, brk: { value: broken }, tG: { value: kitTex["ground.col"] || null }, tGN: { value: kitTex["ground.nor"] || null } });
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW,vL; varying float vAo;\n#ifdef HAS_AO\nattribute float ao;\n#endif\n#ifdef CARVE\nvarying vec2 vC;\n#endif")
         .replace("#include <project_vertex>", `#include <project_vertex>
           vec4 w4=vec4(transformed,1.);
@@ -140,7 +148,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
           vAo=1.;
           #endif`);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-          uniform sampler2D tC,tN,tQ,tG,tGN; uniform float sc,moss,wet,bmp,tt,alg,own,brk; uniform vec2 fl[3]; ${N2}
+          uniform sampler2D tC,tN,tQ,tG,tGN; uniform float sc,moss,wet,bmp,tt,alg,own,brk; uniform vec2 fl[3]; ${N2} ${SOUL}
           varying vec3 vL;
           #ifdef CARVE
           uniform sampler2D cv; uniform float cry; uniform vec3 ta,tb; varying vec2 vC; vec2 ks; float figure,gilt;
@@ -276,7 +284,9 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
           #endif
           reflectedLight.directSpecular*=vAo*mix(.4,1.,smoothstep(-8.,0.,vW.z))
           *mix(vec3(1.),vec3(.8,.86,1.),fire);
-          reflectedLight.directSpecular/=1.+(1.-day)*2.2*max(reflectedLight.directSpecular.r,reflectedLight.directSpecular.g);`);
+          reflectedLight.directSpecular/=1.+(1.-day)*2.2*max(reflectedLight.directSpecular.r,reflectedLight.directSpecular.g);
+          reflectedLight.directDiffuse+=al*soulOn(vW,gN); // the Siddha's white light: no fire in it, so it keeps its colour`)
+        .replace("#include <fog_fragment>", "#include <fog_fragment>\ngl_FragColor.rgb+=soulAir(vW,tt)*.0012;");
     };
     return m;
   };
@@ -307,6 +317,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const STONE = { scale: .36, tint: 0xd6cdc2, moss: .95, wet: .75 }, us = [], EDGE = small ? 34 : 60;
   for (let i = EDGE; i > 0; i--) us.push(-i / EDGE);
   for (let d = 0; d <= END; d += small ? .3 : .19) us.push(d);
+  if (us[us.length - 1] < END) us.push(END); // the far end closes to a point: no opening onto nothing behind the Siddha's cavern
   const skin = add(grid(us, small ? 104 : 176, (u, t) => wall(u, t * Math.PI * 2 - Math.PI / 2), true), rock({ ...STONE, ao: true, side: T.DoubleSide }), true);
   await pause();
 
@@ -981,7 +992,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const away = (n) => Array.from({ length: n }, () => ({ x: 0, y: -9, z: 0 }));
   const BATS = small ? 14 : 22, bats = many(batGeo, flap(17), away(BATS));
   bats.receiveShadow = false; // they move, the stored shadows do not
-  const fly = Array.from({ length: BATS }, (_, i) => ({ a: rnd(0, 6.3), r: rnd(1.6, 4.6), h: rnd(4.5, 5.6), v: rnd(.5, .9) * (i % 2 ? 1 : -1), o: rnd(0, 1.3), x: rnd(-1.1, 1.1), y: rnd(-.35, .9), home: i < 6 }));
+  const fly = Array.from({ length: BATS }, (_, i) => ({ a: rnd(0, 6.3), r: rnd(3.6, 6), h: rnd(5.9, 7.1), v: rnd(.5, .9) * (i % 2 ? 1 : -1), o: rnd(0, 1.3), x: rnd(-1.1, 1.1), y: rnd(-.35, .9), home: i < 6 }));
   // Roosting bats
   const roost = []; for (let i = 0; i < 26; i++) { const w = wall([13.5, 33.5, 43, 62.5][i % 4] + rnd(-.5, .5), Math.PI / 2 + [.35, -.4, .5, -.3][i % 4] + rnd(-.13, .13)); roost.push({ x: w.x, y: w.y - .02, z: w.z, s: rnd(.8, 1.15), ry: rnd(0, 6) }); }
   many(merge([[ball(), 0x1f1512, M(0, -.11, 0, .045, .1, .035)], [ball(), 0x4a3222, M(0, -.17, .012, .03, .05, .03)], [ball(), 0x54392a, M(0, -.225, .012, .026)], [ear(), 0x1f1512, M(.016, -.255, .01, 1, 1, 1, Math.PI)], [ear(), 0x1f1512, M(-.016, -.255, .01, 1, 1, 1, Math.PI)]]), new T.MeshStandardMaterial({ vertexColors: true, roughness: .75 }), roost);
@@ -1304,7 +1315,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
     "varying float o,k,big; void main(){ float r=length(gl_PointCoord-.5)*2., e=max(0.,1.-r); vec3 c=mix(vec3(1.,.94,.8),vec3(1.,.72,.4),smoothstep(.1,.8,k)); gl_FragColor=vec4(c*mix(pow(e,5.)*4.5+e*e*.22,smoothstep(1.,.75,r)*.3,big)*o,1.); }", true);
   embers.material.uniforms.drift = drift; embers.material.uniforms.sway = sway;
   await pause();
-  const shrine = makeShrine({ T, scene, small, time, px, O: { x: lampX, y: LY, z: lampZ }, on, envMap, N2, netOf }); // the Siddha at the end of the walk, and the book he becomes
+  const shrine = makeShrine({ T, scene, small, time, px, O: { x: lampX, y: LY, z: lampZ }, on, envMap, N2, netOf, soul, SOUL }); // the Siddha at the end of the walk, and the book he becomes
   await pause();
 
   // ---- Light ----
@@ -1380,7 +1391,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const CHANGE = .823, HOLDS = .85, QUICK = 2.2, BEFORE = () => tall ? 5.5 : 4.5, shrineAt = (q) => { const k = smooth((q - HOLDS - .004) / .1), a = tall ? [5.5, 1.62, 2.45] : [4.5, 1.6, 2.3], b = tall ? [.5, 2.45, .82] : [.32, 1.8, .82]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]; }; // he changes the moment the visitor moves on towards him, and QUICK times faster than RITE is written: a Siddha does not stay to be looked at
   // How fast the visitor may go. The scroll says where he should be; he goes there at a walker's pace, measured by how far he moves and how far he turns his
   // head together. So one turn of the wheel never throws him forward or swings his gaze round, anywhere in the cave. Far behind, he hurries
-  const toLamp = (dep) => smooth((dep - LAMP_D + 15.5) / 6); // once the last rishi is behind him he looks to the lamp, and keeps looking at it
+  const toLamp = (dep) => smooth((dep - LAMP_D + 8.4) / 3); // once round the last turn he looks to the Siddha, and keeps looking at him
   const way = (q) => { // the path of "render" without its breathing: where he is, and which way he looks
     const go = clamp(q / .82), d = start - walked(line.total * (1 - Math.pow(1 - go, 1.1))) - lampZ, T1 = line.total * (1 - Math.pow(1 - go, 1.1)), here = smooth((q - .745) / .11), z = lampZ + d - BEFORE() + shrineAt(q)[0], dep = -z, az = z - 4.5;
     let x = mix(dep > 0 ? bend(Math.min(dep, LAMP_D)) : 0, lampX, here), zz = z, lx = mix(az < 0 ? bend(Math.min(-az, LAMP_D)) : 0, lampX, Math.max(here, toLamp(dep))), lz = mix(az, lampZ, here); const seen = [];
@@ -1503,7 +1514,8 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       gl.toneMappingExposure = mix(mix(1.15 + .4 * woods, 1.64, dark), 1.2, gold) * (1 + .3 * seeing * dark * (1 - here)); sky.intensity = 1.9 * (1 + 1.8 * seeing * dark) * (1 - .42 * woods); sky.color.copy(skyDay).lerp(skyWood, woods); sky.groundColor.copy(gndDay).lerp(gndWood, woods); // under the trees the light comes down green-gold
       const at = shrine.update(s, dt, change, dep > LAMP_D - 34 || on2 > 0, cam.position, scene.fog.color, scene.fog.density, change > RITE.land + .8 && kB > (openK > 0 ? .45 : .75) ? (jump ? 2 : 1) : 0, tall), hush = mix(1, at.dim, here); openK = at.open; jump = false; if (at.shake) { cam.position.y += at.shake; cam.rotateZ(at.shake * .25); }
       const fl = .5 * Math.sin(s * 7.7) + .3 * Math.sin(s * 17.3) + .2 * Math.sin(s * 29);
-      lampLight.intensity = 50 * at.light * (1 + .04 * fl * at.warm); lampLight.position.copy(at.at); lampLight.color.setRGB(mix(.84, 1, at.warm), mix(.9, .565, at.warm), mix(1, .233, at.warm));
+      lampLight.intensity = 50 * at.light * (1 + .04 * fl * at.warm) * (1 - .7 * at.own); lampLight.distance = mix(30, 11, at.own); lampLight.position.copy(at.at); lampLight.color.setRGB(mix(.84, 1, at.warm), mix(.9, .565, at.warm), mix(1, .233, at.warm)); // while he sits there his own light (soul) does most of the lighting
+      soul.value[3].set(bend(LAMP_D - 5), CY + 1, 5 - LAMP_D, soul.value[1].w); // the mouth of his cavern, from where his light spills round the last turn
       // every torch burns from the first step to the last; those round the far bends, out of sight, lend their lamp to nearer ones
       let first = torches.findIndex((o) => o.d > dep - 9); if (first < 0) first = torches.length; first = Math.min(first, torches.length - pool.length);
       for (let j = first; j < first + pool.length; j++) {
@@ -1518,8 +1530,9 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
 
       // Bats: some circle the cavern; the rest burst past the visitor near the first bend
       const zone = dep > 11.5 && dep < 19; if (zone && !wasNear) startled = s; wasNear = zone;
+      const batsOff = 22 * (1 - smooth((change - RITE.land - .3) / 3.5)); // while the Siddha sits there the bats keep away in the dark; once the bundle has come down they fly in out of the rock
       fly.forEach((b, i) => {
-        if (b.home) { const a = b.a + s * b.v; dummy.position.set(lampX + Math.sin(a) * b.r, b.h + Math.sin(s * 1.3 + b.a) * .4, lampZ + Math.cos(a) * b.r * .8); dummy.rotation.set(0, a + (b.v > 0 ? -1 : 1) * Math.PI / 2, b.v > 0 ? .35 : -.35, "YXZ"); }
+        if (b.home) { const a = b.a + s * b.v, r = b.r + batsOff; dummy.position.set(lampX + Math.sin(a) * r, b.h + Math.sin(s * 1.3 + b.a) * .4, lampZ + Math.cos(a) * r * .8); dummy.rotation.set(0, a + (b.v > 0 ? -1 : 1) * Math.PI / 2, b.v > 0 ? .35 : -.35, "YXZ"); }
         else {
           const k = (s - startled - b.o) / 2.4, bd = dep + 13 - k * 21;
           if (k < 0 || k > 1) dummy.position.set(0, -9, 0);
