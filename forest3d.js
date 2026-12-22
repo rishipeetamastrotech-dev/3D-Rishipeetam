@@ -113,8 +113,8 @@ window.makeForest = async (C) => {
     for (let i = 0; i <= rings; i++) { const y = -.35 + (o.h + .35) * Math.pow(i / rings, 1.75); for (let k = 0; k <= seg; k++) { const a = k / seg * 6.2832, p = skinAt(o, a, y), q = skinAt(o, a + .03, y), w = skinAt(o, a, y + .05); v1.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); v2.set(w[0] - p[0], w[1] - p[1], w[2] - p[2]); v3.crossVectors(v1, v2).normalize(); P.push(...p); N.push(v3.x, v3.y, v3.z); U.push(k / seg * turns, y / 1.15); H.push(clamp(o.r * 1.3, .45, 1)); }
       if (i) for (let k = 0; k < seg; k++) { const q = at + (i - 1) * (seg + 1) + k, w = q + seg + 1; I.push(q, q + 1, w, q + 1, w + 1, w); } }
   };
-  // Where the sun comes through: over the glades, and here and there over the path, the roof has gaps, cut along the way the light falls
-  const gap = (X, Y, Z) => { if (Y < 6) return 0; const x = X - LEAN[0] * Y, z = Z - LEAN[1] * Y; return Math.max(glade(x, z) * .97, glade(X, Z) * .6, smooth((noise(x * .3, 9, z * .3) - .02) / .12) * smooth((4.5 - Math.abs(x - trail(z))) / 2) * .92); };
+  // Where the sun comes through: over the glades, and here and there over the path, the roof has gaps, cut along the way the light falls. Even over the glades some leaves still hang, so that the sky shows only in patches
+  const gap = (X, Y, Z) => { if (Y < 6) return 0; const x = X - LEAN[0] * Y, z = Z - LEAN[1] * Y; return Math.max(glade(x, z) * .82, glade(X, Z) * .45, smooth((noise(x * .3, 9, z * .3) - .02) / .12) * smooth((4.5 - Math.abs(x - trail(z))) / 2) * .92); };
   const trees = [], lianas = [], ferns = [], limbTips = [];
   for (let tries = 0; trees.length < (small ? 84 : 158) && tries < 16000; tries++) { // the first few are giants, close beside the path; many stand far ahead of him, where the path ends
     const n = trees.length, giant = n < (small ? 11 : 14), z = !giant && n % 4 === 0 ? rnd(17.4, 31) : rnd(17, FZ), back = n % 4 === 0, r = giant ? rnd(.72, 1.15) : back ? rnd(.1, .26) : .2 + Math.pow(rnd(), 2) * .5, x = giant ? trail(z) + (n % 2 ? -1 : 1) * rnd(1.5 + r * 1.7, small ? 5 : 7.2) : back ? trail(z) + (n % 2 ? -1 : 1) * rnd(1.5, 8) : small ? rnd(-13, 13) : trail(z) + (rnd() < .5 ? -1 : 1) * Math.pow(rnd(), .8) * 27;
@@ -175,11 +175,11 @@ window.makeForest = async (C) => {
   for (let i = 0; i < (small ? 14 : 26); i++) { const z = TZ + rnd(-1.4, 1.4); shrub(trail(z) + (i % 2 ? 1 : -1) * rnd(.7, 9), z, 11, rnd(1.1, 1.8)); }
   // The crest of the falls and the cliff over the mouth are overgrown; lower down, where the visitor will stand, the rock stays bare
   for (let i = 0; i < (small ? 110 : 300); i++) { const w = wall(-rnd(.34, .78), rnd(.25, 2.9)); if (w.y < 9.5) continue; for (let q = 0; q < 3; q++) crest.push({ x: w.x, y: w.y, z: w.z + .1, s: rnd(1.4, 2.8), ry: rnd(-1.2, 1.2), rx: rnd(.6, 2), rz: rnd(-.4, .4) }); }
-  // Grass: thick in the glades, in tufts along the path
+  // Grass: thick in the glades, in a few dark tufts along the path
   { const P = [], U = [], S = [], I = [], [ux, uy, uw, uh] = LEAVES[2]; for (let b = 0; b < (small ? 7 : 11); b++) { const a = b * 2.4 + rnd(-.4, .4), L = rnd(.6, 1.1), lean = rnd(.12, .55), w = rnd(.011, .019), r = rnd(0, .07), o = P.length / 3, cx = Math.sin(a), cz = Math.cos(a), sh = rnd(.7, 1.2); for (let k = 0; k <= 4; k++) { const t = k / 4, d = r + lean * L * t * t, y = L * t * (1 - .35 * lean * t); for (const s of [-1, 1]) { P.push(cx * d + cz * s * w * (1 - t * t * .95), y, cz * d - cx * s * w * (1 - t * t * .95)); U.push(ux + uw * (.5 + s * .1), uy + uh * (.25 + t * .5)); S.push(sh * (.5 + .7 * t)); } if (k) { const q = o + (k - 1) * 2; I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(U, 2)); g.setAttribute("sh", new T.Float32BufferAttribute(S, 1)); g.setIndex(I); g.computeVertexNormals(); { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) { const x = n.getX(i) * .5, z = n.getZ(i) * .5, l = Math.hypot(x, 1, z); n.setXYZ(i, x / l, 1 / l, z / l); } } // lit as the ground is lit
-    const l = []; for (let i = 0, k = 0; k < (small ? 700 : 2300) && i < 30000; i++) { const z = rnd(NEAR + .5, FZ - 4), off = Math.pow(rnd(), 1.3) * 6, x = trail(z) + (rnd() < .5 ? -1 : 1) * off, gl = glade(x, z); if (rnd() > gl * .9 + .13 || off < .55 && rnd() < .85 || noise(x * .9, 4, z * .9) < -.12 || wet({ x, z }) || open(x, z) > .5) continue; k++; l.push({ x, y: ground(x, z) - .02, z, s: rnd(.14, .34) * (off < 1 ? .6 : 1), ry: rnd(0, 6.3), rx: rnd(-.12, .12), rz: rnd(-.12, .12) }); }
-    many(g, foliage(sheet, { own: true, lo: [.62, .78, .3], hi: [1.15, 1.08, .5], mid: .1, gloss: .5, rough: .5 }), l); }
+    const l = []; for (let i = 0, k = 0; k < (small ? 700 : 2300) && i < 30000; i++) { const z = rnd(NEAR + .5, FZ - 4), off = Math.pow(rnd(), 1.3) * 6, x = trail(z) + (rnd() < .5 ? -1 : 1) * off, gl = glade(x, z); if (rnd() > gl * .9 + .06 || off < .55 && rnd() < .85 || noise(x * .9, 4, z * .9) < -.12 || wet({ x, z }) || open(x, z) > .5) continue; k++; l.push({ x, y: ground(x, z) - .02, z, s: rnd(.14, .34) * (off < 1 ? .6 : 1), ry: rnd(0, 6.3), rx: rnd(-.12, .12), rz: rnd(-.12, .12) }); }
+    many(g, foliage(sheet, { own: true, lo: [.5, .64, .27], hi: [.92, .92, .42], mid: .1, gloss: .5, rough: .5 }), l); }
   // twigs and dead branches on the floor
   for (let i = 0; i < (small ? 60 : 170); i++) { const z = rnd(NEAR + 1, FZ - 2), off = rnd(.3, 6), x = trail(z) + (rnd() < .5 ? -1 : 1) * off, a = rnd(0, 6.3), L = off < 1.4 ? rnd(.25, .7) : rnd(.5, 2.4), r = rnd(.008, .014) * (1 + L * .7); if (open(x, z) > .5 || wet({ x, z })) continue; let h = a, X = x, Z = z; const pts = []; for (let k = 0; k <= 5; k++) { pts.push([X, ground(X, Z) + r * .8 + rnd(0, .02), Z, r * (1 - .6 * k / 5)]); h += rnd(-.4, .4); X += Math.sin(h) * L / 5; Z += Math.cos(h) * L / 5; } tube(pts, 5, .3, .5); }
   // a few great trees lying where they fell, none across the way
@@ -245,14 +245,14 @@ window.makeForest = async (C) => {
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vNw; varying float vId; float mossK;")
         .replace("#include <map_fragment>", `#include <map_fragment>
           { vec3 n=normalize(vNw); float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)), tuft=vn(vFw.xz*13.+vFw.y*9.)*.55+vn(vFw.xz*31.+vFw.y*17.)*.45, path=smoothstep(1.7,.7,abs(vFw.x-(sin(vFw.z*.13+.4)*2.4*smoothstep(14.,23.,vFw.z))));
-            vec3 grey=mix(vec3(l),diffuseColor.rgb,.5)*mix(vec3(.72,.76,.78),vec3(.95,.86,.74),vId); grey*=.55+.9*l;
+            vec3 grey=mix(vec3(l),diffuseColor.rgb,.5)*mix(vec3(.72,.76,.78),vec3(.95,.86,.74),vId); grey*=.42+.72*l;
             mossK=smoothstep(.42,.66,n.y*.5+vn(vFw.xz*1.9+vId*9.)*.4+(tuft-.5)*.25+vId*.12-path*.34);
             vec3 mo=mix(vec3(.012,.022,.005),vec3(.11,.15,.028),tuft*tuft*1.4); diffuseColor.rgb=mix(grey*mix(1.,.8,path),mo,mossK*.92); gloss=mix(mix(.6,1.3,path),.08,mossK); }`)
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(mix(.6,.42,smoothstep(1.8,.8,abs(vFw.x-sin(vFw.z*.13+.4)*2.4*smoothstep(14.,23.,vFw.z)))),1.,mossK);");
     });
     const grit = [], lay = (x, z, s, k, flat, lvl, sink) => { if (wet({ x, z }) && lvl) return; lists[lvl][k].push({ x, y: ground(x, z) - sh[k].span[1] * s * flat * sink, z, sx: s, sy: s * flat, sz: s, ry: rnd(0, 6.3), rx: rnd(-.12, .12), rz: rnd(-.12, .12) }); };
     for (let i = 0; i < (small ? 170 : 300); i++) { const z = rnd(NEAR, FZ - 2), x = trail(z) + rnd(-1.5, 1.5) * (.45 + rnd() * .55); lay(x, z, rnd(.09, .27), i % sh.length, rnd(.42, .75), 1, rnd(.22, .46)); } // the path itself: worn stones, sunk in the earth
-    for (let i = 0; i < (small ? 160 : 420); i++) { const z = rnd(NEAR, FZ - 2), x = trail(z) + rnd(-1, 1) * rnd(.4, 4.5); if (wet({ x, z })) continue; const s = rnd(.018, .062); grit.push({ x, y: ground(x, z) + s * .15, z, sx: s * rnd(.8, 1.3), sy: s * rnd(.5, .85), sz: s, ry: rnd(0, 6.3), rx: rnd(-.3, .3) }); } // pebbles
+    for (let i = 0; i < (small ? 70 : 170); i++) { const z = rnd(NEAR, FZ - 2), x = trail(z) + rnd(-1, 1) * rnd(.4, 4.5); if (wet({ x, z })) continue; const s = rnd(.018, .062); grit.push({ x, y: ground(x, z) + s * .15, z, sx: s * rnd(.8, 1.3), sy: s * rnd(.5, .85), sz: s, ry: rnd(0, 6.3), rx: rnd(-.3, .3) }); } // pebbles
     for (let i = 0; i < (small ? 18 : 52); i++) { const z = rnd(NEAR + .6, FZ - 2), k = i % sh.length, s = rnd(.2, .62), half = Math.max(sh[k].span[0], sh[k].span[2]) * .5 * s, x = trail(z) + (rnd() < .5 ? -1 : 1) * rnd(.85 + half, 6.5); if (open(x, z) > .5 || track(x, z) < half + .5) continue; lay(x, z, s, k, rnd(.75, 1.05), 0, rnd(.15, .32)); } // boulders beside it
     for (let i = 0; i < (small ? 14 : 34); i++) { const z = rnd(13.5, 26), [a, sl] = brook(z), x = -1.3 - a + (i % 2 ? 1 : -1) * rnd(1.1, 1.9) / sl; if (Math.abs(x - trail(z)) > 1.1) lists[i % 3 ? 1 : 0][i % sh.length].push({ x, y: ground(x, z) - .08, z, s: rnd(.12, .34), ry: rnd(0, 6.3) }); } // along the stream
     lists.forEach((ls, lvl) => ls.forEach((l, k) => l.length && many((lvl ? little : big)[k], stone, l)));
@@ -260,7 +260,7 @@ window.makeForest = async (C) => {
   }
   await pause();
 
-  // ---- The floor: fallen leaves under the trees; on the path trodden earth, stones and sand, with water standing in the hollows; sand by the stream ----
+  // ---- The floor: fallen leaves under the trees, and some on the path too; the path is dark, damp trodden earth and stones, with a little grey sand and water standing in the hollows; sand by the stream ----
   const zs = []; for (let z = FZ + 4; z > 12.4; z -= small ? .42 : .24) zs.push(z);
   const hollow = (x, z) => { let m = 0; for (let k = 0; k < 8; k++) m += ground(x + Math.sin(k * .785) * .55, z + Math.cos(k * .785) * .55); return m / 8 - ground(x, z); };
   const fg = grid(zs, small ? 64 : 130, (z, t) => { const half = 24 + Math.max(0, z - 20) * .3, x = trail(z) + Math.sign(t - .5) * Math.pow(Math.abs(t * 2 - 1), 1.75) * half, off = Math.abs(x - trail(z)); const hole = off < 2.4 ? hollow(x, z) : 0; return { x, y: ground(x, z) + .02 + Math.max(0, hole - .022) + (hole > .022 ? 0 : off < 6 ? (noise(x * 3.1, 5, z * 3.1) * .035 + noise(x * 8, 2, z * 8) * .014) * smooth((z - 15) / 2) : 0), z }; });
@@ -276,12 +276,12 @@ window.makeForest = async (C) => {
         float pd=abs(vGd.x)+(n1-.5)*1.3+(n2-.5)*.6, path=smoothstep(1.75,.7,pd);
         vec2 q=mat2(.8,.6,-.6,.8)*p; vec3 l1=texture2D(tG,p*.55).rgb, l2=texture2D(tG,q*.43+.31).rgb, le=mix(l1,l2,smoothstep(.4,.6,vn(p*.5+3.))); float ll=dot(le,vec3(.3,.55,.15));
         vec3 e1=texture2D(tC,p*.42).rgb, e2=texture2D(tC,q*1.3+.2).rgb; float el=dot(e1,vec3(.3,.55,.15));
-        sandy=max(path*smoothstep(.5,.66,n3+(n2-.5)*.3),smoothstep(3.1,1.5,vGd.y+(n1-.5)*1.4))*smoothstep(.6,2.2,rim+(n2-.5)*.8);
-        vec3 earth=mix(e1,e2,.4)*vec3(.5,.39,.29)*(.55+.9*el), sand=mix(vec3(.3,.235,.155),vec3(.42,.34,.235),n1)*(.62+.5*n4+.35*dot(e2,vec3(.33)))*(.82+.3*vn(p*41.));
-        leafy=smoothstep(.36,.6,(1.-path)*.85+(ll-.35)*.55+(n2-.5)*.3+smoothstep(.62,.8,n1)*.3-sandy*.25);
+        sandy=max(path*smoothstep(.6,.76,n3+(n2-.5)*.3)*.55,smoothstep(3.1,1.5,vGd.y+(n1-.5)*1.4))*smoothstep(.6,2.2,rim+(n2-.5)*.8);
+        vec3 earth=mix(e1,e2,.4)*vec3(.44,.33,.24)*(.55+.9*el), sand=mix(vec3(.2,.165,.12),vec3(.28,.23,.17),n1)*(.62+.5*n4+.35*dot(e2,vec3(.33)))*(.82+.3*vn(p*41.));
+        leafy=smoothstep(.36,.6,(1.-path*.8)*.85+(ll-.35)*.55+(n2-.5)*.3+smoothstep(.62,.8,n1)*.3-sandy*.25);
         vec3 c=mix(mix(earth,sand,sandy*.9),le*vec3(.62,.54,.4)*(.45+.85*ll),leafy);
         mossK=smoothstep(.58,.74,vn(p*.7+11.)*.6+n2*.4)*(1.-path)*(1.-sandy)*.8; float tu=vn(p*17.)*.6+vn(p*43.)*.4; c=mix(c,mix(vec3(.014,.026,.006),vec3(.1,.14,.026),tu*tu*1.3),mossK*(1.-leafy*.5));
-        pool=smoothstep(.02,.034,vGd.z+(n4-.5)*.006+(n2-.5)*.008)*smoothstep(.35,.6,n3+.1); float damp=clamp(path*.55+smoothstep(.008,.022,vGd.z)*.6+pool+smoothstep(2.4,1.2,vGd.y),0.,1.); c*=mix(1.,.55,damp); c=mix(c,c*.5,pool);
+        pool=smoothstep(.02,.034,vGd.z+(n4-.5)*.006+(n2-.5)*.008)*smoothstep(.35,.6,n3+.1); float damp=clamp(path*.75+smoothstep(.008,.022,vGd.z)*.6+pool+smoothstep(2.4,1.2,vGd.y),0.,1.); c*=mix(1.,.55,damp); c=mix(c,c*.5,pool);
         c=mix(c,c*vec3(.5,.47,.4),pool); c*=mix(.55,1.,smoothstep(.1,1.8,rim)); diffuseColor.rgb*=c; gloss=mix(.25,1.1,damp*.6)*(1.-pool)+pool*(.75+.5*vn(p*2.3+t*.1)); }`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(mix(.95,.6,leafy*.4),.07,pool);")
       .replace("#include <normal_fragment_maps>", `{ vec2 p=vFw.xz, q=mat2(.8,.6,-.6,.8)*p; vec2 a=texture2D(tGN,p*.55).xy*2.-1., b=texture2D(tN,p*.42).xy*2.-1., c=texture2D(tN,q*1.3+.2).xy*2.-1.; vec2 g=mix(b*1.1+c*.7,a*1.3,leafy); g=mix(g,c*.35+(vec2(vn(p*vec2(5.,16.)),vn(p*vec2(5.,16.)+9.))-.5)*.5,sandy*(1.-leafy)*.8)*(1.-pool*.96);
@@ -312,12 +312,12 @@ window.makeForest = async (C) => {
     sun.dispose(); sky.dispose(); mats.forEach((m) => m.dispose()); shade.value = out.texture;
   };
 
-  // ---- Shafts of sun: the mist is lit wherever the sun comes through the leaves ----
+  // ---- Shafts of sun: the mist is lit wherever the sun comes through the leaves, most of all low down between the trunks; where the roof is wide open, or high above it, the air takes little light, so the sun shows in shafts and not as a milky haze ----
   const beams = { uniforms: { a: { value: null }, tS: shade, sunK, t: time, at: { value: new T.Vector3() }, turn: { value: new T.Matrix3() }, lens: { value: new T.Vector4() } },
     fragmentShader: `uniform sampler2D a; uniform float t; uniform vec3 at; uniform mat3 turn; uniform vec4 lens; ${N2} ${SHADE.replaceAll("texture2D(tS,u)", "textureLod(tS,u,1.)")}
       void main(){ vec2 p=u*2.-1.; vec3 d=turn*vec3((p+lens.zw)/lens.xy,-1.); float l=length(d), k=texture2D(a,u).a, far=k>1.02?(k-1.)*l:k>.999?40.:7.; d/=l; far=min(far,36.);
-        float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), s=0., dt=far/26.; for(int i=0;i<26;i++){ float r=(float(i)+j)*dt; vec3 w=at+d*r; if(w.z<13.||w.y<-.5) continue; float e=smoothstep(13.,18.,w.z)*smoothstep(0.,3.,r)*exp(-r*.035)*(.45+.55*exp(-max(0.,w.y)*.16)); float q=sunAt(w); s+=q*q*e*(.45+.9*vn(w.xz*.45+vec2(t*.09,w.y*.4-t*.05)))*dt; }
-        float ph=.22+1.5*pow(max(0.,dot(d,vec3(${SUN.toArray().map((v) => v.toFixed(4)).join(",")}))*.5+.5),5.); gl_FragColor=vec4(vec3(1.,.9,.66)*s*ph*sunK*.0125,1.); }` };
+        float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), s=0., dt=far/26.; for(int i=0;i<26;i++){ float r=(float(i)+j)*dt; vec3 w=at+d*r; if(w.z<13.||w.y<-.5) continue; float e=smoothstep(13.,18.,w.z)*smoothstep(0.,3.,r)*exp(-r*.035)*(.08+.92*exp(-max(0.,w.y)*.2)); float q=sunAt(w), o=skyAt(w); s+=q*q*q*(1.-.75*o)*e*(.45+.9*vn(w.xz*.45+vec2(t*.09,w.y*.4-t*.05)))*dt; }
+        float ph=.22+1.5*pow(max(0.,dot(d,vec3(${SUN.toArray().map((v) => v.toFixed(4)).join(",")}))*.5+.5),5.); gl_FragColor=vec4(vec3(1.,.9,.66)*s*ph*sunK*.034,1.); }` };
   const aim = (cam, full) => { const e = cam.projectionMatrix.elements; beams.uniforms.a.value = full.texture; beams.uniforms.at.value.copy(cam.position); beams.uniforms.turn.value.setFromMatrix4(cam.matrixWorld); beams.uniforms.lens.value.set(e[0], e[5], e[8], e[9]); };
 
   // ---- Motes in the sun, and leaves coming down ----
