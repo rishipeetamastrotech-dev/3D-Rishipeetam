@@ -80,9 +80,9 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf }) =>
     const near = blur(mask, 2), mid = blur(mask, 7), far = blur(mask, 16), soft = blur(mask, 1), d = new Uint8Array(gw * gh * 4); for (let n = 0; n < gw * gh; n++) d.set([near[n] * 255, mid[n] * 255, far[n] * 255, soft[n] * 255], n * 4);
     const tx = new T.DataTexture(d, gw, gh, T.RGBAFormat); tx.magFilter = tx.minFilter = T.LinearFilter; tx.needsUpdate = true; sheets.push(tx);
     const m = on(new T.Mesh(new T.PlaneGeometry(2.9 + 2 * M, 3.1 + 2 * M), shader("varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      `uniform sampler2D halo; uniform float t,br,glow,blaze; varying vec2 u; ${N2} void main(){ vec2 c=vec2(.5,.45), q=c+(u-c)/(1.+.035*br), f=vec2(vn(q*vec2(7.,4.)+vec2(0.,-t*.18))-.5,vn(q*vec2(5.,3.)+vec2(4.,-t*.14))-.5);
+      `uniform sampler2D halo; uniform float t,br,glow,blaze,gone; varying vec2 u; ${N2} void main(){ vec2 c=vec2(.5,.45), q=c+(u-c)/(1.+.035*br), f=vec2(vn(q*vec2(7.,4.)+vec2(0.,-t*.18))-.5,vn(q*vec2(5.,3.)+vec2(4.,-t*.14))-.5);
         vec4 m=texture2D(halo,q), w=texture2D(halo,q+f*.05-vec2(0.,.025+.01*sin(t*.4))); float up=smoothstep(.25,.85,q.y), n1=.55+.9*vn(q*vec2(4.,2.4)+vec2(t*.05,-t*.21)), rise=pow(vn(vec2(q.x*8.+sin(q.y*4.+t*.22)*.5,q.y*1.7-t*.22)),2.)*w.b;
-        float a=(m.r*.08+w.g*(.34+.14*br)*n1+w.b*(.17+.07*br)*(.7+.6*up)+rise*.2)*(1.-smoothstep(.3,.8,m.a)*.9); vec3 col=mix(vec3(.85,.91,1.),vec3(1.,.98,.94),clamp(w.g*1.5,0.,1.));
+        float a=(m.r*.08+w.g*(.34+.14*br)*n1+w.b*(.17+.07*br)*(.7+.6*up)+rise*.2)*(1.-smoothstep(.3,.8,m.a)*.9*(1.-smoothstep(-.25,.05,gone))); vec3 col=mix(vec3(.85,.91,1.),vec3(1.,.98,.94),clamp(w.g*1.5,0.,1.));
         gl_FragColor=vec4(col*a*1.35*glow*(.75+.4*br+1.3*blaze),1.); }`, { uniforms: { halo: { value: tx } } })), 1, 5); m.position.set(0, 1.55, .15); return m;
   };
   const load = async ([a, b, c], open) => { // his colour, his sheet of slopes and lights, his height
