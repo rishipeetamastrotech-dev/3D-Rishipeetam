@@ -20,8 +20,8 @@
   // Phones and upright tablets: words above, picture below. Keep in step with style.css.
   const stacked = matchMedia("(max-width:760px),(max-aspect-ratio:1/1)");
   const able = () => !still.matches && !navigator.connection?.saveData && !!window.WebGL2RenderingContext;
-  let intro = 1, hurry = false, lastT = 0, warm = 0, born = 0; // the walk through the forest: 0 to 1, played by itself when the cave first appears
-  const INTRO = matchMedia("(max-width:760px)").matches ? 14 : 16, smooth = (v) => (v = Math.min(1, Math.max(0, v)), v * v * (3 - 2 * v));
+  let intro = 1, lastT = 0, warm = 0, born = 0, holdTill = 0; // the walk through the forest: 0 to 1, played by itself when the cave first appears
+  const INTRO = matchMedia("(max-width:760px)").matches ? 10.5 : 12, smooth = (v) => (v = Math.min(1, Math.max(0, v)), v * v * (3 - 2 * v));
   let cave = null, shade = null, leaves = null, sound = null, soundOn = false, queued = false, moved = 0, skip = false;
 
   // Where there can be no walk, the cave's photograph fills one screen and the page goes straight on to the questions
@@ -43,8 +43,8 @@
     if (cave && cave.lost) endCave();
     if (!cave) return;
     const p = progress(), c = Math.min(1, p * 9), dt = Math.min(.1, (t - (lastT || t)) / 1000); lastT = t;
-    if (intro < 1 && !hurry && warm < 8 && t - (born || (born = t)) < 2500) warm = dt > 0 && dt < .04 ? warm + 1 : 0; // it sets out once the pictures have reached the graphics card and frames come evenly
-    else if (intro < 1) intro = Math.min(1, intro + dt * (hurry ? Math.max(.7, (1 - intro) / .9) : 1 / INTRO)); // any scrolling hurries it to its end
+    if (intro < 1 && warm < 8 && t - (born || (born = t)) < 2500) warm = dt > 0 && dt < .04 ? warm + 1 : 0; // it sets out once the pictures have reached the graphics card and frames come evenly
+    else if (intro < 1) intro = Math.min(1, intro + dt / INTRO); // nothing hurries it: the page holds still until the camera has reached the falls
     const fade = Math.max(0, 1 - p * 13) * (intro < 1 ? Math.max(1 - smooth(intro * INTRO / 1.6), smooth((intro - .74) / .24)) : 1); // the words of the loading page fade as the walk sets out, and return at the falls
     hero.style.opacity = shade.style.opacity = fade;
     hero.style.transform = fade < 1 ? `translateY(${-(1 - fade) * 40}px)` : "";
@@ -63,8 +63,14 @@
     if (leaves) leaves.resize();
   };
   addEventListener("resize", resize);
-  addEventListener("scroll", () => { moved = performance.now(); if (intro < 1 && scrollY > 4) hurry = true; }, { passive: true });
-  for (const e of ["wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(e, () => { if (intro < 1) hurry = true; }, { passive: true });
+  // While the forest walk plays, and for a few seconds while it loads, the page holds still: the visitor's scrolling waits until the camera has reached the falls. The link that skips to the questions still works
+  const holding = () => cave ? intro < 1 : loading && performance.now() < holdTill;
+  const hold = (e) => { if (holding() && e.cancelable) e.preventDefault(); };
+  addEventListener("wheel", hold, { passive: false });
+  addEventListener("touchmove", hold, { passive: false });
+  addEventListener("keydown", (e) => { if (holding() && [" ", "PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) && !(e.key === " " && e.target.closest && e.target.closest("a,button,input,textarea,select"))) e.preventDefault(); });
+  addEventListener("scroll", () => { moved = performance.now(); if (holding() && scrollY > 0) scrollTo({ top: 0, behavior: "instant" }); }, { passive: true });
+  document.querySelector(".skip").addEventListener("click", () => { if (cave) intro = 1; holdTill = 0; });
   still.addEventListener("change", () => { if (still.matches) { endCave(); setPath(false); } else beginCave(); });
   if (matchMedia("(hover:hover) and (pointer:fine)").matches) addEventListener("pointermove", (e) => { if (cave) cave.point(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
 
@@ -111,7 +117,7 @@
   async function beginCave() {
     if (cave || loading) return;
     if (!able()) { setPath(false); return cue(); }
-    loading = true; setPath(true);
+    loading = true; if (scrollY < 2 && !location.hash) holdTill = performance.now() + 8000; setPath(true); // only a visitor who starts at the top is held while it loads: a link into the page, or a reload further down, is left where it is
     const c = document.createElement("canvas"); c.className = "deep-view"; c.setAttribute("aria-hidden", "true");
     try {
       const phone = matchMedia("(max-width:1024px),(pointer:coarse)").matches;
@@ -126,7 +132,7 @@
       if (still.matches) { view.stop(); loading = false; return; }
       shade = document.createElement("div"); shade.className = "shade"; hero.before(shade);
       document.body.prepend(c); // the cave stays behind the whole page, from the mouth to the last line
-      view.canvas = c; view.phone = phone; cave = view; resize(); root.classList.add("deep"); if (view.forest && scrollY < innerHeight * .25) { intro = 0; hurry = false; lastT = warm = born = 0; }
+      view.canvas = c; view.phone = phone; cave = view; resize(); root.classList.add("deep"); if (view.forest && scrollY < innerHeight * .25) { intro = 0; lastT = warm = born = 0; scrollTo({ top: 0, behavior: "instant" }); }
       view.carve(async (k) => { if (!window.CARVINGS || !CARVINGS[k]) await script(`carvings/${k + 1}${phone ? "s" : ""}.js`); return CARVINGS[k]; }); // the seven carvings arrive one by one, ahead of the visitor
       view.enshrine(async () => { if (!window.SIDDHA) await script(`carvings/siddha${phone ? "-s" : ""}.js`); return SIDDHA; }, async () => { if (!window.BOOK_PICTURE) await script("book-picture.js"); return BOOK_PICTURE; }); // the Siddha at the end of the walk, and the picture on the book
       soundBtn.hidden = !(window.AudioContext || window.webkitAudioContext); ask();
