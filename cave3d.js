@@ -1419,7 +1419,8 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const sights = [...FALLS.map((f) => [-f.z, f.x, 1.75, f.z + .2, .3]), [DEN + .5, snake.x, denY + .5, snake.z, .56]]; let seeing = 0, pace = 0, lastZ = null;
   let change = 0, dwell = 0, bookOnly = false, round = null, spinning = 0, tick = 0, packed = true, W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, wasZ = 99, sharp = 0;
   // Before the Siddha he comes to a halt. When the Siddha has become the book, he goes up to it. Metres from the middle of the rock, height of the eye, height he looks at
-  const CHANGE = .845, HOLDS = .872, BEFORE = () => tall ? 5.5 : 4.5, shrineAt = (q) => { const k = smooth((q - HOLDS - .004) / .1), a = tall ? [5.5, 1.62, 2.12] : [4.5, 1.6, 2.06], b = tall ? [3.7, 1.75, 1.72] : [2.85, 1.78, 1.76]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]; };
+  // After the change he goes up to the palm leaves and looks down on them (b in shrineAt)
+  const CHANGE = .845, HOLDS = .872, BEFORE = () => tall ? 5.5 : 4.5, shrineAt = (q) => { const k = smooth((q - HOLDS - .004) / .1), a = tall ? [5.5, 1.62, 2.12] : [4.5, 1.6, 2.06], b = tall ? [.5, 2.45, .82] : [.32, 1.8, .82]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]; };
   // How fast the visitor may go. The scroll says where he should be; he goes there at a walker's pace, measured by how far he moves and how far he turns his
   // head together. So one turn of the wheel never throws him forward or swings his gaze round, anywhere in the cave. Far behind, he hurries
   const toLamp = (dep) => smooth((dep - LAMP_D + 15.5) / 6); // once the last rishi is behind him he looks to the lamp, and keeps looking at it
@@ -1448,9 +1449,9 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   };
   // Where the scrolling must be for the visitor to stand before the first rishi, and how many seconds of easy walking that is from here
   const firstStop = () => { const s = Math.pow(Math.max(0, 1 - visits[0] / line.total), 1 / 1.1), p = (1 - s) * CAVE; return [p, Math.abs(spent(share(p)) - at)]; };
-  const after = [], POSES = { // [way round the book, distance, height of the eye, height it looks at, book moved across, book moved down]. One full round, clockwise: at the end the picture faces him again
-    wide: [[-.62, 3.3, 1.9, 1.72, .27, .02], [-2.1, 2.9, 3.05, 3.2, 0, .3], [-6.283, 3.75, 1.85, 1.62, 0, -.19]],
-    tall: [[-.62, 3.7, 2.6, 2.75, 0, .4], [-2.1, 2.9, 3.05, 3.35, 0, .3], [-6.283, 4.1, 1.9, 1.62, 0, -.225]],
+  const after = [], POSES = { // [way round the palm leaves, distance, height of the eye, height it looks at, book moved across, book moved down]. One full round, clockwise: at the end the picture faces him again
+    wide: [[.25, 3.6, 3.1, .8, .27, .02], [-2.1, 2.9, 3.05, 3.2, 0, .3], [-6.283, 3.3, 3, .9, 0, -.2]],
+    tall: [[-.3, 4.4, 3.4, 1, 0, .4], [-2.1, 2.9, 3.05, 3.35, 0, .3], [-6.283, 3.4, 3.4, .9, 0, -.25]],
   };
   const held = new T.Vector3(), look = new T.Vector3(), up1 = new T.Vector3(0, 1, 0), under = new T.PerspectiveCamera(), fwd = new T.Vector3(), clipAt = new T.Plane(), clip4 = new T.Vector4(), q4 = new T.Vector4();
   under.layers.set(0); under.layers.enable(1);
