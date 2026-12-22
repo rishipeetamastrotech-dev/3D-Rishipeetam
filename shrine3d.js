@@ -1,5 +1,5 @@
 // Rishipeetam: the end of the cave. Over the flat rock a Siddha of immense age is risen a little into the air, deep in meditation, breathing slowly in a white aura.
-// When the visitor comes before him he turns to light and rises into a star that is born over his crown; the same light comes down again and becomes a bundle of palm leaves.
+// When the visitor comes before him a light wakes in his heart and goes out through him; he is taken into it, it opens over the whole cavern and the one who watches, and comes down again as a bundle of palm leaves.
 // When the visitor comes over the bundle it opens: the board with the Swamy's picture rises and stands in the air, and four leaves come up out of it with sayings of the scriptures on them.
 // The Siddha is sculpted beforehand by tools/siddha.js (python tools/carve.py siddha); his face is the painting the owner chose. The picture on the bundle is shown just as it is.
 // cave3d.js calls this once, then `update` for every frame. `RITE` says when each part of the change happens, in seconds.
@@ -8,28 +8,25 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf, soul
   const R = window.RITE, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
   let dice = 4711; const rnd = (a = 0, b = 1) => a + (b - a) * ((dice = (dice * 16807) % 2147483647) / 2147483647);
   const SZ = .842, LIFT = .42, AT = new T.Vector3(O.x, O.y - .06 + LIFT, O.z - .45), PW = 2.9, PH = 3.1; // his picture is worked in units of .842 m; AT is the middle of its foot. He floats LIFT metres over his seat
-  const CROWN = new T.Vector3(O.x, AT.y + 2.88 * SZ, AT.z + .42 * SZ), STAR = new T.Vector3(O.x, CROWN.y + .95, CROWN.z - .1), HEART = new T.Vector3(O.x, AT.y + 1.72 * SZ, AT.z + .5);
-  const br = { value: 0 }, blaze = { value: 0 }, gone = { value: -.3 }, glow = { value: 1 }, come = { value: 0 }, fogC = { value: new T.Color() }, fogK = { value: .02 }, lamps = { value: 1 }, starK = { value: 1 }, rite = { value: 0 }, since = { value: 99 }, phase = { value: 0 };
-  // the order in which he leaves: from the seat upward, his face last. Used alike by his skin and by the grains of light that rise from it
-  const order = (x, y) => .8 * clamp((y - .05) / 2.85) + .2 * (.5 + .5 * Math.sin(x * 23.1 + 2 * Math.sin(y * 17.3)) * Math.sin(y * 19.7 + 2 * Math.sin(x * 13.1)));
-  const ORDER = "float order(vec2 p){ return .8*clamp((p.y-.05)/2.85,0.,1.)+.2*(.5+.5*sin(p.x*23.1+2.*sin(p.y*17.3))*sin(p.y*19.7+2.*sin(p.x*13.1))); }";
+  const HEART = new T.Vector3(O.x, AT.y + 1.72 * SZ, AT.z + .5), CORE = new T.Vector3(O.x, HEART.y, AT.z + 1.12 * SZ); // his heart, and where its light shows, just before the beard that falls over his chest
+  const br = { value: 0 }, blaze = { value: 0 }, gone = { value: -.3 }, glow = { value: 1 }, come = { value: 0 }, fogC = { value: new T.Color() }, fogK = { value: .02 }, lamps = { value: 1 }, core = { value: 0 }, kindle = { value: 0 }, wake = { value: 0 }, rite = { value: 0 }, since = { value: 99 }, phase = { value: 0 };
+  // the order in which he leaves: from the ends of his limbs and hair in towards his heart, his face and heart last. Used alike by his skin and by the grains of light that go from it
+  const order = (x, y) => .82 * clamp(1 - Math.hypot(x, (y - 1.72) * (y > 1.72 ? .8 : 1)) / 2.1) + .18 * (.5 + .5 * Math.sin(x * 23.1 + 2 * Math.sin(y * 17.3)) * Math.sin(y * 19.7 + 2 * Math.sin(x * 13.1)));
+  const ORDER = "float order(vec2 p){ return .82*clamp(1.-length(vec2(p.x,(p.y-1.72)*(p.y>1.72?.8:1.)))/2.1,0.,1.)+.18*(.5+.5*sin(p.x*23.1+2.*sin(p.y*17.3))*sin(p.y*19.7+2.*sin(p.x*13.1))); }";
   // Breath: the ribs open and rise, the belly is drawn in, shoulders and head lift a little. Works in the figure's own measure
   const BREATHE = "uniform float br; vec3 breathe(vec3 p){ vec2 d=vec2(p.x,p.y-.59)/.285; float r=exp(-pow(d.x/1.75,2.)-pow((d.y-3.7)/1.35,2.)), b=exp(-pow(d.x/1.3,2.)-pow((d.y-1.45)/.75,2.)), up=smoothstep(1.,4.8,d.y); return vec3(d.x*.08*exp(-pow((d.y-3.3)/1.5,2.))*smoothstep(2.5,1.5,abs(d.x)),up*.2+r*.06,r*.5-b*.36)*.285*br; }";
-  const all = { br, blaze, gone, glow, come, fogC, fogK, lamps, starK, rite, since, phase, t: time, px };
+  const all = { br, blaze, gone, glow, come, fogC, fogK, lamps, core, kindle, wake, rite, since, phase, t: time, px };
   const v3 = (a) => `vec3(${a.map((v) => v.toFixed(3)).join(",")})`;
   const shader = (v, f, o = {}) => new T.ShaderMaterial({ uniforms: { ...all, ...o.uniforms }, vertexShader: v, fragmentShader: f, transparent: true, depthWrite: false, blending: T.AdditiveBlending, ...o.with });
   // a sheet of light that always faces the visitor
   const board = (w, h, at, f, order, o = {}) => {
     const m = on(new T.Mesh(new T.PlaneGeometry(1, 1), shader(`uniform vec2 size; varying vec2 p; varying float h; void main(){ h=position.y+.5; p=position.xy*size; vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.); vec3 u=normalize(mat3(viewMatrix)*vec3(0.,1.,0.)); ${o.upright ? "vec3 s=normalize(cross(u,-c.xyz));" : "vec3 s=vec3(1.,0.,0.); u=vec3(0.,1.,0.);"} c.xyz+=s*p.x+u*p.y; gl_Position=projectionMatrix*c; }`,
-      `varying vec2 p; varying float h; uniform float t,br,blaze,glow,come,rite,starK,since; ${N2} ${o.lib || ""} void main(){ ${f} }`, { ...o, uniforms: { size: { value: new T.Vector2(w, h) }, ...o.uniforms } })), 1, order); m.position.copy(at); return m;
+      `varying vec2 p; varying float h; uniform float t,br,blaze,glow,come,rite,core,since; ${N2} ${o.lib || ""} void main(){ ${f} }`, { ...o, uniforms: { size: { value: new T.Vector2(w, h) }, ...o.uniforms } })), 1, order); m.position.copy(at); return m;
   };
 
-  // ---- The star that is born over his crown as he turns to light, and the thread of light from his crown to it. Before that his only light is his own, which lights the rock and the air round him (soul, in cave3d.js) ----
-  const beam = board(.9, 1, new T.Vector3(O.x, 0, CROWN.z), `float x=abs(p.x), w=mix(.06,.018,h)*(1.+.25*br+.45*blaze), core=exp(-pow(x/w,2.)), veil=exp(-x/(w*3.2));
-      float run=.72+.5*vn(vec2(p.x*30.,h*7.-t*2.1))+.4*vn(vec2(3.,h*22.-t*4.3)); vec3 c=mix(vec3(1.,.97,.92),vec3(.84,.91,1.),smoothstep(.05,.7,h));
-      gl_FragColor=vec4(c*(core*1.05+veil*.28*smoothstep(.45,.2,x))*run*smoothstep(0.,.08,h)*starK*(.5+.5*br+.35*blaze),1.);`, 6, { upright: 1 });
-  const star = board(3.2, 3.2, STAR, `float r=length(p), k=.85+.15*sin(t*2.3)+.08*sin(t*7.1); float a=atan(p.y,p.x), s=exp(-r*9.)*1.5+.022/(r*r*14.+.02)+exp(-r*3.2)*.16, f=(pow(abs(cos(a*8.+t*.04)),70.)*exp(-r*6.)+pow(abs(cos(a*8.+.196-t*.03)),90.)*exp(-r*9.)*.6)*(.75+.25*sin(t*1.7+a*3.));
-      gl_FragColor=vec4(vec3(.9,.94,1.)*(s+f*.8)*k*starK*(.7+.45*br+.45*blaze)*smoothstep(1.6,1.,r),1.);`, 7);
+  // ---- The light in his heart. Before the change his only light is his own, which lights the rock and the air round him (soul, in cave3d.js); as he draws breath it wakes in his heart and shines out through him: soft, white, with no rays ----
+  const heart = board(1.7, 1.7, CORE, `float r=length(p), k=.9+.1*sin(t*2.1)+.05*sin(t*5.3), s=exp(-r*13.)*.9+exp(-r*4.5)*.06;
+      gl_FragColor=vec4(vec3(1.,.975,.94)*s*k*core*(.6+.3*br+.3*blaze)*smoothstep(.85,.4,r),1.);`, 7);
 
   // ---- The Siddha ----
   let figure = null, grains = null; const skin = { value: null }, sheet = { value: null }, eye = { value: new T.Vector3(0, 1.4, 5) };
@@ -37,25 +34,26 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf, soul
   const flesh = new T.ShaderMaterial({ uniforms: { ...all, skin, sheet, eye, soul }, alphaToCoverage: true, side: T.DoubleSide,
     vertexShader: `uniform sampler2D sheet; uniform float t; varying vec2 u; varying vec3 P; varying vec2 tilt; varying float far; varying vec3 Wp; ${BREATHE}
       void main(){ u=uv; vec3 q=breathe(position); float hair=smoothstep(.5,1.,texture2D(sheet,vec2((1.+clamp(uv.x,.002,.998))*.5,clamp(uv.y,.002,.998)*.25)).r), low=smoothstep(2.45,1.,position.y); q.x+=hair*low*(sin(t*.55+position.y*1.6+position.x*.7)+.45*sin(t*1.23+position.y*3.3))*.012; const float e=.02; tilt=vec2(breathe(position+vec3(e,0.,0.)).z-q.z,breathe(position+vec3(0.,e,0.)).z-q.z)/e; P=position+q; Wp=(modelMatrix*vec4(P,1.)).xyz; vec4 c=modelViewMatrix*vec4(P,1.); far=length(c.xyz); gl_Position=projectionMatrix*c; }`,
-    fragmentShader: `uniform sampler2D skin,sheet; uniform vec3 eye,fogC; uniform float t,blaze,gone,glow,come,fogK,lamps,starK,br; varying vec2 u; varying vec3 P; varying vec2 tilt; varying float far; varying vec3 Wp; ${N2} ${ORDER} ${SOUL}
+    fragmentShader: `uniform sampler2D skin,sheet; uniform vec3 eye,fogC; uniform float t,blaze,gone,glow,come,fogK,lamps,br,kindle,wake; varying vec2 u; varying vec3 P; varying vec2 tilt; varying float far; varying vec3 Wp; ${N2} ${ORDER} ${SOUL}
       float tile(float a,float b){ return texture2D(sheet,vec2((a+clamp(u.x,.002,.998))*.5,1.-(b+1.-clamp(u.y,.002,.998))*.25)).r; }
       void lamp(vec3 at,vec3 tint,float r,float seen,vec3 n,vec3 v,float flesh,float hair,inout vec3 s,inout vec3 g){ vec3 d=at-P; float l=length(d); d/=l; float f=1./(.35+l*l/r), k=dot(n,d); vec3 w=flesh*vec3(.2,.12,.08)+hair*.25;
-        s+=tint*f*max(vec3(0.),(k+w)/(1.+w))*mix(vec3(seen),vec3(1.),flesh*vec3(.05,.015,0.)); vec3 h=normalize(d+v); float a=max(0.,dot(n,h)); g+=tint*f*seen*(flesh*(pow(a,22.)*.06+pow(a,90.)*.05)+hair*pow(a,14.)*.05+(1.-flesh-hair)*pow(a,20.)*.03); }
+        s+=tint*f*max(vec3(0.),(k+w)/(1.+w))*mix(vec3(seen),vec3(1.),flesh*vec3(.05,.015,0.)+hair*.45); vec3 h=normalize(d+v); float a=max(0.,dot(n,h)); g+=tint*f*seen*(flesh*(pow(a,22.)*.06+pow(a,90.)*.05)+hair*pow(a,14.)*.05+(1.-flesh-hair)*pow(a,20.)*.03); }
       // the light that comes out of the cave's last steps (exposure 1.2 at his place, ACES, then a touch more colour and contrast in cave3d.js) as the colour the painter laid down; only the brightest are held back a little, so that they never bloom into a glow
       vec3 asPainted(vec3 k){ vec3 T=pow(clamp(k,0.,1.),vec3(1./2.2)); T-=max(T-.78,0.)*.6; vec3 g=T; for(int i=0;i<4;i++){ vec3 h=g+.28*(g*g*(3.-2.*g)-g)-T, d=1.+.28*(6.*g-6.*g*g-1.); g=clamp(g-h/d,0.,1.); }
         float l=dot(g,vec3(.3,.59,.11)); g=max(vec3(0.),l+(g-l)/1.1); vec3 v=mat3(vec3(0.64304,0.05927,0.00596),vec3(0.31119,0.93144,0.06393),vec3(0.04578,0.00929,0.93012))*min(pow(g,vec3(2.2)),vec3(.97));
         vec3 A=1.-.983729*v, B=.0245786-.432951*v, C=-(.000090537+.238081*v), q=(-B+sqrt(max(B*B-4.*A*C,vec3(0.))))/(2.*A); return max(mat3(vec3(1.76474,-0.14703,-0.03634),vec3(-0.67578,1.16025,-0.16244),vec3(-0.08896,-0.01322,1.19877))*q,vec3(0.))*.5; }
       void main(){ vec4 k=texture2D(skin,u); float a=clamp((k.a-.5)/max(fwidth(k.a),.001)+.5,0.,1.), f=order(P.xy)+.09*(h21(floor(P.xy*210.))-.5)+.06*(vn(P.xy*26.)-.5); if(a<.03||f<gone) discard;
         vec2 e=vec2(tile(0.,0.),tile(1.,0.))*2.-1.; e-=tilt*(1.-dot(e,e)); vec3 n=normalize(vec3(e,sqrt(max(.03,1.-dot(e,e))))), v=normalize(eye-P); float ao=tile(0.,1.), what=tile(1.,3.), hair=smoothstep(.5,1.,what), flesh=1.-smoothstep(.0,.33,what); vec3 s=vec3(0.), g=vec3(0.); 
-        float aw=glow*(.75+.4*br); lamp(${v3(LIGHT.left)},vec3(1.75,1.75,1.85)*aw,1.6,tile(0.,2.),n,v,flesh,hair,s,g); lamp(${v3(LIGHT.right)},vec3(1.6,1.62,1.75)*aw,1.6,tile(1.,2.),n,v,flesh,hair,s,g);
-        lamp(${v3(LIGHT.torch)},vec3(1.09,.8,.5),2.4,tile(0.,3.),n,v,flesh,hair,s,g); lamp(${v3(LIGHT.star)},vec3(3.,3.,3.1)*max(starK,glow*.9)*(.55+.55*br),1.9,tile(1.,1.),n,v,flesh,hair,s,g);
-        float edge=1.-max(0.,dot(n,v)), rim=pow(edge,2.4)*smoothstep(-.9,.5,n.y)*(.25+.75*ao)*(.5+.8*br+2.*blaze)*glow; vec3 L=s*(.35+.65*ao)+vec3(.06,.055,.05)*ao, c=k.rgb*L+g+rim*vec3(.95,.97,1.)*(.26+k.rgb)*1.6; c=mix(c,asPainted(k.rgb*pow(dot(L,vec3(.3,.59,.11))/.85,1.55))+g*.6+rim*vec3(.95,.97,1.)*(.26+k.rgb)*(1.6-.8*hair),max(flesh,hair)); // skin and hair keep the painting's colours, shaded by the lights round him (by their strength, not their tint, so that his skin keeps the painting's warmth)
-        vec2 fg=vec2(P.x,P.y-.59)/.285; float pm=flesh*smoothstep(.74,.64,abs(fg.x))*smoothstep(5.45,5.57,fg.y)*smoothstep(7.95,7.8,fg.y); c=mix(c,asPainted(k.rgb)*(.94+.12*br)*mix(.3,1.,glow),pm*.95);
-        float light=smoothstep(0.,1.,blaze); float form=dot(n,normalize(vec3(-.35,.55,.76)))*.5+.5; c=mix(c,vec3(1.25,1.12,.92)*(.12+1.5*max(k.rgb,vec3(.4))*form*(.3+.7*ao)*1.6+.75*edge*edge)+vec3(1.,.97,.9)*pow(form,7.)*.25,light*.9); // he turns to light: white, never fire
+        float aw=glow*(.75+.4*br)*.45; lamp(${v3(LIGHT.left)},vec3(1.75,1.75,1.85)*aw,1.6,tile(0.,2.),n,v,flesh,hair,s,g); lamp(${v3(LIGHT.right)},vec3(1.6,1.62,1.75)*aw,1.6,tile(1.,2.),n,v,flesh,hair,s,g);
+        lamp(${v3(LIGHT.torch)},vec3(1.09,.8,.5),2.4,tile(0.,3.),n,v,flesh,hair,s,g); lamp(${v3(LIGHT.star)},vec3(3.,3.,3.1)*glow*1.55*(.55+.55*br),1.9,tile(1.,1.),n,v,flesh,hair,s,g);
+        float edge=1.-max(0.,dot(n,v)), rim=pow(edge,2.4)*smoothstep(-.9,.5,n.y)*(.25+.75*ao)*(.5+.8*br+2.*blaze)*glow; vec3 L=s*(.35+.65*ao)+vec3(.06,.055,.05)*ao, c=k.rgb*L+g+rim*vec3(.95,.97,1.)*(.26+k.rgb)*1.6; c=mix(c,asPainted(k.rgb*pow(dot(L,vec3(.3,.59,.11))/.85,2.-.5*hair)*(1.+.2*hair))+g*.6+rim*vec3(.95,.97,1.)*(.26+k.rgb)*(1.6-.8*hair),max(flesh,hair)); // skin and hair keep the painting's colours, shaded by the lights round him (by their strength, not their tint, so that his skin keeps the painting's warmth)
+        vec2 fg=vec2(P.x,P.y-.59)/.285; float pm=flesh*smoothstep(.74,.64,abs(fg.x))*smoothstep(5.45,5.57,fg.y)*smoothstep(7.95,7.8,fg.y); c=mix(c,asPainted(k.rgb)*(.94+.12*br)*mix(.3,1.,glow)*mix(1.,clamp(.3+dot(n,vec3(0.,.7071,.7071)),0.,1.35)/1.007,.45),pm*.95); c*=1.+.6*hair*smoothstep(.62,.48,abs(fg.x))*smoothstep(5.3,5.6,fg.y)*smoothstep(6.15,5.95,fg.y); /* his moustache and the top of his beard take the light as the painting shows them, pale grey round his mouth */
+        float dh=length(vec2(P.x,(P.y-1.72)*(P.y>1.72?.8:1.))), front=kindle*2.6, light=blaze*smoothstep(front+.05,front-.5,dh); float form=dot(n,normalize(vec3(-.35,.55,.76)))*.5+.5; c=mix(c,vec3(1.2,1.14,1.02)*(.1+1.1*max(k.rgb,vec3(.35))*form*(.3+.7*ao)*1.3+.5*edge*edge)+vec3(1.,.98,.94)*pow(form,7.)*.2,light*.9); // the light wakes in his heart and goes out through him to the ends of his limbs: white, never fire
+        float G=wake*exp(-dh*dh/(.03+.2*kindle))*(1.-.45*light); c=c*(1.+G*(1.5+.7*br))+vec3(1.,.97,.92)*(G*.3+wake*exp(-pow((dh-front)/.14,2.))*(1.-smoothstep(.8,1.,kindle))*.4); // and shines out of him, from within: what is near his heart is lit through, so that it keeps its grain
         float burn=exp(-max(0.,f-gone)*26.)*step(-.15,gone); c+=vec3(2.9,2.7,2.3)*burn; c=mix(vec3(1.5,1.48,1.42),c,come);
         gl_FragColor=vec4(mix(fogC,c,exp(-fogK*fogK*far*far))+soulAir(Wp,t)*.0005,a*come); }` });
 
-  // ---- What the light does in between: grains that leave him, gather in the star, and come down as the book ----
+  // ---- What the light does in between: grains that leave him, are drawn into the light in his heart, and come down from it as the book ----
   const BOOK = { w: 1.15, h: .15, d: .36, y: O.y + .066, z: O.z + .02 }, N = small ? 6500 : 17000, half = BOOK.d / 2, mid = BOOK.h / 2;
   const bookPoint = (x, y, z) => [O.x + x, BOOK.y + y, BOOK.z + z]; // a place on the bundle, which lies flat: w across, d towards the visitor, h high
   const makeGrains = (Z, w, h, seen) => {
@@ -65,13 +63,13 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf, soul
       P.set([AT.x + x * SZ, AT.y + y * SZ, AT.z + Z[n] * SZ + .01], i * 3); Q.set(side < .74 ? bookPoint(X, BOOK.h + .01, rnd(-half, half)) : side < .86 ? bookPoint(X, Y, half + .01) : bookPoint(side < .93 ? -BOOK.w / 2 : BOOK.w / 2, Y, rnd(-half, half)), i * 3); A.set([order(x, y), rnd(), rnd(), rnd(0, 6.283)], i * 4);
     }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(P, 3)); g.setAttribute("to", new T.BufferAttribute(Q, 3)); g.setAttribute("a", new T.BufferAttribute(A, 4));
-    grains = on(new T.Points(g, shader(`uniform float rite,px,t; attribute vec3 to; attribute vec4 a; varying float o,hot,warm; const vec3 S=${v3([STAR.x, STAR.y, STAR.z])};
+    grains = on(new T.Points(g, shader(`uniform float rite,px,t; attribute vec3 to; attribute vec4 a; varying float o,hot,warm; const vec3 S=${v3([CORE.x, CORE.y, CORE.z])};
       void main(){ float t1=${R.leave.toFixed(2)}+${(R.gone - R.leave - .25).toFixed(2)}*a.x+.1*a.y, d1=1.15+.7*a.z, u=clamp((rite-t1)/d1,0.,1.), e=u*u*(3.-2.*u), t3=${R.fall.toFixed(2)}+.6*a.y+.3*(to.y-${BOOK.y.toFixed(2)})/${BOOK.h.toFixed(2)}, k=clamp((rite-t3)/(.75+.3*a.z),0.,1.), f=k*k*(2.2-1.2*k);
         vec3 q=position; float r0=length(q.xz-S.xz), h0=mix(q.y,S.y,pow(u,1.5)), turn=a.w*.06+3.4*e*(.6+a.z*.8); vec2 dir=normalize(q.xz-S.xz+1e-4); dir=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*dir; float r=r0*(1.+.55*sin(u*3.14159)*(.3+a.z))*(1.-pow(e,1.6));
         vec3 rise=mix(q,vec3(S.x+dir.x*r,h0,S.z+dir.y*r),smoothstep(0.,.25,u)); rise+=vec3(sin(rite*3.1+a.w*3.),sin(rite*2.3+a.w*5.)*.5,cos(rite*2.7+a.w))*.05*sin(u*3.14159);
-        float spin=rite*(1.6+2.*a.z)+a.w; vec3 ball=S+vec3(cos(spin)*sin(a.w*7.),cos(a.w*7.+rite*.8)*.8,sin(spin)*sin(a.w*7.))*(.05+.26*a.y*a.y), p=mix(rise,ball,smoothstep(.75,1.,u));
+        float spin=rite*(1.6+2.*a.z)+a.w; vec3 ball=S+vec3(cos(spin)*sin(a.w*7.),cos(a.w*7.+rite*.8)*.8,sin(spin)*sin(a.w*7.))*(.04+.17*a.y*a.y), p=mix(rise,ball,smoothstep(.75,1.,u));
         vec3 way=mix(ball,to,f); float s2=a.w+6.*f; way.xz+=vec2(cos(s2),sin(s2))*.5*sin(f*3.14159)*(.25+a.z*.6); p=mix(p,way,step(.0001,k));
-        vec4 c=modelViewMatrix*vec4(p,1.); hot=.4+.6*a.y; warm=f; o=smoothstep(0.,.04,u)*(1.-smoothstep(${(R.form + .1).toFixed(2)},${(R.form + 1.1).toFixed(2)},rite)*step(.5,k))*(.6+.4*sin(rite*9.+a.w*9.)); gl_PointSize=px*(.5+1.1*a.z*a.z)*.95/max(.5,-c.z); gl_Position=projectionMatrix*c; if(o<.005) gl_Position=vec4(2.,2.,2.,1.); }`,
+        vec4 c=modelViewMatrix*vec4(p,1.); hot=.4+.6*a.y; warm=f; o=smoothstep(0.,.04,u)*(1.-.9*smoothstep(.75,1.,u)*(1.-smoothstep(0.,.35,f)))*(1.-smoothstep(${(R.form + .1).toFixed(2)},${(R.form + 1.1).toFixed(2)},rite)*step(.5,k))*(.6+.4*sin(rite*9.+a.w*9.)); gl_PointSize=px*(.5+1.1*a.z*a.z)*.95/max(.5,-c.z); gl_Position=projectionMatrix*c; if(o<.005) gl_Position=vec4(2.,2.,2.,1.); }`,
       "varying float o,hot,warm; void main(){ float e=max(0.,1.-length(gl_PointCoord-.5)*2.); gl_FragColor=vec4(mix(mix(vec3(.92,.95,1.),vec3(1.,.95,.86),hot),mix(vec3(1.,.55,.16),vec3(1.,.86,.55),hot),warm)*(pow(e,4.)*1.9+e*e*.16)*o,1.); }")), 2, 9);
   };
   const load = async ([a, b, c], open) => { // his colour, his sheet of slopes and lights, his height
@@ -226,19 +224,19 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf, soul
 
   // ---- Every frame ----
   const inhale = (k) => k < .38 ? smooth(k / .38) : k < .47 ? 1 : k < .92 ? 1 - smooth((k - .47) / .45) : 0;
-  let clock = 0, landed = 99, was = 0, warm = 0; const away = new T.Vector3(), MID = new T.Vector3(O.x, BOOK.y + .1, BOOK.z); const out = { light: 1, own: 0, at: new T.Vector3(), warm: 0, shake: 0, lean: 0, dim: 1, breath: 0, phase: 0, thuds: 0, open: 0 };
+  let clock = 0, landed = 99, was = 0, warm = 0; const away = new T.Vector3(), MID = new T.Vector3(O.x, BOOK.y + .1, BOOK.z); const out = { light: 1, own: 0, at: new T.Vector3(), warm: 0, shake: 0, lean: 0, dim: 1, breath: 0, phase: 0, thuds: 0, open: 0, flash: 0, spread: 0 };
   return {
-    load, picture, ready: () => !!figure, BOOK, STAR, OPEN,
+    load, picture, ready: () => !!figure, BOOK, HEART, OPEN,
     // s: seconds of the page; r: seconds of the change, 0 before it begins; near: is the place within sight; eyeAt: where the visitor's eye is; open: 1 while the bundle should open, 2 to find it open at once; tall: an upright screen
     update(s, dt, r, near, eyeAt, air, density, open = 0, tall = false) {
       clock += dt; const k = (clock / PERIOD) % 1, there = figure && near, b0 = inhale(k), rush = smooth(r / .5), b = mix(b0, 1.45 * smooth(r / R.breathIn), rush), before = 1 - smooth((r - R.leave - .1) / (R.gone - R.leave - .5));
       br.value = r > R.gone ? 0 : b; phase.value = k; rite.value = r; fogC.value.copy(air); fogK.value = density; come.value = there ? Math.min(1, come.value + dt / 1.4) : figure ? 1 : 0;
       gone.value = r <= 0 ? -.4 : -.2 + 1.35 * clamp((r - R.leave) / (R.gone - R.leave)); blaze.value = smooth((r - .5) / 1.1) * (r > R.gone ? Math.max(0, 1 - (r - R.gone) * 3) : 1);
-      const gather = smooth((r - R.leave - .6) / 1.6) * (1 - smooth((r - R.fall - .2) / 1.1)); glow.value = come.value * before; starK.value = r <= 0 ? 0 : smooth((r - .35) / 1.3) * (1 - smooth((r - R.fall) / 1.2)) * (figure ? 1 : 0) + gather * .75; // the star is born only as he begins to turn to light
+      const gather = smooth((r - R.leave - .6) / 1.6) * (1 - smooth((r - R.fall - .2) / 1.1)), spread = r > 0 ? smooth((r - 2.85) / .75) : 0, flash = spread * (1 - smooth((r - 3.75) / 1)); glow.value = come.value * before; out.flash = flash; out.spread = spread;
+      wake.value = r <= 0 ? 0 : smooth(r / 1.1); kindle.value = smooth((r - .35) / 1.5); core.value = r <= 0 || !figure ? 0 : (wake.value * .5 + gather * .6 + flash * .5) * (1 - smooth((r - R.fall) / 1.1)); // the light wakes in his heart as he draws breath, goes out through him, takes him into itself, opens over everything, and comes down
       if (figure) { figure.visible = near && r < R.gone + .15; figure.position.y = AT.y + (b0 - .5) * .03 + Math.sin(s * .5) * .016; eye.value.copy(eyeAt).sub(figure.position).divideScalar(SZ); }
       const own = figure && near && r < R.gone ? glow.value * (1 - smooth((r - R.leave) / (R.gone - R.leave))) : 0, sw = own * (.85 + .3 * b) * (1 + .6 * blaze.value) * SOULK; out.own = own;
-      SOULS.forEach(([y, z, k], i) => soul.value[i].set(O.x, (figure ? figure.position.y : AT.y) + y, AT.z + z, sw * k)); if (grains) grains.visible = near && r > R.leave - .1 && r < R.form + 1.3; beam.visible = star.visible = near && starK.value > .004;
-      const y0 = r < R.fall ? mix(CROWN.y - .02, STAR.y - .12, smooth((r - R.gone + .75) / .7)) : mix(STAR.y - .12, BOOK.y + .5, smooth((r - R.fall) / .55)); beam.position.y = (y0 + STAR.y) / 2; beam.material.uniforms.size.value.y = STAR.y - y0;
+      SOULS.forEach(([y, z, k], i) => soul.value[i].set(O.x, (figure ? figure.position.y : AT.y) + y, AT.z + z, sw * k * (i === 1 ? 1 + .5 * wake.value : 1) + (i === 1 ? 260 * flash : 0))); /* as it opens, the light of his heart fills the rock and the air of the cavern */ if (grains) grains.visible = near && r > R.leave - .1 && r < R.form + 1.3; heart.visible = near && core.value > .004;
       // the book takes shape a hand's breadth over its stand, and then its weight brings it down
       const has = r > R.form, fall = clamp((r - R.land + .28) / .28); book.visible = stand.visible = near && has; ghost.visible = near && r > R.fall + .4 && r < R.form + 1.4; book.position.set(O.x, BOOK.y + .3 * (1 - fall * fall), BOOK.z); ghost.position.copy(book.position);
       if (r >= R.land && was < R.land && was > 0 && r - was < 1) { landed = 0; out.thuds++; } else landed = r < R.land ? 99 : landed + dt; was = r; since.value = landed;
@@ -256,7 +254,7 @@ window.makeShrine = ({ T, scene, small, time, px, O, on, envMap, N2, netOf, soul
       if (there && r <= 0 && wrote === mode && !warmed) { warmed = true; book.visible = topLeaf.visible = true; book.position.y = O.y - 60; leaves.forEach((f) => { f.m.visible = true; }); } // shown once out of sight, so that the leaves are ready before they are wanted
       out.open = smooth((ot - .9) / 2.2);
       out.shake = landed < 1.2 ? Math.exp(-landed * 5) * Math.sin(landed * 62) * .022 : 0; out.lean = r > 0 && r < R.gone ? rush * (1 - smooth(r - R.leave)) : landed < 1.5 ? -1.6 * Math.exp(-landed * 3.4) : r > R.gone ? 0 : (b0 - .5) * .22; out.dim = lamps.value = 1 - .62 * smooth((r - .4) / 1.4) * (1 - smooth((r - R.form) / .8));
-      out.warm = smooth((r - R.form + .2) / 1.3); out.light = figure || r > 0 ? mix(.85 + .5 * b * before + .9 * blaze.value + gather * 1.1, .9 + 1.4 * Math.exp(-Math.max(0, r - R.form) * 1.3), smooth(r - R.fall)) : 1; if (r > R.form) out.at.set(O.x - 1.3, O.y + 3.3, O.z + 3.2); else out.at.set(O.x, mix(HEART.y + .25, STAR.y - .2, gather), O.z + mix(.95, .2, gather)); out.breath = r > 0 ? 0 : b0; out.phase = k; out.light *= 1 - .2 * out.open; return out;
+      out.warm = smooth((r - R.form + .2) / 1.3); out.light = (figure || r > 0 ? mix(.85 + .5 * b * before + .9 * blaze.value + gather * 1.1, .9 + 1.4 * Math.exp(-Math.max(0, r - R.form) * 1.3), smooth(r - R.fall)) : 1) + 2 * flash; if (r > R.form) out.at.set(O.x - 1.3, O.y + 3.3, O.z + 3.2); else out.at.set(O.x, HEART.y + .1, O.z + mix(.95, .6, gather)); out.breath = r > 0 ? 0 : b0; out.phase = k; out.light *= 1 - .2 * out.open; return out; // the cavern is lit from his heart
     },
   };
 };

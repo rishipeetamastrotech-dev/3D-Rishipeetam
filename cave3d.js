@@ -74,6 +74,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     let k = Math.max((big - mid + layer + fine + crack) * amp, -.24 * Math.min(rx, ry));
     if (u > 5 && u < 74) { const side = ca > 0 ? 1 : -1, e = Math.round((u - 9) / 10); if (outer(e) === side) k = mix(k, Math.max(k, .35 + fine * 1.4 + layer * 1.5 + mid * .5), smooth((4.1 - Math.abs(u - apex(e) + .4)) / 1.1) * smooth((Math.abs(ca) - .12) / .3)); // no overhang comes between the visitor and the carving
       const n = alcove(u, side) * smooth((.95 - Math.abs(Math.atan2(sa, Math.abs(ca)) - .12)) / .7); k = mix(k, 1.05 + fine + layer - crack * .4, n); }
+    { const out = ca > .2 && u > 72.9 && u < 78, inn = ca < -.2 && u > 68.6 && u < 72.4; if (out || inn) { const w = out ? smooth((u - 72.9) / 1.1) * smooth((78 - u) / 1.1) * smooth((ca - .2) / .4) : smooth((u - 68.6) / 1.1) * smooth((72.4 - u) / 1.1) * smooth((-ca - .2) / .4); k = mix(k, (k > .1 ? .1 + (k - .1) * .15 : k) - (out ? .35 : .5), w); } } // both sides of the last turn are whole rock, the shoulder within it fuller: no line from anywhere before it reaches the Siddha
     let X = x + ca * k, Z = z - (u < 0 ? k * .7 : 0); const Y = y + sa * k, o = seats7[Math.round((u - 9) / 10)];
     if (o && u > 5 && (ca > 0) === (o.side > 0)) {
       const dx = X - o.x, dz = Z - o.z, lx = Math.abs(dx * o.cx - dz * o.sx), lz = dx * o.sx + dz * o.cx, jag = noise(X * .9 + 3, Y * 1.15, Z * .9) * .5 + noise(X * 2.3, Y * 2.7, Z * 2.3) * .16, rim = Math.max(smooth((lx - 1.08 + jag * .5) / .4), smooth((Y - 2.95 + jag * .5) / .5));
@@ -925,7 +926,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const eye7 = new T.Raycaster(), rows = strips.find((q) => q.g === skin.geometry), sight = (d, x, y, z) => { // the first rock met on the way there, or nothing
     const a = new T.Vector3(bend(d - 3), 1.65, 3 - d), v = new T.Vector3(x, y, z).sub(a), l = v.length(), from = rows.zs.findIndex((q) => q < 4 - d), to = rows.zs.findIndex((q) => q < -d - 2.5);
     rows.g.setDrawRange(from * rows.row, (to - from) * rows.row); eye7.set(a, v.divideScalar(l)); eye7.far = l - .04; eye7.layers.enableAll(); const h = eye7.intersectObject(skin, false)[0]; rows.g.setDrawRange(0, Infinity); return h ? h.point : null; }, hidden = (...at) => sight(...at) ? 1 : 0;
-  const torches = [[3.2, -1], [4.4, 1], ...seats7.flatMap((o) => [[o.d - 2.1, o.side, -1, o], [o.d + 2.1, o.side, 1, o]]), [14, -1], [22.6, -1], [52.1, 1], [33.2, -1], [36.1, 1], [44, 1], [64, 1], [75.5, 1], [79.3, -1], [LAMP_D + 1, 1], [LAMP_D + 5.5, -1]].sort((a, b) => a[0] - b[0]).map(([d0, side, away, for7], i) => {
+  const torches = [[3.2, -1], [4.4, 1], ...seats7.flatMap((o) => [[o.d - 2.1, o.side, -1, o], [o.d + 2.1, o.side, 1, o]]), [14, -1], [22.6, -1], [52.1, 1], [33.2, -1], [36.1, 1], [44, 1], [64, 1], [76.6, 1], [79.3, -1], [LAMP_D + 1, 1], [LAMP_D + 5.5, -1]].sort((a, b) => a[0] - b[0]).map(([d0, side, away, for7], i) => {
     // fix each one where the rock leaves its flame room to stand
     const ry = -side * 1.2, [z, y] = along(.6); let best = null;
     for (const dd of away ? [0, .25, .5, .75, -.25, -.5, -.7].map((v) => v * away) : [0, .35, -.35, .7, -.7, 1.05, -1.05]) for (const h of [.85, .6, .35]) for (const front of for7 ? [0, 1] : [0]) {
@@ -1351,8 +1352,8 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const pass = (u, f) => new T.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: "varying vec2 u; void main(){u=uv; gl_Position=vec4(position.xy,0.,1.);}", fragmentShader: "varying vec2 u;" + f });
   const bright = pass({ a: { value: null }, s: { value: new T.Vector2() }, k: { value: 1 } }, "uniform sampler2D a; uniform vec2 s; uniform float k; void main(){ vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.); c+=min(texture2D(a,u+o*s).rgb,vec3(8.)); } c*=.25; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*mix(1.,smoothstep(.55,1.6,l),k),1.); }");
   const blur = pass({ a: { value: null }, s: { value: new T.Vector2() } }, "uniform sampler2D a; uniform vec2 s; void main(){ vec3 c=texture2D(a,u).rgb*.227; c+=(texture2D(a,u+s*1.385).rgb+texture2D(a,u-s*1.385).rgb)*.316; c+=(texture2D(a,u+s*3.231).rgb+texture2D(a,u-s*3.231).rgb)*.0703; gl_FragColor=vec4(c,1.); }");
-  const soaked = { value: 0 }, shape = { value: 1 };
-  const finish = pass({ a: { value: full.texture }, b: { value: b1.texture }, c: { value: c1.texture }, t: time, soaked, shape, r: { value: r1.texture }, rk: { value: 0 } }, `uniform sampler2D a,b,c,r; uniform float t,soaked,shape,rk; ${N2}
+  const soaked = { value: 0 }, shape = { value: 1 }, dawn = { value: 0 }, dawnAt = { value: new T.Vector3(.5, .5, 0) }, heartAt = new T.Vector3();
+  const finish = pass({ a: { value: full.texture }, b: { value: b1.texture }, c: { value: c1.texture }, t: time, soaked, shape, dawn, dawnAt, r: { value: r1.texture }, rk: { value: 0 } }, `uniform sampler2D a,b,c,r; uniform float t,soaked,shape,rk,dawn; uniform vec3 dawnAt; ${N2}
       // Water left on the eyes after walking through the fall: beads that cling, and runs that slide down
       vec3 beads(vec2 q,float sc,float keep){ vec2 p=q*sc, i=floor(p), f=fract(p)-.5; float h=h21(i), k=h21(i+19.); vec2 o=f-(vec2(h,k)-.5)*.5; o.x*=1.+.3*k; float r=(.1+.26*k)*smoothstep(1.-keep,1.15-keep,h21(i+5.)); float m=smoothstep(r,r*.55,length(o)); return vec3(o/max(r,.01)*m,m); }
       vec3 runs(vec2 q,float n,float keep){ q.x+=sin(q.y*9.+floor(q.x*n)*3.)*.006; vec2 p=vec2(q.x*n,q.y); float i=floor(p.x), h=h21(vec2(i,3.)); float sp=.1+.22*h, y=1.15-fract(t*sp+h*9.)*1.5, f=fract(p.x)-.5-(h-.5)*.4;
@@ -1361,7 +1362,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
         if(soaked>.01){ vec2 q=vec2(u.x*shape,u.y); vec3 d=runs(q,7.,soaked)+runs(q+vec2(.37,.2),12.,soaked)*.8+beads(q,16.,soaked*.35)*.7+beads(q+3.1,34.,soaked*.45)*.5;
           float sheet=smoothstep(.75,1.,soaked); d.xy+=(vec2(vn(vec2(q.x*9.,q.y*2.5+t*1.1)),vn(vec2(q.x*13.+4.,q.y*3.+t*1.4)))-.5)*2.2*sheet; p=clamp(u-d.xy*mix(.011,.028,sheet)*smoothstep(.03,.4,soaked),.002,.998); wetness=d.z; }
         vec3 x=texture2D(a,p).rgb; if(soaked>.6) x=mix(x,(x+texture2D(a,p+vec2(.004,.006)).rgb+texture2D(a,p-vec2(.004,.006)).rgb+texture2D(a,p+vec2(-.006,.003)).rgb)*.25,smoothstep(.6,1.,soaked));
-        x*=1.+wetness*.12; if(rk>0.) x+=texture2D(r,u).rgb*rk; x+=texture2D(b,u).rgb*.4+texture2D(c,u).rgb*.5; vec2 q=u-.5; x*=1.-dot(q,q)*.8; gl_FragColor=vec4(x,1.);
+        x*=1.+wetness*.12; if(rk>0.) x+=texture2D(r,u).rgb*rk; x+=texture2D(b,u).rgb*.4+texture2D(c,u).rgb*.5; if(dawn>.001){ vec2 e=(u-dawnAt.xy)*vec2(shape,1.); x*=1.+dawn*(.4+1.2*exp(-dot(e,e)*mix(14.,2.,dawnAt.z))); } vec2 q=u-.5; /* the light out of his heart opens over everything, then draws back: all is lit up by it, nothing is veiled */ x*=1.-dot(q,q)*.8; gl_FragColor=vec4(x,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       vec3 g=gl_FragColor.rgb; float l=dot(g,vec3(.3,.59,.11)); g=mix(vec3(l),g,1.1); g=mix(g,g*g*(3.-2.*g),.28); // a little more life in colour and contrast
@@ -1495,14 +1496,14 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
         held.copy(cam.position); cam.position.set(fx + noise(s * .23, 7, 2) * .04, fy + noise(s * .31, 3, 9) * .025, fz).lerp(held, introK);
         held.copy(look); look.set(ax, ay - .1 + 1.2 * smooth((zf - 24) / 16), az2).lerp(held, introK);
       }
-      // Standing before him, the eye is drawn slowly in to his face. When he turns to light it draws back and follows the light up into the star, and down with it to the leaves
+      // Standing before him, the eye is drawn slowly in to his face. When he turns to light it draws back to the light in his heart, and goes down with it to the leaves
       const kB = smooth((q - HOLDS - .004) / .1), there2 = here * (1 - kB); drawn += (smooth((dwell - .5) / 3) * (1 - smooth((change - .7) / 2.8)) * (change > RITE.land ? 0 : 1) - drawn) * (1 - Math.exp(-dt * 3));
       if (there2 > .001) {
         const pin = drawn * smooth((q - .8) / .03) * (1 - kB), [cD, cY, cL] = tall ? [1.75, 2.74, 2.82] : [1.45, 2.82, 2.92], ex = cam.position.x - lampX, ez = cam.position.z - lampZ, ed = Math.hypot(ex, ez) || 1, nd = mix(ed, cD, pin);
         cam.position.x = lampX + ex / ed * nd; cam.position.z = lampZ + ez / ed * nd; cam.position.y = mix(cam.position.y, cY, pin);
         look.x = mix(look.x, lampX, pin); look.y = mix(look.y, cL, pin); look.z = mix(look.z, lampZ + .08, pin);
         const up = smooth((change - RITE.leave - .3) / 1.3) * (1 - smooth((change - RITE.fall + .1) / 1)), down = smooth((change - RITE.fall + .1) / 1.4);
-        look.y = mix(look.y, shrine.STAR.y - .8, up * there2); look.y = mix(look.y, tall ? 1.3 : 1.2, down * there2);
+        look.y = mix(look.y, shrine.HEART.y, up * there2); look.y = mix(look.y, tall ? 1.3 : 1.2, down * there2);
       }
       cam.zoom = 1 + .05 * smooth(visit); cam.lookAt(look);
       cam.rotateZ((Math.sin(step) * .0065 + noise(s * .3, 2, 8) * .008 * inside) * (1 - here));
@@ -1526,6 +1527,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       const fl = .5 * Math.sin(s * 7.7) + .3 * Math.sin(s * 17.3) + .2 * Math.sin(s * 29);
       lampLight.intensity = 50 * at.light * (1 + .04 * fl * at.warm) * (1 - .7 * at.own); lampLight.distance = mix(30, 11, at.own); lampLight.position.copy(at.at); lampLight.color.setRGB(mix(.84, 1, at.warm), mix(.9, .565, at.warm), mix(1, .233, at.warm)); // while he sits there his own light (soul) does most of the lighting
       soul.value[3].set(bend(LAMP_D - 5), CY + 1, 5 - LAMP_D, soul.value[1].w); // the mouth of his cavern, from where his light spills round the last turn
+      dawn.value = at.flash * here; if (dawn.value > .001) { cam.updateMatrixWorld(); heartAt.copy(shrine.HEART).project(cam); dawnAt.value.set(heartAt.x * .5 + .5, heartAt.y * .5 + .5, at.spread); } // where on the screen his heart is, from which the light opens
       // every torch burns from the first step to the last; those round the far bends, out of sight, lend their lamp to nearer ones
       let first = torches.findIndex((o) => o.d > dep - 9); if (first < 0) first = torches.length; first = Math.min(first, torches.length - pool.length);
       for (let j = first; j < first + pool.length; j++) {
