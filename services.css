@@ -1,1 +1,129 @@
 /* Rishipeetam: our services, shown after the walk once the palm-leaf bundle has fully opened. */
+/* Every word here is the owner's own, from rishipeetam.com, in English only: it is marked lang="en-IN" so that it shows in both languages of the page. */
+/* Each service, puja, consultation and item is a palm leaf like those in the bundle: straw, dark ink, ragged ends and two cord holes. */
+/* Before the bundle in the cave has opened, every leaf is tied shut with its cord; then each opens as it comes into view: the cord draws back into its hole and the words write themselves in (services.js). */
+.services{position:relative;padding:clamp(3.5rem,10vh,6rem) var(--gutter) clamp(3rem,10vh,6rem)}
+.deep .services{padding-top:clamp(5rem,26vh,15rem)} /* after the walk the open bundle is seen alone for a moment before the first leaf comes */
+.services .svc-book{max-width:66rem;container-type:inline-size}
+@media(min-width:761px) and (min-aspect-ratio:1/1){
+  .deep .services{padding-top:clamp(6rem,62vh,44rem)} /* the camera first takes the open bundle aside, to the right; only then the first leaf comes up */
+  .deep .services .svc-book{max-width:calc(52vw - var(--gutter))} /* beside the open bundle, which the camera keeps on the right: its leftmost leaf begins at about 52% of the width */
+}
+
+/* ---- the leaf ---- */
+.services .svc-leaf{--hx:clamp(.8rem,2.2vw,1.7rem);--hy:50%;position:relative;color:var(--ink);padding:1.15rem calc(var(--hx) + 1.75rem);text-shadow:none;
+  background:repeating-linear-gradient(178.6deg,rgba(60,30,5,.08) 0 1px,transparent 1px 7px),linear-gradient(90deg,#a5793f,var(--leaf) 8%,#dfc798 50%,var(--leaf) 92%,#9c7038);
+  clip-path:polygon(0 1.1rem,1.2% .3rem,50% 0,98.8% .4rem,100% 1.3rem,99.6% calc(100% - 1.3rem),98.5% calc(100% - .25rem),50% 100%,1% calc(100% - .4rem),.3% calc(100% - 1.1rem))}
+.services .svc-leaf::before,.services .svc-leaf::after{content:"";position:absolute;top:var(--hy);width:15px;height:15px;margin-top:-7.5px;border-radius:50%;background:#0c0d12;border:2px solid #7d5a2b;pointer-events:none}
+.services .svc-leaf::before{left:var(--hx)}.services .svc-leaf::after{right:var(--hx)}
+.services .svc-leaf :where(p,li,dd){font-size:1rem;line-height:1.65}
+.services .svc-leaf h2,.services .svc-leaf h3,.services .svc-leaf h4,.services .svc-leaf h5{color:#5c1410;text-shadow:none}
+.services ul,.services ol{list-style:none;padding:0}
+.services .svc-stack{display:grid;gap:.7rem}
+.services .svc-rows{gap:.5rem}
+
+/* the cord, while the leaf is tied (added by services.js only where the leaves open after the bundle) */
+.services .svc-cord{position:absolute;left:calc(var(--hx) + 6px);right:calc(var(--hx) + 6px);top:var(--hy);height:6px;margin-top:-3px;border-radius:3px;pointer-events:none;
+  background:repeating-linear-gradient(118deg,#6a2810 0 4px,#a0501f 4px 8px);transform-origin:100% 50%;transition:transform .42s cubic-bezier(.45,0,.55,1),opacity .15s .3s} /* it draws back into the right-hand hole ahead of the words, which write in from the left behind it */
+.services .svc-cord::before{content:"";position:absolute;left:50%;top:50%;width:20px;height:15px;margin:-7.5px 0 0 -10px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#b8642e,#5a1f0b 72%)} /* the knot */
+.services .svc-cord::after{content:"";position:absolute;left:50%;top:6px;width:5px;height:22px;margin-left:-6px;border-radius:2px;background:linear-gradient(#8a3c18,#5a1f0b);transform:rotate(14deg);transform-origin:50% 0} /* its loose end */
+.services .svc-open .svc-cord{transform:scaleX(0);opacity:0}
+.svc-js .services .svc-leaf>:not(.svc-cord){clip-path:inset(-14px calc(100% + 14px) -14px -14px);transition:clip-path .9s cubic-bezier(.3,.55,.25,1) .3s}
+.svc-js .services .svc-leaf.svc-open>:not(.svc-cord){clip-path:inset(-14px -14px -14px -14px)}
+.svc-js .services .svc-leaf.svc-open>:nth-child(2):not(.svc-cord){transition-delay:.4s}
+.svc-js .services .svc-leaf.svc-open>:nth-child(3):not(.svc-cord){transition-delay:.52s}
+.svc-js .services .svc-leaf.svc-open>:nth-child(n+4):not(.svc-cord){transition-delay:.62s}
+.svc-js .services .svc-leaf.svc-done>:not(.svc-cord){clip-path:none;transition:none} /* once written, nothing clips the focus ring */
+
+/* ---- the words outside the leaves, over the dark cavern ---- */
+.services .svc-group{margin-top:clamp(3rem,8vh,5rem)}
+.services .svc-group::before{content:"";display:block;width:min(15rem,60%);height:12px;margin:0 0 clamp(2.2rem,6vh,3.5rem);background:radial-gradient(circle,#c9a25a 0 3px,transparent 3.5px) 50% 50%/12px 12px no-repeat,linear-gradient(90deg,transparent,rgba(201,162,90,.55) 30%,rgba(201,162,90,.55) 70%,transparent) 50% 50%/100% 1px no-repeat} /* a thin gold rule between one bundle and the next */
+.services .svc-head{font-size:clamp(1.75rem,3vw,2.5rem);color:#f3d9a4;margin-bottom:.4rem}
+.services .svc-sub-head{font:400 clamp(1.35rem,2.2vw,1.75rem)/1.3 var(--display);color:var(--soft);margin:.2rem 0 .2rem}
+.services .svc-lead{max-width:46rem;margin:.2rem 0 1.3rem;color:var(--cream);font-size:1rem;line-height:1.65;text-wrap:pretty}
+.services .svc-root+.svc-head{margin-top:clamp(2.4rem,6vh,3.6rem)}
+.services .svc-head+.svc-stack,.services .svc-head+.svc-rows{margin-top:1rem}
+.deep .services .svc-head,.deep .services .svc-sub-head,.deep .services .svc-lead{text-shadow:0 0 1.2rem rgba(3,4,7,.95),0 1px .3rem rgba(3,4,7,.9)}
+
+/* ---- the opening leaf ---- */
+.services .svc-title{--hy:min(50%,5.5rem);padding-block:2.1rem 2.3rem}
+.services .svc-eye{font:700 .9rem/1.4 var(--body);letter-spacing:.16em;color:#7a3a10}
+.services .svc-title h2{font-size:clamp(2.6rem,6vw,4.4rem);line-height:1.1;margin:.35rem 0 .7rem}
+.services .svc-motto{font:italic 400 clamp(1.5rem,2.5vw,1.95rem)/1.4 var(--display);color:#6b2410;text-wrap:balance}
+.services .svc-intro{margin-top:.8rem;max-width:44rem}
+.services .svc-marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.9rem 2rem;margin:1.3rem 0 1.5rem}
+.services .svc-marks li{border-left:3px solid #9b5a1f;padding-left:.9rem}
+.services .svc-marks strong{display:block;font:400 1.3rem/1.35 var(--display);color:#5c1410}
+.services .svc-marks span{display:block}
+
+/* ---- a leaf with a name and words: name on the left, words on the right; on a phone one under the other ---- */
+.services .svc-card{display:grid;grid-template-columns:minmax(8.5rem,12.5rem) 1fr;gap:.4rem 2rem;align-items:center;min-height:7.2rem;--hy:min(50%,3.6rem)}
+.services .svc-t{font:400 clamp(1.4rem,2.3vw,1.85rem)/1.25 var(--display);color:#5c1410}
+.services .svc-root{grid-template-columns:minmax(8.5rem,15rem) 1fr}
+.services .svc-root .svc-t{font-size:clamp(1.6rem,2.6vw,2.1rem)}
+.services .svc-body p+p,.services .svc-body p+a{margin-top:.35rem}
+.services .svc-tl{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-decoration-color:rgba(92,20,16,.35);text-decoration-thickness:1px;text-underline-offset:.22em}
+.services .svc-tl:hover{text-decoration-color:currentColor}
+.services .svc-go{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;font-weight:700;color:#7a2a0c;text-decoration:underline;text-decoration-color:rgba(122,42,12,.4);text-underline-offset:.28em}
+.services .svc-go::after{content:"";width:.42em;height:.42em;border-top:2px solid;border-right:2px solid;transform:rotate(45deg);flex:none}
+.services .svc-go:hover{color:#5c1410;text-decoration-color:currentColor}
+
+/* the details of a service, in a leaf that opens */
+.services .svc-more{grid-column:1/-1;margin-top:.35rem;border-top:1px solid rgba(92,20,16,.22)}
+.services .svc-more summary{display:flex;align-items:center;gap:.7rem;min-height:48px;padding:.3rem 0;list-style:none;cursor:pointer;font-weight:700;color:#5c1410;width:max-content;max-width:100%}
+.services .svc-more summary::-webkit-details-marker{display:none}
+.services .svc-more summary::before{content:"";flex:none;width:.5em;height:.5em;margin:0 .1em 0 .2em;border-right:2.5px solid;border-bottom:2.5px solid;transform:translateY(-.12em) rotate(-45deg);transition:transform .25s}
+.services .svc-more[open] summary::before{transform:translateY(-.2em) rotate(45deg)}
+.services .svc-more summary:hover{color:#7a1d15}
+.services .svc-in{padding:.2rem 0 .9rem}
+.services .svc-in>p{max-width:46rem;margin-top:.5rem}
+.services .svc-in h5{font:400 clamp(1.2rem,1.8vw,1.45rem)/1.3 var(--display);margin-top:1.2rem;letter-spacing:.02em}
+.services .svc-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(15.5rem,1fr));gap:.9rem 1.8rem;margin-top:.9rem}
+.services .svc-dl div{border-left:3px solid rgba(155,90,31,.55);padding-left:.8rem}
+.services .svc-dl dt{font-weight:700;color:#4a120c;line-height:1.4}
+.services .svc-dl dd{margin:.15rem 0 0}
+.services .svc-steps{display:grid;gap:.55rem;margin-top:.7rem;counter-reset:svc}
+.services .svc-steps li{position:relative;padding-left:2.4rem;counter-increment:svc}
+.services .svc-steps li::before{content:counter(svc);position:absolute;left:0;top:.1rem;width:1.65rem;height:1.65rem;border-radius:50%;background:#5c1410;color:#faf5f2;font:700 .85rem/1.65rem var(--body);text-align:center}
+.services .svc-steps strong{color:#4a120c}
+
+/* ---- a leaf in a list: name, price and button on one line; on a phone the button goes under ---- */
+.services .svc-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:.35rem 1.4rem;padding-block:.8rem;min-height:4.6rem}
+.services .svc-name{font-weight:700;font-size:1.05rem;line-height:1.35;color:#3a1406}
+.services .svc-sub{font-size:.95rem;line-height:1.45;color:#4a2610}
+.services .svc-price{font:700 1.15rem/1.2 var(--body);color:#5c1410;white-space:nowrap;text-align:right}
+
+/* ---- the call to action ---- */
+.services .svc-call{padding-block:1.9rem 2rem;--hy:min(50%,3.4rem)}
+.services .svc-call .svc-t{font-size:clamp(1.45rem,2.4vw,2rem);line-height:1.3;margin-bottom:.4rem}
+
+/* ---- buttons ---- */
+.services .svc-acts{display:flex;flex-wrap:wrap;gap:.7rem 1rem;margin-top:1rem}
+.services .svc-body .svc-acts{margin-top:.6rem}
+.services .svc-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.5rem 1.15rem;border-radius:6px;background:#5c1410;color:#faf5f2;font:700 .95rem/1.25 var(--body);letter-spacing:.02em;text-decoration:none;text-align:center;transition:background-color .2s,color .2s}
+.services .svc-btn:hover{background:#7d1f16}
+.services .svc-alt{background:none;color:#5c1410;box-shadow:inset 0 0 0 2px #5c1410}
+.services .svc-alt:hover{background:#5c1410;color:#faf5f2}
+.services :focus-visible{outline:3px solid var(--gold);outline-offset:3px;box-shadow:0 0 0 2px #2a1206;border-radius:4px}
+.services .svc-alt:focus-visible{box-shadow:inset 0 0 0 2px #5c1410,0 0 0 2px #2a1206}
+
+/* ---- a narrow column (beside the bundle, or a phone): name above words ---- */
+@container (max-width:44rem){
+  .services .svc-card,.services .svc-root{grid-template-columns:1fr;gap:.25rem;--hy:min(50%,2.6rem)}
+}
+
+/* ---- phones ---- */
+@media(max-width:760px){
+  .services{padding-inline:max(.8rem,env(safe-area-inset-left))}
+  .services .svc-head,.services .svc-sub-head,.services .svc-lead{margin-inline:calc(var(--gutter) - .8rem)}
+  .services .svc-leaf{--hx:.75rem;padding:1rem calc(var(--hx) + 1.35rem)}
+  .services .svc-card{grid-template-columns:1fr;gap:.25rem;--hy:min(50%,2.6rem)}
+  .services .svc-title{padding-block:1.8rem 2rem;--hy:min(50%,4rem)}
+  .services .svc-motto{font-size:1.3rem}
+  .services .svc-dl{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  .services .svc-row{grid-template-columns:1fr auto;gap:.3rem .9rem}
+  .services .svc-row .svc-btn{grid-column:1/-1;justify-self:start;margin-top:.3rem}
+  .services .svc-acts .svc-btn{flex:1 1 auto}
+}

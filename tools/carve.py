@@ -3,6 +3,7 @@ import sys,os,json,socket,base64,struct,subprocess,threading,time,zlib,urllib.re
 #   python tools/carve.py look <folder> <width> <0,1,..>   pictures to judge by
 #   python tools/carve.py finish <0,1,..>                  writes carvings/1.js to 7.js, and 1s.js to 7s.js for phones
 #   python tools/carve.py siddha [picture.png width]        writes carvings/siddha.js and siddha-s.js; with a picture it only shows how he looks
+#      (his face is sculpted; to bake a licensed picture of a face onto him instead, see FACE_IMAGE at the top of tools/siddha.js)
 # The bodies start from the MakeHuman base figure and shapes, which its makers gave to the public domain (CC0). The Siddha's skin is a photographed one from their
 # system assets (CC0 as well). Missing pieces are fetched into tools/anatomy/.
 site=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));mode=sys.argv[1];out=sys.argv[2] if mode=="look" else tempfile.mkdtemp()
@@ -77,9 +78,9 @@ if mode=="siddha":
     print(js(f"make({sys.argv[3] if look else 2560},'{'' if look else 'finish'}')"),flush=True)
     if look:open(sys.argv[2],"wb").write(base64.b64decode(js("picture()").split(",")[1]))
     else:
-        v=js("packed()");print([len(x)//1024 for x in v],"KB")
+        v=js("packed()");painted=bool(v[6]);v=v[:6];print([len(x)//1024 for x in v],"KB","painted face" if painted else "sculpted face")
         for tail,q in(("",v[:3]),("-s",v[3:])):
-            with open(os.path.join(site,"carvings",f"siddha{tail}.js"),"w",encoding="utf8",newline="\n") as f:f.write("// Made by tools/carve.py siddha: his colour and outline, then slopes, shade and lights, then his height\nwindow.SIDDHA = [" + ",\n".join(f'"{x}"' for x in q) + "];\n")
+            with open(os.path.join(site,"carvings",f"siddha{tail}.js"),"w",encoding="utf8",newline="\n") as f:f.write("// Made by tools/carve.py siddha: his colour and outline, then slopes, shade and lights, then his height; last, whether a picture of a face was baked onto him\nwindow.SIDDHA = [" + ",\n".join(f'"{x}"' for x in q) + ',\n{"painted": ' + ("true" if painted else "false") + "}];\n")
     c("Browser.close");srv.shutdown();sys.exit()
 c("Page.navigate",url=URL+"tools/carve.html");time.sleep(1)
 W=int(sys.argv[3]) if mode=="look" else 2080

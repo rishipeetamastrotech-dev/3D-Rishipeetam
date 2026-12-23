@@ -26,7 +26,7 @@ window.makeForest = async (C) => {
     float through=max(0.,-dot(wN,vec3(${SUN.toArray().map((v) => v.toFixed(4)).join(",")}))); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.25,1.35,.28)*through*sp*sunK*.5*fz; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.2,.26,.08)*sk*fz;
     #endif
     #ifdef LEAF
-    reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.62,.78,.3)*smoothstep(22.,15.8,vFw.z)*fz*(.3+.7*abs(wN.z)); // the clearing shines through the last thicket
+    reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.3,.38,.36)*smoothstep(22.,15.8,vFw.z)*fz*(.3+.7*abs(wN.z)); // the clearing shines through the last thicket
     #endif
     float nv=max(0.,dot(wN,wV)), F=.03+(gloss>1.25?.6:.36)*pow(1.-nv,5.); vec3 r=reflect(-wV,wN); vec3 over=mix(vec3(.012,.02,.014),vec3(.5,.6,.55),smoothstep(-.1,.95,r.y+r.z*-.35)*(.35+.65*vn(r.xz*5.+vFw.xz*.7)));
     reflectedLight.directSpecular*=min(1.,gloss*2.); reflectedLight.indirectSpecular+=over*F*gloss*sk*fz; reflectedLight.directSpecular=mix(reflectedLight.directSpecular,vec3(.85,.96,1.)*reflectedLight.directSpecular.g/(1.+2.6*reflectedLight.directSpecular.g),fz);
@@ -51,12 +51,12 @@ window.makeForest = async (C) => {
         .replace("#include <project_vertex>", `vec4 mvPosition=instanceMatrix*vec4(transformed,1.); ${still ? "" : `mvPosition.xz+=vec2(sin(t*1.2+mvPosition.x*1.7+mvPosition.y),cos(t*.9+mvPosition.x*2.1))*.02*(1.+transformed.y); mvPosition.xyz+=part((instanceMatrix*vec4(0.,mid,0.,1.)).xyz);`} mvPosition=modelViewMatrix*mvPosition; gl_Position=projectionMatrix*mvPosition;`);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vTint,vSh; uniform vec3 lo,hi; uniform float shine;")
         .replace("#include <map_fragment>", dead
-          ? "#include <map_fragment>\n{ float g=dot(diffuseColor.rgb,vec3(.3,.6,.1)), k=fract(vTint*7.3); vec3 c=k<.4?vec3(.34,.2,.1):k<.62?vec3(.5,.33,.14):k<.78?vec3(.6,.38,.08):k<.9?vec3(.4,.13,.05):vec3(.3,.36,.1); diffuseColor.rgb=c*(.35+3.2*g)*(.55+.7*vTint); }"
-          : `#include <map_fragment>\ndiffuseColor.rgb*=mix(lo,hi,vTint)*vSh; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.35,1.02,.5),smoothstep(.86,1.,fract(vTint*13.7))*.7); gloss=shine${own ? "*smoothstep(.33,.42,vSh)" : ""};`)
-        // the edge of a leaf is as sharp as the screen allows, and leaves do not thin out in the distance
+          ? "#include <map_fragment>\n{ float g=dot(diffuseColor.rgb,vec3(.3,.6,.1)), k=fract(vTint*7.3); vec3 c=k<.4?vec3(.24,.15,.085):k<.62?vec3(.32,.21,.11):k<.78?vec3(.36,.25,.1):k<.9?vec3(.27,.13,.07):vec3(.2,.25,.1); diffuseColor.rgb=c*(.35+3.*g)*(.5+.6*vTint); }"
+          : `#include <map_fragment>\ndiffuseColor.rgb*=mix(lo,hi,vTint)*vSh; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.15,1.03,.66),smoothstep(.9,1.,fract(vTint*13.7))*.5); gloss=shine${own ? "*smoothstep(.33,.42,vSh)" : ""};`)
+        // the edge of a leaf is as sharp as the screen allows, and leaves do not thin out in the distance; beyond ten metres the edge is cut sharp instead of being shared out among the samples of the pixel, so that every leaf keeps its distance for the mist (alpha holds the distance of everything solid)
         .replace("#include <alphatest_fragment>", "{ vec2 e=fwidth(vMapUv)*1024.; diffuseColor.a*=1.+.22*max(0.,log2(max(e.x,e.y))); } float cover=(diffuseColor.a-alphaTest)/max(fwidth(diffuseColor.a),.0001)+.5; if(cover<=0.) discard;")
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${nor ? "" : "{ vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition), rx=cross(dy,normal), ry=cross(normal,dx); float k=dot(dx,rx), h=dot(texture2D(map,vMapUv).rgb,vec3(.4,.5,.1))*.02; vec3 g=sign(k)*(dFdx(h)*rx+dFdy(h)*ry); g*=min(1.,abs(k)*.6/(length(g)+1e-9)); normal=normalize(abs(k)*normal-g); }"}`)
-        .replace("#include <opaque_fragment>", "#include <opaque_fragment>\nif(cover<1.) gl_FragColor.a=cover;");
+        .replace("#include <opaque_fragment>", "#include <opaque_fragment>\nif(cover<1.){ if(gl_FragCoord.w>.1) gl_FragColor.a=cover; else if(cover<.5) discard; }");
     });
     m.customProgramCacheKey = () => `leaf ${!!nor} ${own} ${dead} ${still}`; // three.js cannot see that these shaders differ, and would draw them all with the first one
     m.defines = { LEAF: 1 }; m.alphaToCoverage = true; if (nor) { m.normalMap = nor; m.normalScale.set(.8, .8); } return m; };
@@ -90,17 +90,17 @@ window.makeForest = async (C) => {
   const STEP = 13, piles = new Map(), pile = (z) => { const k = Math.floor(z / STEP); if (!piles.has(k)) piles.set(k, { P: [], N: [], U: [], H: [], I: [] }); return piles.get(k); };
   const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3();
   // a round, tapering, bending limb through the given points: [x, y, z, radius]
-  const tube = (pts, seg, thick = .4, wide = 1.1) => {
+  const tube = (pts, seg, thick = .4, wide = 1.1, lump = 0) => {
     const { P, N, U, H, I } = pile(pts[0][2]), o = P.length / 3, n = pts.length, turns = Math.max(1, Math.round(6.283 * pts[0][3] / wide)); let along = rnd(0, 9);
     v2.set(.31, .2, .93);
     for (let i = 0; i < n; i++) {
       const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; v1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); if (i) along += Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]) / wide;
       v2.addScaledVector(v1, -v2.dot(v1)); if (v2.lengthSq() < 1e-6) v2.set(v1.y, -v1.x, .01).addScaledVector(v1, 0); v2.normalize(); v3.crossVectors(v1, v2);
-      for (let k = 0; k <= seg; k++) { const c = Math.cos(k / seg * 6.2832), s = Math.sin(k / seg * 6.2832), x = v2.x * c + v3.x * s, y = v2.y * c + v3.y * s, z = v2.z * c + v3.z * s; P.push(p[0] + x * p[3], p[1] + y * p[3], p[2] + z * p[3]); N.push(x, y, z); U.push(k / seg * turns, along); H.push(thick); }
+      for (let k = 0; k <= seg; k++) { const c = Math.cos(k / seg * 6.2832), s = Math.sin(k / seg * 6.2832), x = v2.x * c + v3.x * s, y = v2.y * c + v3.y * s, z = v2.z * c + v3.z * s; let R = p[3]; if (lump) R *= 1 + lump * (.14 * noise(p[0] * 1.7 + x * .5, p[1] * 1.7 + y * .5, p[2] * 1.7 + z * .5) + .55 * Math.pow(Math.max(0, y), 1.5) * (.5 + .5 * noise(p[0] * 3.9 + x * 1.3, p[1] * 3.9 + y, p[2] * 3.9 + z * 1.3))); P.push(p[0] + x * R, p[1] + y * R, p[2] + z * R); N.push(x, y, z); U.push(k / seg * turns, along); H.push(thick); }
       if (i) for (let k = 0; k < seg; k++) { const q = o + (i - 1) * (seg + 1) + k, w = q + seg + 1; I.push(q, q + 1, w, q + 1, w + 1, w); }
     }
   };
-  const spine = (o, y) => { const e = Math.min(1, y / 5); return [o.x + o.lx * y + Math.sin(y * .23 + o.p1) * o.b * e, o.y + y, o.z + o.lz * y + Math.sin(y * .19 + o.p2) * o.b * e]; };
+  const spine = (o, y) => { const e = Math.min(1, y / 5), k = (o.k || 0) * Math.min(1, y / 2.5); return [o.x + o.lx * y + Math.sin(y * .23 + o.p1) * o.b * e + k * Math.sin(y * .62 + o.p2), o.y + y, o.z + o.lz * y + Math.sin(y * .19 + o.p2) * o.b * e + k * Math.cos(y * .55 + o.p1)]; }; // o.k: the S of an old crooked trunk
   const girth = (o, a, y) => { // the outline of a trunk: flared foot, buttresses that run into the roots, knots and hollows
     let r = o.r * (.6 + .4 * Math.exp(-y / (.9 + o.r))) * (1 - .62 * y / o.h); const foot = Math.exp(-y / (.5 + .75 * o.r));
     for (const k of o.roots) r += o.r * .85 * k[1] * foot * Math.pow(Math.max(0, Math.cos(a - k[0])), 9);
@@ -110,22 +110,63 @@ window.makeForest = async (C) => {
   const skinAt = (o, a, y) => { const [x, h, z] = spine(o, y), r = girth(o, a, y); return [x + Math.sin(a) * r, h, z + Math.cos(a) * r]; };
   const trunk = (o, seg, rings) => {
     const { P, N, U, H, I } = pile(o.z), at = P.length / 3, turns = Math.max(1, Math.round(6.283 * o.r / 1.15));
-    for (let i = 0; i <= rings; i++) { const y = -.35 + (o.h + .35) * Math.pow(i / rings, 1.75); for (let k = 0; k <= seg; k++) { const a = k / seg * 6.2832, p = skinAt(o, a, y), q = skinAt(o, a + .03, y), w = skinAt(o, a, y + .05); v1.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); v2.set(w[0] - p[0], w[1] - p[1], w[2] - p[2]); v3.crossVectors(v1, v2).normalize(); P.push(...p); N.push(v3.x, v3.y, v3.z); U.push(k / seg * turns, y / 1.15); H.push(clamp(o.r * 1.3, .45, 1)); }
+    for (let i = 0; i <= rings; i++) { const y = -.35 + ((o.top || o.h) + .35) * Math.pow(i / rings, 1.75); for (let k = 0; k <= seg; k++) { const a = k / seg * 6.2832, p = skinAt(o, a, y), q = skinAt(o, a + .03, y), w = skinAt(o, a, y + .05); v1.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); v2.set(w[0] - p[0], w[1] - p[1], w[2] - p[2]); v3.crossVectors(v1, v2).normalize(); P.push(...p); N.push(v3.x, v3.y, v3.z); U.push(k / seg * turns, y / 1.15); H.push(clamp(o.r * 1.3, .45, 1)); }
       if (i) for (let k = 0; k < seg; k++) { const q = at + (i - 1) * (seg + 1) + k, w = q + seg + 1; I.push(q, q + 1, w, q + 1, w + 1, w); } }
   };
   // Where the sun comes through: over the glades, and here and there over the path, the roof has gaps, cut along the way the light falls. Even over the glades some leaves still hang, so that the sky shows only in patches
   const gap = (X, Y, Z) => { if (Y < 6) return 0; const x = X - LEAN[0] * Y, z = Z - LEAN[1] * Y; return Math.max(glade(x, z) * .82, glade(X, Z) * .45, smooth((noise(x * .3, 9, z * .3) - .02) / .12) * smooth((4.5 - Math.abs(x - trail(z))) / 2) * .92); };
-  const trees = [], lianas = [], ferns = [], limbTips = [];
+  const trees = [], lianas = [], ferns = [], limbTips = [], oldTips = [], spare = [];
+  // Old trees, as in a cloud forest: the trunk leans and bends, and forks low, between four and seven metres up (o.top). Near the way no trunk leans over it below head height. o0 keeps the tree as it was first drawn, straight, for the numbers drawn after it
+  const bend = (o, far) => { const near = Math.abs(o.x - trail(o.z)), toward = Math.sign(trail(o.z) - o.x), f = Math.abs(Math.sin(o.p1 * 12.9898 + o.p2 * 78.233) * 43758.5453) % 1; o.o0 = { ...o };
+    o.lx *= 2.4; o.lz *= 2.4; o.b = Math.min(o.b * 1.7, near < 4.5 ? .42 : .8); if (o.lx * toward > 0) o.lx = toward * Math.min(Math.abs(o.lx), Math.max(0, (near - o.r * 1.3 - 1.7) / 4));
+    o.k = near < 4.5 ? .28 : .55 + .25 * f; o.hf = f; o.top = Math.min(o.h * .42, far ? 6.5 + 3 * f : o.giant ? 4 + 2.2 * f : near < 15 ? 3.3 + 2.4 * f : 5 + 3 * f); };
+  // Its crown: two or three leaders leave the fork and wander up and out, crooked, each forking again, and again near the way, tapering but never to a thin stick; the backs of the limbs are thick with moss, with small ferns and tufts on them, and the leaves of the roof hang from the last of them.
+  // Near the way one leader reaches out over it, well above the head, so that limbs and leaves close over the path and the sky shows only in patches. Each crown draws its own random numbers (from where the tree stands), so nothing after it moves
+  const crown = (o, near, far = false) => {
+    const sw = seed; seed = 1 + Math.floor(o.hf * 2147480000 + 7) % 2147483645;
+    const F = o.top, R = o.r * (.6 + .4 * Math.exp(-F / (.9 + o.r))) * (1 - .62 * F / o.h), to = Math.atan2(trail(o.z) - o.x, 0), deep = !far && near < 12, tips = [], edge = !far && o.z < 19.5 && near < 8; // the last trees by the way, at the edge of the clearing
+    const fits = (pts, lo = 3.5) => pts.every(([x, y, z, r]) => z > NEAR - 1 && (open(x, z) <= 0 || y - r - ground(x, z) > (z > 13.8 ? lo + .5 : 5.5)) && (Math.abs(x - trail(z)) > 1.7 + r || y - r - ground(x, z) > lo)); // over the edge of the clearing only high up
+    const leaf = (x, y, z, h, n) => { for (let c = 0; c < n; c++) { const X = x + rnd(-.35, .35), Y = y + rnd(-.25, .2), Z = z + rnd(-.35, .35), w = { x: X, y: Y, z: Z, s: small ? rnd(1.5, 2.5) : rnd(1.25, 2.3), ry: h + rnd(-1.7, 1.7), rx: rnd(.6, 1.7), rz: rnd(-.35, .35) }; if (rnd() < gap(X, Y, Z) * .35 || Math.abs(X - trail(Z)) < 2.4 && Y - ground(X, Z) < (edge && Z < 21.5 ? 3.3 : 5.3) || edge && Z < 16.2 && Y - ground(X, Z) < 7) continue; /* none hang low in front of the falls */ roof.push(w); } };
+    const grow = (p, h, el, L, r0, lv, dr = 0) => { // dr: the limb bows down as it goes, and so do its branches
+      const m = [0, small ? 8 : 9, small ? 5 : 6, small ? 4 : 4][lv], seg = far ? [0, small ? 6 : 7, 5, 4][lv] : [0, small ? 8 : 11, small ? 6 : 8, small ? 4 : 6][lv], r1 = Math.max(far ? .13 : lv === 3 ? .06 : .1, r0 * (lv === 1 ? .58 : lv === 2 ? .55 : .42));
+      let pts = null, H = h, E = el; const last = lv >= (deep ? 3 : 2); // the last limbs close to a rounded tip
+      for (let k = 0; k < 4 && !pts; k++) {
+        const q = []; let x = p[0], y = p[1], z = p[2], hh = h + (k ? rnd(-.9, .9) : 0), ee = el + (k ? rnd(0, .35) : 0);
+        for (let i = 0; i <= m; i++) { q.push([x, y, z, mix(r0, r1, Math.pow(i / m, .85)) * (1 + .16 * noise(x * .9 + lv, y * .9, z * .9)) * (last && i === m ? .22 : 1)]); const kink = rnd() < .35 ? rnd(-.7, .7) : 0; hh += rnd(-.3, .3) + kink; ee = clamp(ee + rnd(-.22, .24) - kink * .3 + (dr ? -.1 : (ee < .2 ? .16 : 0) - (ee > 1.1 ? .12 : 0)), dr ? -.45 : -.08, 1.3); /* limbs rise as they go, never lying level; those that bow, bow more and more */ x += Math.sin(hh) * Math.cos(ee) * L / m; y += Math.sin(ee) * L / m; z += Math.cos(hh) * Math.cos(ee) * L / m; }
+        if (fits(q.slice(1), dr ? 3.1 : 3.5)) { pts = q; H = hh; E = ee; }
+      }
+      if (!pts) return false;
+      tube(pts, seg, [0, .58, .52, .46][lv], 1.1, far ? .5 : [0, 1, .95, .8][lv]); if (pts.length >= 5) tips.push(pts);
+      const end = pts[m];
+      if (lv < (deep ? 3 : 2)) {
+        let kids = 0; for (let c = 0; c < 2; c++) kids += grow(end, H + (c ? 1 : -1) * rnd(.35, .85), dr ? Math.max(-.45, E + rnd(-.28, .12)) : E + rnd(-.28, .12), L * rnd(.5, .68), r1 * .97, lv + 1, dr) ? 1 : 0;
+        if (!kids) { const a = pts[m - 1], r = end[3], d = Math.hypot(end[0] - a[0], end[1] - a[1], end[2] - a[2]) || 1, sv = seed; tube([0, .8, 1.8, 2.6].map((t, i) => [end[0] + (end[0] - a[0]) / d * t * r, end[1] + (end[1] - a[1]) / d * t * r, end[2] + (end[2] - a[2]) / d * t * r, r * [1, .78, .45, .12][i]]), seg, [0, .58, .52, .46][lv], 1.1, far ? .5 : [0, 1, .95, .8][lv]); seed = sv; } // no branch found room: the limb closes in a rounded tip
+        if (lv === 1 && rnd() < .7) { const b = pts[Math.round(m * rnd(.4, .65))]; grow(b, H + (rnd() < .5 ? 1 : -1) * rnd(.9, 1.7), dr ? rnd(-.1, .25) : rnd(.15, .6), L * rnd(.45, .6), b[3] * .62, 2, dr); }
+      } else if (!far || near < 7) { leaf(end[0], end[1], end[2], H, small ? 2 : 3); if (!small && lv === 3) { const b = pts[Math.round(m * .5)]; leaf(b[0], b[1], b[2], H, 1); } }
+      if (dr && lv === 1) for (let i = m >> 1; i < m; i += 2) { const b = pts[i]; leaf(b[0], b[1] - .15, b[2], H + 1.2, 1); } // the bowing limbs are leafy from halfway out
+      if (!far && lv === 2) for (let i = 1; i < m; i += 2) { const b = pts[i]; leaf(b[0], b[1] - .1, b[2], H + (i % 2 ? 1.2 : -1.2), 1); } // leaves hang along the outer limbs too, so that the roof is closed but for patches
+      if (!far && near < 10 && lv < 3 && !dr) for (let i = 2; i < m; i += small ? 3 : 2) { const b = pts[i]; if (b[1] - ground(b[0], b[2]) < 3.4 && Math.abs(b[0] - trail(b[2])) < 2.2) continue; if (lv === 1 && i === 4 && near < 8 && (!small || o.giant)) ferns.push({ x: b[0], y: b[1] + b[3] * .85, z: b[2], s: rnd(.45, .8), ry: rnd(0, 6.3), rx: rnd(-.2, .2) }); else twig({ x: b[0], y: b[1] + b[3] * .9, z: b[2], s: rnd(.24, .42), ry: rnd(0, 6.3), rx: rnd(.1, .6), rz: rnd(-.3, .3) }, 1); } // ferns and tufts on its back
+      return true;
+    };
+    const cap = [F - .5, F - .15, F + .15, F + .32, F + .4].map((y, i) => [...spine(o, y), R * [1.03, .94, .7, .32, .06][i]]); tube(cap, far ? 7 : small ? 9 : 14, .6, 1.1, .4); // the crotch of the fork, rounded, under the leaders
+    const n = o.giant || o.hf > .62 ? 3 : 2, a0 = to + rnd(-.5, .5), reach = !far && near < 9;
+    for (let k = 0; k < n; k++) { const over = reach && (k === 0 || k === 1 && o.z < 30), h = over ? to + (k ? (rnd() < .5 ? -1 : 1) * rnd(.6, 1) : rnd(-.55, .55)) : a0 + k * 6.2832 / n + rnd(-.45, .45), el = over ? rnd(.32, .62) : rnd(.55, .95), sp = spine(o, F - .55); grow([sp[0] + Math.sin(h) * R * .18, sp[1], sp[2] + Math.cos(h) * R * .18], h, el, o.giant ? rnd(6.5, 9) : rnd(5, 7.5), R * .8, 1); }
+    if (edge) for (let k = 0; k < 1; k++) { const y0 = rnd(3.2, Math.max(3.3, Math.min(F - .5, 4.6))), h = to * 1.35 + rnd(-.4, .4), sp = spine(o, y0); grow([sp[0] + Math.sin(h) * R * .3, sp[1], sp[2] + Math.cos(h) * R * .3], h, rnd(.12, .3), rnd(6, 9), R * .5, 1); } // at the edge of the clearing they reach out over the way and towards the falls
+    if (edge) for (let k = 0; k < 2; k++) { const y0 = Math.min(F - .3, rnd(3.8, 4.6)), h = to * (1.15 + .4 * k) + rnd(-.2, .2), sp = spine(o, y0); grow([sp[0] + Math.sin(h) * R * .3, sp[1], sp[2] + Math.cos(h) * R * .3], h, rnd(.3, .45), rnd(5, 7), R * .45, 1, 1); } // and lower, a roof of limbs and leaves over the last thicket, which the visitor passes under before the falls show
+    if (!far && near < 7.5 && o.r > .4) for (let k = 0; k < (o.giant ? 2 : 1); k++) { const y0 = rnd(2.5, Math.max(2.6, Math.min(F - .7, 4.2))), h = to + rnd(-.6, .6) + (k ? (rnd() < .5 ? -1 : 1) * .9 : 0), sp = spine(o, y0); grow([sp[0] + Math.sin(h) * R * .3, sp[1], sp[2] + Math.cos(h) * R * .3], h, rnd(.28, .5), o.giant ? rnd(6, 8.5) : rnd(4.5, 7), R * .5, 1); } // a heavy limb leaves low, below the fork, and rises out over the way
+    if (!tips.length) tips.push(cap);
+    seed = sw; return tips;
+  };
   for (let tries = 0; trees.length < (small ? 84 : 158) && tries < 16000; tries++) { // the first few are giants, close beside the path; many stand far ahead of him, where the path ends
     const n = trees.length, giant = n < (small ? 11 : 14), z = !giant && n % 4 === 0 ? rnd(17.4, 31) : rnd(17, FZ), back = n % 4 === 0, r = giant ? rnd(1, 1.5) : back ? rnd(.42, .7) : .5 + Math.pow(rnd(), 1.5) * .55, x = giant ? trail(z) + (n % 2 ? -1 : 1) * rnd(1.5 + r * 1.7, small ? 5 : 7.2) : back ? trail(z) + (n % 2 ? -1 : 1) * rnd(1.5, 8) : small ? rnd(-13, 13) : trail(z) + (rnd() < .5 ? -1 : 1) * Math.pow(rnd(), .8) * 27;
     if (Math.abs(x - trail(z)) < 1.35 + r * 1.7 || glade(x, z) > .1 || track(x, z) < r * 1.5 + (back ? .4 : .7) || open(x, z) > 0 || z < 27 && bed(x, z) < 1.6 + r * 1.6) continue;
     if (trees.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r + r) * 1.55 + (back ? .4 : .8))) continue;
     const o = { x, z, y: ground(x, z), r, giant, h: (small ? rnd(23, 32) : rnd(17, 27)) * (.75 + Math.min(r, 1) * .35), lx: rnd(-.09, .09), lz: rnd(-.07, .07), b: rnd(.12, .5), p1: rnd(0, 9), p2: rnd(0, 9), roots: [], knots: [] };
     const m = r > .4 ? 5 + (rnd() * 3 | 0) : 3; for (let k = 0; k < m; k++) o.roots.push([(k + rnd(-.3, .3)) / m * 6.2832, rnd(.55, 1.15)]); for (let k = 0; k < (r > .4 ? 4 : 1); k++) o.knots.push([rnd(0, 6.3), rnd(.8, 9), rnd(-.14, .24)]);
-    trees.push(o);
+    bend(o, false); trees.push(o);
   }
   for (const [i, o] of trees.entries()) {
-    const near = Math.abs(o.x - trail(o.z)); trunk(o, small ? (o.giant ? 22 : 11) : o.giant ? 44 : near < 9 ? 20 : 12, small ? (o.giant ? 22 : 13) : o.giant ? 40 : near < 9 ? 22 : 14);
+    const near = Math.abs(o.x - trail(o.z)); trunk(o, small ? (o.giant ? 22 : 11) : o.giant ? 44 : near < 9 ? 20 : 12, small ? (o.giant ? 14 : 8) : o.giant ? 26 : near < 9 ? 14 : 9);
     if (near < 10) for (const [a, k] of o.roots) { // roots: out from the foot, over the ground, down into it
       const L = o.r * rnd(2.2, 4.4) + .5, n = small ? 7 : 11, pts = []; let x = o.x + Math.sin(a) * o.r * .55, z = o.z + Math.cos(a) * o.r * .55, h = a; const r0 = o.r * .27 * k + .02;
       for (let j = 0; j <= n; j++) { const t = j / n, r = r0 * Math.pow(1 - t, .75) + .012; pts.push([x, ground(x, z) + r * (.55 - 1.5 * t * t) + o.r * .3 * Math.pow(1 - t, 5), z, r]); h += rnd(-.34, .34); x += Math.sin(h) * L / n; z += Math.cos(h) * L / n; }
@@ -134,37 +175,40 @@ window.makeForest = async (C) => {
     // limbs that rise into the roof, branches that leave them, and leaves on every branch
     const n = (small ? 2 : 3) + (o.r > .75 ? 1 : 0) + (o.r > 1.1 ? 1 : 0), reach = [];
     for (let j = 0; j < n; j++) {
-      const over = j < (small ? 3 : 1) && near < 6, up = over ? rnd(.2, .38) : rnd(.18, .7), y = o.h * up, [sx, sy, sz] = spine(o, y), a = over ? Math.atan2(trail(o.z) - o.x, rnd(-3, 5)) : rnd(0, 6.3), L = rnd(3.2, 6.8) * (.7 + Math.min(o.r, 1) * .6), r0 = Math.min(girth(o, a, y) * .55, .05 + o.r * .2), pts = [];
+      const over = j < (small ? 3 : 1) && near < 6, up = over ? rnd(.2, .38) : rnd(.18, .7), y = o.h * up, [sx, sy, sz] = spine(o.o0 || o, y), a = over ? Math.atan2(trail(o.z) - o.x, rnd(-3, 5)) : rnd(0, 6.3), L = rnd(3.2, 6.8) * (.7 + Math.min(o.r, 1) * .6), r0 = Math.min(girth(o, a, y) * .55, .05 + o.r * .2), pts = [];
       let el = rnd(.15, .7), h = a, x = sx, Y = sy, z = sz; const m = small ? 5 : 7;
       for (let q = 0; q <= m; q++) { pts.push([x, Y, z, r0 * (1 - .82 * q / m) * (q === m ? .12 : 1)]); h += rnd(-.22, .22); el = clamp(el + rnd(-.12, .2), -.1, 1.1); x += Math.sin(h) * Math.cos(el) * L / m; Y += Math.sin(el) * L / m; z += Math.cos(h) * Math.cos(el) * L / m; }
-      tube(pts, small ? 5 : 7, .45); reach.push(pts);
+      if (o.top) rnd(); else tube(pts, small ? 5 : 7, .45); reach.push(pts);
       const B = small ? 3 : 4; for (let b = 0; b < B; b++) {
         const f = pts[Math.min(m, 2 + Math.round(b / B * (m - 1)))], ba = h + (b % 2 ? 1 : -1) * rnd(.5, 1.2), be = rnd(-.1, .7), bl = rnd(1.1, 2.4), q = [0, .35, .7, 1].map((t) => [f[0] + Math.sin(ba) * Math.cos(be) * bl * t, f[1] + Math.sin(be) * bl * t - .18 * bl * t * t, f[2] + Math.cos(ba) * Math.cos(be) * bl * t, Math.max(.006, f[3] * .5 * (1 - .85 * t))]);
-        tube(q, 4, .3); for (let c = 0; c < (small ? 5 : 5); c++) { const t = rnd(.2, 1) * 3, k = Math.min(2, t | 0), g = t - k, u = q[k], w = q[k + 1]; const X = mix(u[0], w[0], g), Y = mix(u[1], w[1], g), Z = mix(u[2], w[2], g); if (rnd() < gap(X, Y, Z)) continue; roof.push({ x: X, y: Y, z: Z, s: (small ? rnd(1.6, 2.7) : rnd(1.3, 2.4)), ry: ba + (c % 2 ? 1 : -1) * rnd(.2, 1.3), rx: rnd(.7, 1.75), rz: rnd(-.3, .3) }); }
+        if (o.top) rnd(); else tube(q, 4, .3); for (let c = 0; c < (small ? 5 : 5); c++) { const t = rnd(.2, 1) * 3, k = Math.min(2, t | 0), g = t - k, u = q[k], w = q[k + 1]; const X = mix(u[0], w[0], g), Y = mix(u[1], w[1], g), Z = mix(u[2], w[2], g); if (rnd() < gap(X, Y, Z)) continue; (o.top ? spare : roof).push({ x: X, y: Y, z: Z, s: (small ? rnd(1.6, 2.7) : rnd(1.3, 2.4)), ry: ba + (c % 2 ? 1 : -1) * rnd(.2, 1.3), rx: rnd(.7, 1.75), rz: rnd(-.3, .3) }); }
       }
     }
     // climbers on the bark, and ferns that have found a hold in it
     if (near < 9 && o.r > .3) {
-      for (let q = 0; q < (small ? 14 : 34) * (o.giant ? 1.6 : .7); q++) { const y = Math.pow(rnd(), 1.4) * (o.giant ? 6.5 : 4) + .15, a = o.roots[q % o.roots.length][0] + rnd(-.55, .55) + y * .12, p = skinAt(o, a, y); twig({ x: p[0], y: p[1], z: p[2], s: rnd(.28, .62), ry: a + rnd(-.8, .8), rx: rnd(.15, .8), rz: rnd(-.7, .7) }, q % 3 ? 1 : 0); }
-      if (o.giant) for (let q = 0; q < 4; q++) { const y = rnd(1.8, 7), a = rnd(0, 6.3), p = skinAt(o, a, y); ferns.push({ x: p[0], y: p[1], z: p[2], s: rnd(.8, 1.4), ry: a, rx: rnd(.7, 1.15) }); }
+      for (let q = 0; q < (small ? 14 : 34) * (o.giant ? 1.6 : .7); q++) { const y = Math.pow(rnd(), 1.4) * (o.giant ? 6.5 : 4) + .15, a = o.roots[q % o.roots.length][0] + rnd(-.55, .55) + y * .12, p = skinAt(o, a, y); const tw = { x: p[0], y: p[1], z: p[2], s: rnd(.28, .62), ry: a + rnd(-.8, .8), rx: rnd(.15, .8), rz: rnd(-.7, .7) }; if (!o.top || y < o.top - .3) twig(tw, q % 3 ? 1 : 0); }
+      if (o.giant) for (let q = 0; q < 4; q++) { const y = rnd(1.8, 7), a = rnd(0, 6.3), p = skinAt(o, a, y); const fe = { x: p[0], y: p[1], z: p[2], s: rnd(.8, 1.4), ry: a, rx: rnd(.7, 1.15) }; if (!o.top || y < o.top - .4) ferns.push(fe); }
     }
-    limbTips.push(reach); if (i % 24 === 23) await pause();
+    oldTips.push(reach); limbTips.push(o.top ? crown(o, near) : reach); if (i % 24 === 23) await pause();
   }
   // lianas: some hang in long loops from one limb to another, some straight down; none in the visitor's face
   const clear = (pts) => pts.every(([x, y, z]) => Math.abs(x - trail(z)) > 1.15 || y - ground(x, z) > 2.9);
+  const hang = (tips, build) => {
   for (let i = 0, made = 0; i < 900 && made < (small ? 14 : 30); i++) {
-    const A = limbTips[rnd() * trees.length | 0], a = A[rnd() * A.length | 0][2 + (rnd() * 3 | 0)], pts = []; if (Math.abs(a[0] - trail(a[2])) > 11) continue;
-    if (rnd() < .75) { const B = limbTips[rnd() * trees.length | 0], b = B[rnd() * B.length | 0][2 + (rnd() * 3 | 0)], far = Math.hypot(a[0] - b[0], a[2] - b[2]); if (far < 2.5 || far > 10) continue; const sag = rnd(1.5, 4.5); for (let k = 0; k <= 14; k++) { const t = k / 14; pts.push([mix(a[0], b[0], t) + noise(t * 6, i, 1) * .22, mix(a[1], b[1], t) - sag * 4 * t * (1 - t), mix(a[2], b[2], t) + noise(t * 6, i, 7) * .22, rnd(.022, .032) * (1 + (i % 3) * .35)]); } }
-    else { const low = ground(a[0], a[2]), end = low + (rnd() < .4 ? -.05 : rnd(1, 3)), tw = rnd(.15, .5), wd = rnd(3, 9); for (let k = 0; k <= 16; k++) { const t = k / 16; pts.push([a[0] + (Math.sin(t * wd + i) + .35 * Math.sin(t * wd * 2.7 + i)) * tw * Math.min(1, t * 2), mix(a[1], end, t), a[2] + (Math.cos(t * wd * .9 + i) + .3 * Math.sin(t * wd * 3.1)) * tw * Math.min(1, t * 2), mix(.03, .016, t * t) * (1 + (i % 4) * .3) * (k === 16 ? .3 : 1)]); } }
-    if (!clear(pts) || pts.some((p) => p[1] < ground(p[0], p[2]) - .1)) continue; made++; tube(pts, small ? 4 : 5, .2);
-    if (i % 2) for (let k = 0; k < 5; k++) { const p = pts[2 + (rnd() * 11 | 0)]; twig({ x: p[0], y: p[1], z: p[2], s: rnd(.3, .55), ry: rnd(0, 6.3), rx: rnd(1.4, 2.6), rz: 0 }, 1); }
-  }
+      const A = tips[rnd() * trees.length | 0], a = A[rnd() * A.length | 0][2 + (rnd() * 3 | 0)], pts = []; if (Math.abs(a[0] - trail(a[2])) > 11) continue;
+      if (rnd() < .75) { const B = tips[rnd() * trees.length | 0], b = B[rnd() * B.length | 0][2 + (rnd() * 3 | 0)], far = Math.hypot(a[0] - b[0], a[2] - b[2]); if (far < 2.5 || far > 10) continue; const sag = rnd(1.5, 4.5); for (let k = 0; k <= 14; k++) { const t = k / 14; pts.push([mix(a[0], b[0], t) + noise(t * 6, i, 1) * .22, mix(a[1], b[1], t) - sag * 4 * t * (1 - t), mix(a[2], b[2], t) + noise(t * 6, i, 7) * .22, rnd(.022, .032) * (1 + (i % 3) * .35)]); } }
+      else { const low = ground(a[0], a[2]), end = low + (rnd() < .4 ? -.05 : rnd(1, 3)), tw = rnd(.15, .5), wd = rnd(3, 9); for (let k = 0; k <= 16; k++) { const t = k / 16; pts.push([a[0] + (Math.sin(t * wd + i) + .35 * Math.sin(t * wd * 2.7 + i)) * tw * Math.min(1, t * 2), mix(a[1], end, t), a[2] + (Math.cos(t * wd * .9 + i) + .3 * Math.sin(t * wd * 3.1)) * tw * Math.min(1, t * 2), mix(.03, .016, t * t) * (1 + (i % 4) * .3) * (k === 16 ? .3 : 1)]); } }
+      if (!clear(pts) || pts.some((p) => p[1] < ground(p[0], p[2]) - .1)) continue; made++; if (build) tube(pts, small ? 4 : 5, .2); else rnd();
+      if (i % 2) for (let k = 0; k < 5; k++) { const p = pts[2 + (rnd() * 11 | 0)]; const tw = { x: p[0], y: p[1], z: p[2], s: rnd(.3, .55), ry: rnd(0, 6.3), rx: rnd(1.4, 2.6), rz: 0 }; if (build) twig(tw, 1); }
+    }
+  };
+  hang(oldTips, false); { const sw = seed; seed = 271828; hang(limbTips, true); seed = sw; } // drawn once in numbers only, from the limbs the trees once had, and then hung from the crowns
   // further off, trunk after trunk as far as the eye goes into the green dark: old trees whose crowns are lost in the roof
   for (let tries = 0, k = 0; k < (small ? 80 : 110) && tries < 9000; tries++) {
     const ahead = k % 3 === 0, z = ahead ? rnd(17.5, 31) : rnd(17, FZ), r = rnd(.45, 1.05), x = trail(z) + (rnd() < .5 ? -1 : 1) * (ahead ? rnd(1.9 + r * 1.2, 5.5) : rnd(3.2 + r, small ? 12 : 24)); // a third of them stand nearer the way, ahead, where it goes on into the trees
     if (glade(x, z) > .05 || track(x, z) < r * 1.5 + .6 || open(x, z) > 0 || z < 27 && bed(x, z) < 1.6 + r * 1.6 || trees.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r + r) * 1.4 + .6)) continue;
     const o = { x, z, y: ground(x, z), r, h: rnd(16, 24), lx: rnd(-.06, .06), lz: rnd(-.05, .05), b: rnd(.1, .4), p1: rnd(0, 9), p2: rnd(0, 9), roots: [], knots: [[rnd(0, 6.3), rnd(1, 8), rnd(-.1, .2)]] };
-    for (let q = 0; q < 5; q++) o.roots.push([(q + rnd(-.3, .3)) / 5 * 6.2832, rnd(.5, 1.1)]); trees.push(o); k++; trunk(o, small ? 9 : 12, small ? 10 : 13);
+    for (let q = 0; q < 5; q++) o.roots.push([(q + rnd(-.3, .3)) / 5 * 6.2832, rnd(.5, 1.1)]); trees.push(o); k++; bend(o, true); trunk(o, small ? 9 : 12, small ? 7 : 9); crown(o, Math.abs(x - trail(z)), Math.abs(x - trail(z)) > 7); // those by the way have whole crowns, the rest are lost in the mist
   }
   // a bush: shoots from the root and from low stems hidden in its own leaves, the lowest spreading wide, the highest standing up, so that no bare stem shows
   const bush = (x, z, H, n, size = 1, kind = null) => { if (wet({ x, z })) return; const y0 = ground(x, z) - .05, k = kind ?? [0, 1, 1, 2, 3][rnd() * 5 | 0];
@@ -200,8 +244,8 @@ window.makeForest = async (C) => {
         vec2 f=vec2(uv.x*7.+(vn(uv*vec2(2.,1.3))-.5)*1.6,uv.y*1.1); float fu=abs(vn(f)*2.-1.), f2=abs(vn(f*vec2(2.3,2.6)+5.)*2.-1.); crack=smoothstep(.02,.34,fu)*(.55+.45*smoothstep(.02,.3,f2)); crack=mix(crack,.72,smoothstep(.2,.8,fwidth(f.x))); crack=mix(1.,crack,smoothstep(.3,.7,vTh));
         vec3 c=mix(a,a*b*3.4,.55)*mix(vec3(1.02,.9,.74),vec3(.78,.74,.68),big)*mix(.26,1.12,crack); c*=.7+.75*l;
         vec3 n=normalize(vNw); float tuft=vn(vFw.xy*11.+vFw.z*7.)*.55+vn(vFw.zy*27.+vFw.x*13.)*.45;
-        mossK=smoothstep(.38,.72,vn(vFw.xz*.9+vFw.y*.55)*.42+smoothstep(3.4,.1,vFw.y)*.3+max(0.,n.y)*.62+max(0.,n.z*.6+n.x*.3)*.22+(tuft-.5)*.22+(1.-crack)*.08)*smoothstep(.12,.45,vTh+.1);
-        vec3 mo=mix(vec3(.012,.022,.005),vec3(.105,.145,.026),tuft*tuft*1.4); mo=mix(mo,vec3(.13,.13,.03),smoothstep(.6,.8,vn(vFw.xz*2.3+vFw.y))*.35*tuft); c=mix(c,mo,mossK*.93);
+        mossK=smoothstep(.34,.64,vn(vFw.xz*.9+vFw.y*.55)*.4+vn(vec2((vFw.x+vFw.z)*2.3,vFw.y*.2))*.24+smoothstep(4.5,.1,vFw.y)*.3+max(0.,n.y)*.8+max(0.,n.z*.6+n.x*.3)*.2+(tuft-.5)*.22+(1.-crack)*.08+.1)*smoothstep(.12,.45,vTh+.1);
+        vec3 mo=mix(vec3(.012,.03,.008),vec3(.085,.18,.038),tuft*tuft*1.4)*(1.+.6*max(0.,n.y)); mo=mix(mo,vec3(.1,.14,.04),smoothstep(.6,.8,vn(vFw.xz*2.3+vFw.y))*.3*tuft); c=mix(c,mo,mossK*.95);
         float li=smoothstep(.66,.8,vn(vFw.xy*3.1+vFw.z*2.7))*smoothstep(.45,.7,vn(vFw.zy*9.))*(1.-mossK); c=mix(c,vec3(.17,.2,.16),li*.5);
         c*=mix(vec3(1.9,1.95,1.5),vec3(1.),smoothstep(.2,.45,vTh)); diffuseColor.rgb*=c; gloss=mix(.22,.06,mossK)*crack*crack*smoothstep(.15,.4,vTh); }`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
@@ -291,7 +335,7 @@ window.makeForest = async (C) => {
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(mix(.95,.6,leafy*.4),.07,pool);")
       .replace("#include <normal_fragment_maps>", `{ vec2 p=vFw.xz, q=mat2(.8,.6,-.6,.8)*p; vec2 a=texture2D(tGN,p*.55).xy*2.-1., b=texture2D(tN,p*.42).xy*2.-1., c=texture2D(tN,q*1.3+.2).xy*2.-1.; vec2 g=mix(b*1.1+c*.7,a*1.3,leafy); g=mix(g,c*.35+(vec2(vn(p*vec2(5.,16.)),vn(p*vec2(5.,16.)+9.))-.5)*.5,sandy*(1.-leafy)*.8)*(1.-pool*.96);
         vec3 w=inverseTransformDirection(normal,viewMatrix); w=normalize(w+vec3(g.x,0.,g.y)*.8); w=mix(w,vec3(0.,1.,0.),pool*.9); normal=normalize((viewMatrix*vec4(w,0.)).xyz); }`)
-      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\nif(cover<1.) gl_FragColor.a=cover;");
+      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\nif(cover<1.){ if(gl_FragCoord.w>.1) gl_FragColor.a=cover; else if(cover<.5) discard; }");
   }); floor.alphaToCoverage = true;
   { const m = new T.Mesh(fg, floor); m.frustumCulled = false; scene.add(m); }
   // leaves that have fallen, each one lying as it came down

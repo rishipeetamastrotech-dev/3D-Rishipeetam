@@ -843,15 +843,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
       fragmentShader: `uniform float t,o; varying vec2 u; varying float d; ${N2} void main(){ float x=abs(u.x-.5)*2., n=vn(vec2(u.x*3.+o,t*.22+o))*.7+vn(vec2(u.x*7.,u.y*5.-t*.3+o))*.5; gl_FragColor=vec4(vec3(1.,.95,.82)*pow(max(0.,1.-x),2.2)*n*smoothstep(0.,.3,u.y)*smoothstep(1.,.7,u.y)*smoothstep(2.5,8.,d)*.035,1.); }` }));
     m.position.set(-2.6 + i * 1.25, 5.4, 3 - (i % 2) * .9); m.rotation.z = -.42 + (i % 3) * .03; on(m, 2, 7);
   }
-  // the depth of the forest, seen through the trees: a dim green mist, lightest at eye level, with darker shapes in it like trees further off. It hides the falls, and it lifts while the visitor pushes through the last thicket, so that the falls stand clear as the leaves part. It is never pale or milky
-  // Mist in the woods. "k" 1: the bank before the mouth, drawn over the torches, so that no fire gives the cave away; its foot runs out over the ground, so that it lies there and does not end in a line
-  if (woodland) {
-    const bank = (x, y, w, h, k, d0, d1, foot) => new T.ShaderMaterial({ uniforms: { t: time, k: { value: k }, d0: { value: d0 }, d1: { value: d1 } }, transparent: true, depthWrite: !!foot, side: T.DoubleSide, // where the foot lies, the bank behind it is not drawn a second time
-      vertexShader: `varying vec2 u; varying float d,f; void main(){ vec4 q=modelMatrix*vec4(position,1.); u=(q.xy-vec2(${x.toFixed(2)},${y.toFixed(2)}))/vec2(${(w / 2).toFixed(2)},${(h / 2).toFixed(2)}); f=${foot ? "smoothstep(0.,.4,(14.6-q.z)/5.1)" : "1."}; vec4 c=viewMatrix*q; d=${foot ? "cameraPosition.z-9.5" : "-c.z"}; gl_Position=projectionMatrix*c; }`,
-      fragmentShader: `uniform float t,k,d0,d1; varying vec2 u; varying float d,f; ${N2} void main(){ if(d<=d0) discard; float e=max(0.,1.-dot(u,u)), n=vn(u*2.6+vec2(t*.05,-t*.03))*.6+vn(u*6.-vec2(t*.07,0.))*.4, a=k>.5?smoothstep(0.,.25,e):e*e*(.6+.7*n)*k; vec2 wq=u*vec2(55.,35.); float m=vn(wq*vec2(.21,.07)+vec2(t*.015,0.))*.55+vn(wq*vec2(.55,.2)+3.)*.3+vn(wq*vec2(1.6,.6)+7.)*.15; float g=exp(-pow((u.y+.37)/.25,2.))*(1.-.6*u.x*u.x), hi=smoothstep(-.2,.5,u.y); vec3 c=mix(vec3(.019,.03,.022),vec3(.062,.09,.068),clamp(g*(.45+.5*n)*(.5+1.*m),0.,1.)); c=mix(c,vec3(.068,.09,.084)*(.7+.3*n)*(.65+.7*m),hi*.6); gl_FragColor=vec4(k>.5?c:vec3(.3,.38,.33),a*f*smoothstep(d0,d1,d)*(k>.5?1.:.7)); }` });
-    for (const [x, y, z, w, h, k, d0, d1] of [[0, 16, 9.5, 110, 70, 1, 6.5, 8.2], [.6, 6, 20, 22, 16, .15, 3, 16]]) { const m = new T.Mesh(new T.PlaneGeometry(w, h), bank(x, y, w, h, k, d0, d1)); m.position.set(x, y, z); on(m, 2, k > .5 ? 9 : 6); }
-    on(new T.Mesh(grid(Array.from({ length: 18 }, (_, i) => 14.6 - 5.1 * i / 17), 40, (z, v) => { const x = (v - .5) * 50; return { x, y: ground(x, z) + .02 + 1.5 * (14.6 - z) / 5.1, z }; }), bank(0, 16, 110, 70, 1, 6.5, 8.2, true)), 2, 8.9);
-  }
+  // the depth of the forest is mist (mist, under Light), drawn by how far off each thing stands: no panel stands before the falls
 
   const pts = (n, f) => {
     const g = new T.BufferGeometry(), a = new Float32Array(n * 4), b = new Float32Array(n * 4), p = new Float32Array(n * 3); for (let i = 0; i < n; i++) f(i, a, b, p);
@@ -863,7 +855,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   // Mist: big soft cards that drift outside, before the mouth. None hangs in the cave
   const fogs = []; for (let i = 0; i < (small ? 12 : 24); i++) fogs.push([rnd(-6, 6), rnd(.2, 2.4), rnd(.4, 5.5), rnd(2.2, 4.4), .07]);
   const seedMist = seed; seed = 78;
-  for (let i = 0; i < (small ? 16 : 34); i++) { const z = rnd(12, 62), x = trail(z) + rnd(-8, 8); fogs.push([x, rnd(.3, 3.8), z, rnd(3, 7.5), rnd(.05, .1)]); } // mist lying between the trees
+  for (let i = 0; i < (small ? 16 : 34); i++) { rnd(); rnd(); rnd(); rnd(); rnd(); } // (once, flat cards of mist lay between the trees: the forest's mist is now drawn with its depth)
   for (let i = 0; i < (small ? 5 : 9); i++) fogs.push([rnd(-5, 5), rnd(4, 11), rnd(3.5, 7), rnd(5, 9), .06]); // spray rising round the falls
   seed = seedMist;
   {
@@ -1341,7 +1333,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); });
   sun.position.set(-9, 17, 21); sun.target.position.set(.5, 2, -2);
   gl.shadowMap.needsUpdate = true;
-  const airWood = new T.Color(0x35463b), skyDay = new T.Color(0x9fc0cc), skyWood = new T.Color(0xe6f0c4), gndDay = new T.Color(0x39402c), gndWood = new T.Color(0x45652a), airOut = new T.Color(0x33454b), airIn = new T.Color(0x020405), airLamp = new T.Color(0x07080a), air = new T.Color();
+  const airWood = new T.Color(0x2a3b38), skyDay = new T.Color(0x9fc0cc), skyWood = new T.Color(0xc2d6cf), gndDay = new T.Color(0x39402c), gndWood = new T.Color(0x2c4630), airOut = new T.Color(0x33454b), airIn = new T.Color(0x020405), airLamp = new T.Color(0x07080a), air = new T.Color();
   scene.fog = new T.FogExp2(0, .03); scene.background = air;
 
   // ---- Lens: glow, vignette and fine grain ----
@@ -1363,6 +1355,26 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       vec3 g=gl_FragColor.rgb; float l=dot(g,vec3(.3,.59,.11)); g=mix(vec3(l),g,1.1); g=mix(g,g*g*(3.-2.*g),.28); // a little more life in colour and contrast
       gl_FragColor.rgb=g+(fract(sin(dot(gl_FragCoord.xy+fract(t)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.02; }`);
   const rays = woodland && pass(woodland.beams.uniforms, woodland.beams.fragmentShader);
+  // The mist of the old forest, as in a cloud forest: it thickens with distance, so that the near trees stay clear and dark and layer after layer behind them fades into a soft grey-green, lightest towards the sky.
+  // It is laid over everything seen through the trees by how far off the solid thing behind stands (its distance is kept from the first picture, mistDepth), so the falls and the fires in the mouth are lost in it like everything else that far off;
+  // the open ground before the falls is full of the falls' own spray (sp2, from the mouth out to 9.5 m). As the visitor comes out of the trees it thins away, a little with every step, until the falls stand clear
+  const mistDepth = woodland ? rt() : null, keepDepth = woodland && pass({ a: { value: full.texture } }, "uniform sampler2D a; void main(){ gl_FragColor=vec4(texture2D(a,u).a); }");
+  const mist = woodland ? on(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false,
+    uniforms: { t: time, dep: { value: mistDepth.texture }, lens: { value: new T.Vector4() }, turn: { value: new T.Matrix3() }, at: { value: new T.Vector3() }, k: { value: 0 }, ks: { value: 0 }, sig: { value: .0435 }, sp2: { value: .55 }, lo: { value: new T.Color() }, hi: { value: new T.Color() }, sp: { value: new T.Color() }, sunD: { value: new T.Vector3(-10, 30, -12).normalize() }, ip: { value: new T.Vector2(1, 1) } },
+    vertexShader: "varying vec2 u; void main(){ u=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }",
+    fragmentShader: `uniform sampler2D dep; uniform vec4 lens; uniform mat3 turn; uniform vec3 at,lo,hi,sp,sunD; uniform float t,k,ks,sig,sp2; uniform vec2 ip; varying vec2 u; ${N2}
+      float far(float a,float l,vec3 d){ float r=a>1.01?min((a-1.)*l,50.):50.; return d.z<-.01?min(r,(at.z-1.5)/(-d.z)):r; } /* past fifty metres all is equally lost, open sky and the far dark of the cave alike; and the curtain of the falls, the rock it strikes and the mouth behind it are lost as one, as far off as the falls */
+      vec3 thick(float r,vec3 d,float n){ float low=exp(-max(0.,at.y+d.y*min(r,30.)*.5)/3.), tf=k*pow(r*sig,2.5)*(.68+.64*n)*(.85+.35*low); /* thicker low down, between the trunks */
+        float ze=at.z+d.z*r, ls=d.z<-.02?max(0.,min(at.z,9.5)-max(ze,-2.))/(-d.z):0., ts=ks*sp2*ls*(.7+.6*n); return vec3(tf,ts,1.-exp(-tf-ts)); } /* the spray of the falls fills the open ground before them */
+      void main(){ vec2 p=u*2.-1.; vec3 d=turn*vec3((p+lens.zw)/lens.xy,-1.); float l=length(d); d/=l;
+        float rc=far(texture2D(dep,u).r,l,d), rm=rc; for(int i=0;i<4;i++){ vec2 o=i==0?vec2(ip.x,0.):i==1?vec2(-ip.x,0.):i==2?vec2(0.,ip.y):vec2(0.,-ip.y); rm+=far(texture2D(dep,u+o).r,l,d); }
+        float r=mix(rc,rm*.2,smoothstep(8.,16.,rc)), n=0.; /* some way off the mist goes by the mean distance of the pixel and its four neighbours, as the eye sees fine things through mist, softened: small leaves there are little else but edges, whose kept distance is a mean of the leaf and what lies behind it, and they would stand out of the mist in dark grains, while the air seen through a gap in a bush would be a light speck; near things keep their own distance */
+        for(int i=0;i<3;i++){ float s=min(r,4.+float(i*i)*9.); vec3 w=at+d*s; n+=vn(w.xz*.12+w.y*.08+vec2(t*.011,-t*.007))*.62+vn(w.zx*.33+w.y*.19-vec2(t*.017,t*.01))*.38; } n/=3.; /* the mist is not even: it drifts in banks */
+        vec3 m=thick(r,d,n);
+        float up=smoothstep(-.25,.65,d.y); vec3 cf=mix(lo,hi,up)*(.84+.32*n)+hi*(.28*pow(max(0.,dot(d,sunD)),3.)+.7*smoothstep(.3,.95,d.y)), cs=sp*(.86+.28*n);
+        gl_FragColor=vec4((cf*m.x+cs*m.y)/max(m.x+m.y,1e-5),m.z); }` })), 2, 9.5) : null; // after the falls and the fires, before the motes in the sun, which are near
+  const mistLo = new T.Color(0x1c2d28), mistHi = new T.Color(0x4c6660), mistSp = new T.Color(0x4b5f5f), mistLoOut = new T.Color(0x2c3a3c), mistHiOut = new T.Color(0x76898e), mistAir = new T.Color(), mistAir2 = new T.Color();
+  const dome = woodland ? on(new T.Mesh(new T.SphereGeometry(60, 24, 12), new T.MeshBasicMaterial({ side: T.BackSide, fog: false, depthWrite: false })), 0, -1) : null; // while the mist is on, the open air is a round wall sixty metres off, of the air's colour, so that the edge of a far trunk or leaf against it is a mean of two distances, not of a distance and of nothing, and takes its share of mist
   const run = (m, to) => { card.material = m; gl.setRenderTarget(to); gl.render(lens, flat); };
   const shrink = (from, to, k) => { bright.uniforms.a.value = from.texture; bright.uniforms.s.value.set(1 / from.width, 1 / from.height); bright.uniforms.k.value = k; run(bright, to); };
   const soften = (x, y) => { blur.uniforms.a.value = x.texture; blur.uniforms.s.value.set(1 / x.width, 0); run(blur, y); blur.uniforms.a.value = y.texture; blur.uniforms.s.value.set(0, 1 / x.height); run(blur, x); };
@@ -1444,7 +1456,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   };
   const sizeAll = () => {
     gl.setPixelRatio(dpr); gl.setSize(W, H, false); const w = Math.round(W * dpr), h = Math.round(H * dpr); full.setSize(w, h); res.value.set(w, h); field.setSize(w, h); seen.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); { const k = small ? .4 : .6; flipped.setSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))); }
-    [b1, b2].forEach((r) => r.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2))); [c1, c2].forEach((r) => r.setSize(Math.max(1, w >> 4), Math.max(1, h >> 4))); if (woodland) [r1, r2].forEach((r) => r.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2))); px.value = h * .03;
+    [b1, b2].forEach((r) => r.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2))); [c1, c2].forEach((r) => r.setSize(Math.max(1, w >> 4), Math.max(1, h >> 4))); if (woodland) { [r1, r2].forEach((r) => r.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2))); mistDepth.setSize(w, h); mist.material.uniforms.ip.value.set(1 / w, 1 / h); } px.value = h * .03;
   };
   const eyeAt = (z) => { let s = 0; for (let k = -2; k <= 2; k++) { const zz = z + k * .5; s += ground(zz < 0 ? bend(-zz) : 0, zz); } return Math.max(.05, s / 5); };
   const place = (mesh, i, s) => { dummy.scale.setScalar(s); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); };
@@ -1505,8 +1517,9 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       // Past the walk he stays in the cavern and goes on round the lamp: beside it for the questions, above it for the leaves, and before it again at the end
       if (rooms) rooms.forEach((v, i) => { after[i] = after[i] === undefined ? v : after[i] + (v - after[i]) * (1 - Math.exp(-dt * 3.4)); });
       const [toQ, inQ, toH, inH, toF] = after.map((v, i) => i === 1 || i === 3 ? v : smooth(v)), on2 = here * toQ * smooth((change - RITE.land) / 1.5); let ox = 0, oy = 0; drift.value = smooth((here - .7) / .3) * mix(mix(.12, 1, toQ), .3, toF) * smooth((change - RITE.form) / 1.5);
+      // The round sets out from wherever the eye is at that moment (its distance, height and aim, after it has gone down with the light to the leaves), so it never turns in one frame
       if (on2 > 0) {
-        const P = tall ? POSES.tall : POSES.wide, was = [turn, d, eyeY, lookY, 0, 0], pose = (i, k, more) => P[i] ? P[i][k] + (k ? 0 : more) : was[k], at = was.map((v, k) => mix(mix(mix(v, pose(0, k, -.45 * inQ), on2), pose(1, k, -1.9 * inH), toH), pose(2, k, 0), toF)), [aim, r, y, ly] = at;
+        const P = tall ? POSES.tall : POSES.wide, was = [turn, Math.hypot(cam.position.x - lampX, cam.position.z - lampZ), cam.position.y + sy * .12, look.y + sy * .1, 0, 0], pose = (i, k, more) => P[i] ? P[i][k] + (k ? 0 : more) : was[k], at = was.map((v, k) => mix(mix(mix(v, pose(0, k, -.45 * inQ), on2), pose(1, k, -1.9 * inH), toH), pose(2, k, 0), toF)), [aim, r, y, ly] = at;
         if (round === null) round = turn; const ask = clamp((aim - round) * 2.6, -.85, .85); spinning += (ask - spinning) * (1 - Math.exp(-dt * 4)); round += spinning * dt; const a = round; // round the book he walks, however fast the page is turned
         cam.position.set(lampX + Math.sin(a) * r + sx * .2, y - sy * .12 + Math.sin(s * .5) * .012, lampZ + Math.cos(a) * r); look.set(lampX + sx * .1, ly - sy * .06, lampZ); cam.lookAt(look); ox = at[4]; oy = at[5] - (P[0] || !rooms ? 0 : .97 * rooms[0] * (1 - toF)); sway.value.set(-Math.cos(a), 0, Math.sin(a)).multiplyScalar(tall ? 0 : 1.5 * (1 - toH));
       } else { round = null; spinning = 0; }
@@ -1516,8 +1529,8 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
 
       // Eyes adjust: bright mist outside, deep dark within, gold at the lamp
       const dark = smooth((dep + 9) / 8), gold = smooth((dep - LAMP_D + 25) / 22);
-      const woods = smooth((cam.position.z - 13) / 10); /* by where the eye really is: in the walk through the forest it runs ahead of the scroll */ air.copy(airOut).lerp(airWood, woods).lerp(airIn, dark).lerp(airLamp, gold); scene.fog.color.copy(air); scene.fog.density = mix(mix(mix(.03, .026, woods), .055, dark), .022, gold); woodSun.intensity = 3 * woods; if (woodland) { woodland.sunK.value = woods; woodland.eyeW.value.copy(cam.position); if (intro < 1 && woodland.beasts) woodland.beasts.live(s, dt, cam.position, tick = Math.min(intro * 16, intro ? tick + dt * 1.7 : 0)); } // hurried on, the animals run faster, but not absurdly
-      gl.toneMappingExposure = mix(mix(1.15 + .4 * woods, 1.64, dark), 1.2, gold) * (1 + .3 * seeing * dark * (1 - here)); sky.intensity = 1.9 * (1 + 1.8 * seeing * dark) * (1 - .42 * woods); sky.color.copy(skyDay).lerp(skyWood, woods); sky.groundColor.copy(gndDay).lerp(gndWood, woods); // under the trees the light comes down green-gold
+      const cz = cam.position.z, woods = smooth((cz - 12) / 12), mistK = woodland && intro < 1 ? smooth((cz - 12.5) / 9) : 0, sprayK = woodland && intro < 1 ? smooth((cz - 16.6) / 2.6) : 0; /* by where the eye really is: in the walk through the forest it runs ahead of the scroll. Coming out of the trees, the light, the air and the mist change a little with every step */ air.copy(airOut).lerp(airWood, woods).lerp(airIn, dark).lerp(airLamp, gold); if (woodland) { mistAir.copy(mistLoOut).lerp(mistLo, woods).lerp(mistAir2.copy(mistHiOut).lerp(mistHi, woods), .3); air.lerp(mistAir, Math.min(1, (mistK + sprayK) * 2)); dome.visible = mistK + sprayK > .002; dome.position.copy(cam.position); dome.material.color.copy(air); } scene.fog.color.copy(air); /* in the mist the open air behind everything is of the mist's colour, so that where a pixel shows a little of both a leaf and the air, the mist laid on it does not let the dark through */ scene.fog.density = mix(mix(mix(.03, .012, woods), .055, dark), .022, gold); woodSun.intensity = 1.25 * woods; if (woodland) { woodland.sunK.value = woods * .55; woodland.eyeW.value.copy(cam.position); if (intro < 1 && woodland.beasts) woodland.beasts.live(s, dt, cam.position, tick = Math.min(intro * 16, intro ? tick + dt * 1.7 : 0)); } // hurried on, the animals run faster, but not absurdly
+      gl.toneMappingExposure = mix(mix((1.15 + .55 * woods) * (woodland && intro < 1 ? 1 + .3 * smooth((cz - 18.6) / 2.4) * smooth((31 - cz) / 7) + .22 * smooth((cz - 19.2) / 2) * smooth((33 - cz) / 5) : 1), 1.64, dark), 1.2, gold) * (1 + .3 * seeing * dark * (1 - here)); sky.intensity = 1.9 * (1 + 1.8 * seeing * dark) * (1 - .42 * woods); sky.color.copy(skyDay).lerp(skyWood, woods); sky.groundColor.copy(gndDay).lerp(gndWood, woods); // under the trees the light comes down green-gold; and as an eye does, the walker's opens in the dark of the last thicket and narrows again while the leaves part, so the light grows steadily instead of leaping
       const at = shrine.update(s, dt, change, dep > LAMP_D - 34 || on2 > 0, cam.position, scene.fog.color, scene.fog.density, change > RITE.land + .8 && kB > (openK > 0 ? .45 : .75) ? (jump ? 2 : 1) : 0, tall), hush = mix(1, at.dim, here); openK = at.open; jump = false; if (at.shake) { cam.position.y += at.shake; cam.rotateZ(at.shake * .25); }
       const fl = .5 * Math.sin(s * 7.7) + .3 * Math.sin(s * 17.3) + .2 * Math.sin(s * 29);
       lampLight.intensity = 50 * at.light * (1 + .04 * fl * at.warm) * (1 - .7 * at.own); lampLight.distance = mix(30, 11, at.own); lampLight.position.copy(at.at); lampLight.color.setRGB(mix(.84, 1, at.warm), mix(.9, .565, at.warm), mix(1, .233, at.warm)); // while he sits there his own light (soul) does most of the lighting
@@ -1567,6 +1580,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       torrent.visible = z > 1.5; let wetNow = false; for (const o of springs) { const v = o.d > dep - (here > .5 ? 7 : 1.5) && o.d < dep + SIGHT; o.m.visible = o.body.visible = o.likeness.visible = v; if (v) { wetNow = true; o.body.rotation.y = Math.atan2(cam.position.x - o.body.position.x, cam.position.z - o.body.position.z); } o.body.visible = false; }
       if (!among) { drawMirror(ox, oy); tri(); } /* deep among the trees there is no water to mirror anything */ for (const o of springs) { o.body.visible = o.m.visible; o.likeness.visible = false; }
       cam.layers.set(0); gl.setRenderTarget(full); gl.render(scene, cam); tri(); // solid things
+      if (mist) { mist.visible = mistK + sprayK > .002; if (mist.visible) { const e = cam.projectionMatrix.elements, M = mist.material.uniforms; run(keepDepth, mistDepth); M.lens.value.set(e[0], e[5], e[8], e[9]); M.turn.value.setFromMatrix4(cam.matrixWorld); M.at.value.copy(cam.position); M.k.value = mistK; M.ks.value = sprayK; M.lo.value.copy(mistLoOut).lerp(mistLo, woods); M.hi.value.copy(mistHiOut).lerp(mistHi, woods); M.sp.value.copy(mistSp); } } // the distance of every solid thing, for the mist
       shrink(full, seen, 0); // what the water bends
       const shafts = woodland && intro < 1 && woods > .01; finish.uniforms.rk.value = shafts ? 1 : 0; if (shafts) { woodland.aim(cam, full); run(rays, r1); soften(r1, r2); } // sun in the mist between the trees
       if (wetNow) { haze.value = scene.fog.density; pj.value = cam.projectionMatrix.elements[5]; gl.setRenderTarget(field); gl.render(drops, cam); tri(); }
