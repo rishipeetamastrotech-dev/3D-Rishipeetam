@@ -1,129 +1,200 @@
-/* Rishipeetam: our services, shown after the walk once the palm-leaf bundle has fully opened. */
-/* Every word here is the owner's own, from rishipeetam.com, in English only: it is marked lang="en-IN" so that it shows in both languages of the page. */
-/* Each service, puja, consultation and item is a palm leaf like those in the bundle: straw, dark ink, ragged ends and two cord holes. */
-/* Before the bundle in the cave has opened, every leaf is tied shut with its cord; then each opens as it comes into view: the cord draws back into its hole and the words write themselves in (services.js). */
+/* Rishipeetam: our services (round 27): the header menu, the short overview on the home page, and the pages of services over the cave. */
+/* Every word is the owner's own, from rishipeetam.com, in English only: it is marked lang="en-IN" so that it shows in both languages of the page. */
+/* The look: dark carved wood with fine brass borders and corner pieces, temple-border and kolam-like ornament lines drawn in SVG, warm handmade paper for the lists and cards. No palm leaves: those stay with the verses in the bundle. */
+
+.svc-nav,.services,.svc-view{
+  --svc-brass:#c9a25c;--svc-brass-hi:#e7c784;--svc-line:rgba(201,162,92,.5);--svc-title:#f2d7a0;--svc-soft:#e8dbc5;
+  --svc-ink:#2a1206;--svc-ink2:#5b3b1f;--svc-maroon:#6b1a12;
+  --svc-wood:repeating-linear-gradient(93deg,rgba(255,214,160,.022) 0 1px,transparent 1px 9px),linear-gradient(165deg,#24180f,#150e09 55%,#1c130c);
+  --svc-paper:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .27 0 0 0 0 .1 0 0 0 .12 0'/></filter><rect width='180' height='180' filter='url(%23f)'/></svg>"),radial-gradient(ellipse at 50% 40%,#f8eed8,#f0e1c2 72%,#e7d3aa);
+  --svc-orn:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='18' viewBox='0 0 140 18'><g fill='none' stroke='%23c9a25c' stroke-width='1'><path d='M4 9h48M88 9h48'/><path d='M70 1.5l7.5 7.5-7.5 7.5-7.5-7.5z'/><path d='M70 5.5l3.5 3.5-3.5 3.5-3.5-3.5z'/><path d='M52 9c3-4.5 6-4.5 8 0M88 9c-3-4.5-6-4.5-8 0'/></g><g fill='%23c9a25c'><circle cx='70' cy='9' r='1.2'/><circle cx='56' cy='12.6' r='1'/><circle cx='84' cy='12.6' r='1'/><circle cx='2.5' cy='9' r='1.5'/><circle cx='137.5' cy='9' r='1.5'/></g></svg>");
+  --svc-orn-ink:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='18' viewBox='0 0 140 18'><g fill='none' stroke='%238a5a2b' stroke-width='1.2'><path d='M4 9h48M88 9h48'/><path d='M70 1.5l7.5 7.5-7.5 7.5-7.5-7.5z'/><path d='M70 5.5l3.5 3.5-3.5 3.5-3.5-3.5z'/><path d='M52 9c3-4.5 6-4.5 8 0M88 9c-3-4.5-6-4.5-8 0'/></g><g fill='%238a5a2b'><circle cx='70' cy='9' r='1.3'/><circle cx='56' cy='12.6' r='1.1'/><circle cx='84' cy='12.6' r='1.1'/><circle cx='2.5' cy='9' r='1.6'/><circle cx='137.5' cy='9' r='1.6'/></g></svg>");
+  --svc-band:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'><g fill='none' stroke='%23c9a25c' stroke-width='1'><path d='M0 .5h28M0 13.5h28' opacity='.7'/><path d='M0 10c3.5 0 3.5-6 7-6s3.5 6 7 6 3.5-6 7-6 3.5 6 7 6'/></g><g fill='%23c9a25c'><circle cx='7' cy='8.4' r='1.1'/><circle cx='21' cy='8.4' r='1.1'/><circle cx='14' cy='4' r='1'/><circle cx='0' cy='4' r='1'/><circle cx='28' cy='4' r='1'/></g></svg>");
+  --svc-corners:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><path d='M1 19V8a7 7 0 0 1 7-7h11' fill='none' stroke='%23c9a25c'/><circle cx='6.5' cy='6.5' r='1.4' fill='%23c9a25c'/></svg>") left 7px top 7px no-repeat,
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><path d='M19 19V8a7 7 0 0 0-7-7H1' fill='none' stroke='%23c9a25c'/><circle cx='13.5' cy='6.5' r='1.4' fill='%23c9a25c'/></svg>") right 7px top 7px no-repeat,
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><path d='M1 1v11a7 7 0 0 0 7 7h11' fill='none' stroke='%23c9a25c'/><circle cx='6.5' cy='13.5' r='1.4' fill='%23c9a25c'/></svg>") left 7px bottom 7px no-repeat,
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><path d='M19 1v11a7 7 0 0 1-7 7H1' fill='none' stroke='%23c9a25c'/><circle cx='13.5' cy='13.5' r='1.4' fill='%23c9a25c'/></svg>") right 7px bottom 7px no-repeat;
+}
+
+/* ---- shared pieces ---- */
+.svc-orn{display:block;width:140px;max-width:70%;height:18px;margin:.35rem 0 1rem;background:var(--svc-orn) 0 50%/contain no-repeat}
+.svc-panel{position:relative;background:var(--svc-corners),var(--svc-wood);border:1px solid var(--svc-line);border-radius:6px;box-shadow:inset 0 0 0 5px rgba(12,8,5,.55),inset 0 0 0 6px rgba(201,162,92,.22);text-shadow:none}
+.svc-card,.svc-sheet{background:var(--svc-paper);color:var(--svc-ink);border-radius:6px;outline:1px solid rgba(122,82,34,.36);outline-offset:-8px;box-shadow:inset 0 1px 0 rgba(255,246,226,.55),0 8px 22px rgba(0,0,0,.4);text-shadow:none}
+.svc-btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;padding:.5rem 1.15rem;font:700 .98rem/1.25 var(--body);letter-spacing:.02em;color:#fdf3e1;background:#681a11;border:1px solid #b88a45;border-radius:4px;text-decoration:none;transition:background-color .2s,border-color .2s,color .2s}
+.svc-btn:hover{background:#86241a;border-color:var(--svc-brass-hi)}
+.svc-btn.svc-alt{background:transparent;color:inherit;border-color:currentColor}
+.svc-btn.svc-alt:hover{background:rgba(201,162,92,.12)}
+.svc-acts{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.2rem}
+.svc-i{flex:none}
+.svc-tl{color:inherit;text-decoration:none}
+.svc-tl::after{content:"";position:absolute;inset:0;border-radius:6px} /* the whole card is the link */
+.svc-tl:focus-visible{outline:none}
+:is(.svc-card,.svc-ocard):has(.svc-tl:focus-visible){outline:3px solid var(--gold);outline-offset:3px}
+:is(.svc-card,.svc-ocard):has(.svc-tl:hover) .svc-t{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
+.svc-chips{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.6rem}
+.svc-chip{position:relative;z-index:1;display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.45rem 1rem;font-size:1rem;color:var(--cream);text-decoration:none;border:1px solid var(--svc-line);border-radius:999px;background:rgba(201,162,92,.06);transition:border-color .2s,color .2s,background-color .2s}
+.svc-chip:hover{border-color:var(--svc-brass-hi);color:var(--svc-brass-hi);background:rgba(201,162,92,.13)}
+.svc-chip .svc-i{color:var(--svc-brass)}
+:is(.svc-nav,.services,.svc-view) :focus-visible{outline:3px solid var(--gold);outline-offset:3px;box-shadow:0 0 0 2px #1a0c04;border-radius:4px}
+
+/* ---- the header menu ---- */
+.top .svc-nav{position:relative;display:flex;align-items:center;gap:.3rem;margin:0 auto 0 clamp(.75rem,3vw,2.75rem)}
+.svc-homelink,.svc-menu{font:500 1rem/1.3 var(--body);color:var(--cream)}
+.svc-homelink{display:none;align-items:center;min-height:44px;padding:.4rem .8rem;text-decoration:none;border-radius:6px}
+.svc-on .svc-homelink{display:inline-flex}
+.svc-homelink:hover{color:var(--gold)}
+.svc-menu{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.4rem .9rem;background:rgba(5,7,11,.6);border:1px solid var(--svc-line);border-radius:6px;cursor:pointer}
+.svc-menu:hover,.svc-menu[aria-expanded=true]{border-color:var(--gold);color:var(--gold)}
+.svc-menu .svc-burger{display:none}
+.svc-menu .svc-chev{transition:transform .2s}
+.svc-menu[aria-expanded=true] .svc-chev{transform:rotate(180deg)}
+.svc-drop{position:absolute;top:calc(100% + .6rem);left:0;z-index:8;width:min(38rem,calc(100vw - 2 * var(--gutter)));display:grid;grid-template-columns:1fr 1.3fr;gap:.25rem 1.6rem;padding:1.4rem 1.5rem 1.2rem;background:var(--svc-corners),var(--svc-wood);background-color:#170f09;border:1px solid var(--svc-line);border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.6);text-shadow:none}
+.svc-drop[hidden]{display:none}
+.svc-menu-on .top{z-index:7} /* the open menu lies above the walk's own buttons (the scroll button has the header's z-index and comes later) */
+.svc-drop ul{list-style:none;padding:0;margin:0}
+.svc-col-h{display:flex;align-items:center;min-height:44px;font:600 .8rem/1.4 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--svc-brass);padding:0 .6rem;margin-bottom:.3rem;border-bottom:1px solid rgba(201,162,92,.25)}
+.svc-col-h a{padding:0;min-height:0;color:inherit}
+.svc-drop a{display:flex;align-items:center;min-height:44px;padding:.4rem .6rem;color:var(--cream);text-decoration:none;border-radius:4px;font-size:1rem}
+.svc-drop .svc-col-h a{display:inline-flex;align-items:center;min-height:44px;padding:0;color:var(--svc-brass);font-size:inherit;text-decoration:underline;text-decoration-color:rgba(201,162,92,.5);text-underline-offset:.3em} /* a full 44 px to tap */
+.svc-drop a:hover{background:rgba(201,162,92,.12);color:var(--svc-brass-hi)}
+.svc-drop .svc-col-h a:hover{background:none}
+.svc-drop a[aria-current=page]{color:var(--svc-brass-hi);box-shadow:inset 2px 0 0 var(--svc-brass)}
+.svc-drop-home{display:none}
+
+/* ---- a page of services, over the cave ---- */
+html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was */
+.svc-on .top{position:fixed;z-index:6;padding-block:.55rem;background:#0c0805;border-bottom:1px solid rgba(201,162,92,.35)} /* solid: the light paper must not show through it */
+.svc-view{position:fixed;inset:0;z-index:5;overflow-y:auto;overscroll-behavior:contain;color:var(--cream);background:radial-gradient(90% 45% at 50% 0,rgba(110,62,22,.3),transparent 70%),linear-gradient(#0e0a07,#09080a 45%,#0b0806);animation:svc-in .3s ease-out}
+.svc-view[hidden]{display:none}
+.svc-page{animation:svc-in .3s ease-out}
+@keyframes svc-in{from{opacity:0}to{opacity:1}}
+.svc-wrap{max-width:72rem;margin-inline:auto}
+.svc-band{position:relative;padding:clamp(6.5rem,15vh,8.75rem) var(--gutter) clamp(2.6rem,6vh,3.75rem);background:var(--svc-wood);border-bottom:1px solid var(--svc-line)}
+.svc-band::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:14px;background:var(--svc-band) 0 0/28px 14px repeat-x;opacity:.75}
+.svc-band h1{font:400 clamp(2.3rem,5.2vw,4rem)/1.18 var(--display);color:var(--svc-title);margin:.4rem 0 .1rem;text-wrap:balance}
+.svc-band h1:focus{outline:none}
+.svc-band-lead{max-width:44rem;margin-top:.7rem;font-size:1.06rem;line-height:1.7;color:var(--svc-soft)}
+.svc-crumbs{display:flex;flex-wrap:wrap;align-items:center;column-gap:.2rem;font-size:.95rem;color:var(--soft)}
+.svc-crumbs a{display:inline-flex;align-items:center;min-height:44px;color:var(--soft);text-underline-offset:.3em;text-decoration-color:rgba(217,196,163,.5)}
+.svc-crumbs a:hover{color:var(--gold)}
+.svc-crumbs a::after{content:"›";display:inline-block;margin:0 .35rem 0 .55rem;color:var(--svc-brass);text-decoration:none}
+.svc-crumbs [aria-current]{color:var(--cream)}
+.svc-main{max-width:calc(72rem + 2 * var(--gutter));margin-inline:auto;padding:clamp(2.4rem,6vh,3.75rem) var(--gutter) clamp(3rem,9vh,5.5rem)}
+.svc-sec{margin-bottom:clamp(2.75rem,7vh,4.25rem)}
+.svc-sec-h{font:400 clamp(1.7rem,3vw,2.4rem)/1.25 var(--display);color:var(--svc-title)}
+.svc-lead{max-width:46rem;margin:0 0 1.4rem;color:var(--svc-soft)}
+.svc-text{max-width:48rem;margin:0 0 2.25rem;font-size:1.08rem;line-height:1.75;color:#efe4d1}
+.svc-sec-flat .svc-sheet{margin-top:0;max-width:60rem}
+@media(min-width:1100px){ /* wide screens: the heading of a price list stays in view on the left while its rows go by */
+  .svc-split{display:grid;grid-template-columns:minmax(15rem,1fr) 2.5fr;column-gap:clamp(2rem,4vw,4rem);align-items:start}
+  .svc-split>.svc-sec-head{position:sticky;top:6rem}
+}
+
+/* the price lists: one sheet of paper, a row for each */
+.svc-sheet{list-style:none;margin:0;padding:.7rem clamp(1.2rem,3vw,2.2rem)}
+.svc-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:.5rem 1.5rem;padding:1rem .25rem;border-top:1px solid rgba(122,82,34,.24)}
+.svc-row:first-child{border-top:0}
+.svc-name{font:600 1.08rem/1.4 var(--body);color:#3a1407}
+.svc-sub{margin-top:.1rem;font-size:1rem;line-height:1.45;color:var(--svc-ink2)}
+.svc-price{min-width:5.2ch;font:400 1.45rem/1.2 var(--display);color:var(--svc-maroon);text-align:right;white-space:nowrap}
+
+/* the cards: services, guides, and the parts of a service */
+.svc-cards,.svc-dl,.svc-steps{list-style:none;padding:0;margin:0 0 clamp(2.5rem,7vh,4rem);display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1.25rem}
+.svc-dl{margin:0}
+.svc-card{position:relative;padding:1.6rem 1.6rem 1.5rem}
+.svc-card::before{content:"";display:block;width:90px;height:12px;margin:0 0 .85rem;background:var(--svc-orn-ink) 0 50%/contain no-repeat;opacity:.85}
+.svc-card .svc-t{font:400 1.55rem/1.25 var(--display);color:#5c1410;margin-bottom:.55rem}
+.svc-card p,.svc-card dd,.svc-steps li{font-size:1rem;line-height:1.65}
+.svc-card dt{font:400 1.3rem/1.3 var(--display);color:#5c1410;margin-bottom:.4rem}
+.svc-card dd{margin:0}
+.svc-scard{padding-bottom:2.6rem}
+.svc-scard>.svc-i{position:absolute;right:1.2rem;bottom:1.2rem;width:18px;height:18px;color:#8a5a2b}
+.svc-pdf .svc-acts{margin-top:1.1rem}
+.svc-steps{counter-reset:svc-step;grid-template-columns:repeat(auto-fill,minmax(min(100%,15.5rem),1fr))}
+.svc-steps li::before{counter-increment:svc-step;content:counter(svc-step);display:flex;align-items:center;justify-content:center;width:2.3rem;height:2.3rem;margin-bottom:.85rem;border:1px solid #8a5a2b;border-radius:50%;font:400 1.2rem/1 var(--display);color:#5c1410;background:none;opacity:1}
+.svc-steps strong{display:block;font:400 1.3rem/1.3 var(--display);color:#5c1410;margin-bottom:.35rem}
+
+/* the call to action: a carved panel */
+.svc-call{margin:0 0 clamp(2.5rem,7vh,4rem);padding:clamp(2.2rem,5vw,3.2rem) clamp(1.4rem,5vw,3.5rem);text-align:center}
+.svc-call .svc-orn{margin:0 auto 1rem;background-position:50% 50%}
+.svc-call-h{max-width:34ch;margin:0 auto .7rem;font:400 clamp(1.45rem,2.8vw,2.1rem)/1.3 var(--display);color:var(--svc-title)}
+.svc-call p{color:var(--svc-soft)}
+.svc-call .svc-acts{justify-content:center}
+.svc-call .svc-alt{color:var(--svc-brass-hi)}
+.svc-call-s{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem 1.5rem;padding:1.4rem clamp(1.4rem,3vw,2.2rem);text-align:left}
+.svc-call-s .svc-orn{display:none}
+.svc-call-s .svc-acts{margin:0}
+
+/* the way on, and home */
+.svc-onward{margin:0 0 1.5rem;padding-top:clamp(1.8rem,5vh,2.75rem);border-top:1px solid rgba(201,162,92,.22)}
+.svc-onward .svc-sec-h{font-size:clamp(1.45rem,2.4vw,1.9rem)}
+.svc-onward .svc-orn{margin-bottom:1.1rem}
+.svc-back{margin-top:1.75rem}
+.svc-back .svc-btn{color:var(--svc-brass-hi)}
+
+/* ---- the overview on the home page, after the walk ---- */
 .services{position:relative;padding:clamp(3.5rem,10vh,6rem) var(--gutter) clamp(3rem,10vh,6rem)}
-.deep .services{padding-top:clamp(5rem,26vh,15rem)} /* after the walk the open bundle is seen alone for a moment before the first leaf comes */
-.services .svc-book{max-width:66rem;container-type:inline-size}
+.deep .services{padding-top:clamp(5rem,26vh,15rem)} /* after the walk the open bundle is seen alone for a moment */
+.services .svc-home{max-width:66rem;container-type:inline-size}
 @media(min-width:761px) and (min-aspect-ratio:1/1){
-  .deep .services{padding-top:clamp(6rem,62vh,44rem)} /* the camera first takes the open bundle aside, to the right; only then the first leaf comes up */
-  .deep .services .svc-book{max-width:calc(52vw - var(--gutter))} /* beside the open bundle, which the camera keeps on the right: its leftmost leaf begins at about 52% of the width */
+  .deep .services{padding-top:clamp(6rem,62vh,44rem)} /* the camera first takes the open bundle aside, to the right; only then the first panel comes up */
+  .deep .services .svc-home{max-width:calc(52vw - var(--gutter))} /* beside the open bundle, whose leftmost leaf begins at about 52% of the width */
 }
-
-/* ---- the leaf ---- */
-.services .svc-leaf{--hx:clamp(.8rem,2.2vw,1.7rem);--hy:50%;position:relative;color:var(--ink);padding:1.15rem calc(var(--hx) + 1.75rem);text-shadow:none;
-  background:repeating-linear-gradient(178.6deg,rgba(60,30,5,.08) 0 1px,transparent 1px 7px),linear-gradient(90deg,#a5793f,var(--leaf) 8%,#dfc798 50%,var(--leaf) 92%,#9c7038);
-  clip-path:polygon(0 1.1rem,1.2% .3rem,50% 0,98.8% .4rem,100% 1.3rem,99.6% calc(100% - 1.3rem),98.5% calc(100% - .25rem),50% 100%,1% calc(100% - .4rem),.3% calc(100% - 1.1rem))}
-.services .svc-leaf::before,.services .svc-leaf::after{content:"";position:absolute;top:var(--hy);width:15px;height:15px;margin-top:-7.5px;border-radius:50%;background:#0c0d12;border:2px solid #7d5a2b;pointer-events:none}
-.services .svc-leaf::before{left:var(--hx)}.services .svc-leaf::after{right:var(--hx)}
-.services .svc-leaf :where(p,li,dd){font-size:1rem;line-height:1.65}
-.services .svc-leaf h2,.services .svc-leaf h3,.services .svc-leaf h4,.services .svc-leaf h5{color:#5c1410;text-shadow:none}
-.services ul,.services ol{list-style:none;padding:0}
-.services .svc-stack{display:grid;gap:.7rem}
-.services .svc-rows{gap:.5rem}
-
-/* the cord, while the leaf is tied (added by services.js only where the leaves open after the bundle) */
-.services .svc-cord{position:absolute;left:calc(var(--hx) + 6px);right:calc(var(--hx) + 6px);top:var(--hy);height:6px;margin-top:-3px;border-radius:3px;pointer-events:none;
-  background:repeating-linear-gradient(118deg,#6a2810 0 4px,#a0501f 4px 8px);transform-origin:100% 50%;transition:transform .42s cubic-bezier(.45,0,.55,1),opacity .15s .3s} /* it draws back into the right-hand hole ahead of the words, which write in from the left behind it */
-.services .svc-cord::before{content:"";position:absolute;left:50%;top:50%;width:20px;height:15px;margin:-7.5px 0 0 -10px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#b8642e,#5a1f0b 72%)} /* the knot */
-.services .svc-cord::after{content:"";position:absolute;left:50%;top:6px;width:5px;height:22px;margin-left:-6px;border-radius:2px;background:linear-gradient(#8a3c18,#5a1f0b);transform:rotate(14deg);transform-origin:50% 0} /* its loose end */
-.services .svc-open .svc-cord{transform:scaleX(0);opacity:0}
-.svc-js .services .svc-leaf>:not(.svc-cord){clip-path:inset(-14px calc(100% + 14px) -14px -14px);transition:clip-path .9s cubic-bezier(.3,.55,.25,1) .3s}
-.svc-js .services .svc-leaf.svc-open>:not(.svc-cord){clip-path:inset(-14px -14px -14px -14px)}
-.svc-js .services .svc-leaf.svc-open>:nth-child(2):not(.svc-cord){transition-delay:.4s}
-.svc-js .services .svc-leaf.svc-open>:nth-child(3):not(.svc-cord){transition-delay:.52s}
-.svc-js .services .svc-leaf.svc-open>:nth-child(n+4):not(.svc-cord){transition-delay:.62s}
-.svc-js .services .svc-leaf.svc-done>:not(.svc-cord){clip-path:none;transition:none} /* once written, nothing clips the focus ring */
-
-/* ---- the words outside the leaves, over the dark cavern ---- */
-.services .svc-group{margin-top:clamp(3rem,8vh,5rem)}
-.services .svc-group::before{content:"";display:block;width:min(15rem,60%);height:12px;margin:0 0 clamp(2.2rem,6vh,3.5rem);background:radial-gradient(circle,#c9a25a 0 3px,transparent 3.5px) 50% 50%/12px 12px no-repeat,linear-gradient(90deg,transparent,rgba(201,162,90,.55) 30%,rgba(201,162,90,.55) 70%,transparent) 50% 50%/100% 1px no-repeat} /* a thin gold rule between one bundle and the next */
-.services .svc-head{font-size:clamp(1.75rem,3vw,2.5rem);color:#f3d9a4;margin-bottom:.4rem}
-.services .svc-sub-head{font:400 clamp(1.35rem,2.2vw,1.75rem)/1.3 var(--display);color:var(--soft);margin:.2rem 0 .2rem}
-.services .svc-lead{max-width:46rem;margin:.2rem 0 1.3rem;color:var(--cream);font-size:1rem;line-height:1.65;text-wrap:pretty}
-.services .svc-root+.svc-head{margin-top:clamp(2.4rem,6vh,3.6rem)}
-.services .svc-head+.svc-stack,.services .svc-head+.svc-rows{margin-top:1rem}
-.deep .services .svc-head,.deep .services .svc-sub-head,.deep .services .svc-lead{text-shadow:0 0 1.2rem rgba(3,4,7,.95),0 1px .3rem rgba(3,4,7,.9)}
-
-/* ---- the opening leaf ---- */
-.services .svc-title{--hy:min(50%,5.5rem);padding-block:2.1rem 2.3rem}
-.services .svc-eye{font:700 .9rem/1.4 var(--body);letter-spacing:.16em;color:#7a3a10}
-.services .svc-title h2{font-size:clamp(2.6rem,6vw,4.4rem);line-height:1.1;margin:.35rem 0 .7rem}
-.services .svc-motto{font:italic 400 clamp(1.5rem,2.5vw,1.95rem)/1.4 var(--display);color:#6b2410;text-wrap:balance}
-.services .svc-intro{margin-top:.8rem;max-width:44rem}
-.services .svc-marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.9rem 2rem;margin:1.3rem 0 1.5rem}
-.services .svc-marks li{border-left:3px solid #9b5a1f;padding-left:.9rem}
-.services .svc-marks strong{display:block;font:400 1.3rem/1.35 var(--display);color:#5c1410}
-.services .svc-marks span{display:block}
-
-/* ---- a leaf with a name and words: name on the left, words on the right; on a phone one under the other ---- */
-.services .svc-card{display:grid;grid-template-columns:minmax(8.5rem,12.5rem) 1fr;gap:.4rem 2rem;align-items:center;min-height:7.2rem;--hy:min(50%,3.6rem)}
-.services .svc-t{font:400 clamp(1.4rem,2.3vw,1.85rem)/1.25 var(--display);color:#5c1410}
-.services .svc-root{grid-template-columns:minmax(8.5rem,15rem) 1fr}
-.services .svc-root .svc-t{font-size:clamp(1.6rem,2.6vw,2.1rem)}
-.services .svc-body p+p,.services .svc-body p+a{margin-top:.35rem}
-.services .svc-tl{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-decoration-color:rgba(92,20,16,.35);text-decoration-thickness:1px;text-underline-offset:.22em}
-.services .svc-tl:hover{text-decoration-color:currentColor}
-.services .svc-go{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;font-weight:700;color:#7a2a0c;text-decoration:underline;text-decoration-color:rgba(122,42,12,.4);text-underline-offset:.28em}
-.services .svc-go::after{content:"";width:.42em;height:.42em;border-top:2px solid;border-right:2px solid;transform:rotate(45deg);flex:none}
-.services .svc-go:hover{color:#5c1410;text-decoration-color:currentColor}
-
-/* the details of a service, in a leaf that opens */
-.services .svc-more{grid-column:1/-1;margin-top:.35rem;border-top:1px solid rgba(92,20,16,.22)}
-.services .svc-more summary{display:flex;align-items:center;gap:.7rem;min-height:48px;padding:.3rem 0;list-style:none;cursor:pointer;font-weight:700;color:#5c1410;width:max-content;max-width:100%}
-.services .svc-more summary::-webkit-details-marker{display:none}
-.services .svc-more summary::before{content:"";flex:none;width:.5em;height:.5em;margin:0 .1em 0 .2em;border-right:2.5px solid;border-bottom:2.5px solid;transform:translateY(-.12em) rotate(-45deg);transition:transform .25s}
-.services .svc-more[open] summary::before{transform:translateY(-.2em) rotate(45deg)}
-.services .svc-more summary:hover{color:#7a1d15}
-.services .svc-in{padding:.2rem 0 .9rem}
-.services .svc-in>p{max-width:46rem;margin-top:.5rem}
-.services .svc-in h5{font:400 clamp(1.2rem,1.8vw,1.45rem)/1.3 var(--display);margin-top:1.2rem;letter-spacing:.02em}
-.services .svc-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(15.5rem,1fr));gap:.9rem 1.8rem;margin-top:.9rem}
-.services .svc-dl div{border-left:3px solid rgba(155,90,31,.55);padding-left:.8rem}
-.services .svc-dl dt{font-weight:700;color:#4a120c;line-height:1.4}
-.services .svc-dl dd{margin:.15rem 0 0}
-.services .svc-steps{display:grid;gap:.55rem;margin-top:.7rem;counter-reset:svc}
-.services .svc-steps li{position:relative;padding-left:2.4rem;counter-increment:svc}
-.services .svc-steps li::before{content:counter(svc);position:absolute;left:0;top:.1rem;width:1.65rem;height:1.65rem;border-radius:50%;background:#5c1410;color:#faf5f2;font:700 .85rem/1.65rem var(--body);text-align:center}
-.services .svc-steps strong{color:#4a120c}
-
-/* ---- a leaf in a list: name, price and button on one line; on a phone the button goes under ---- */
-.services .svc-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:.35rem 1.4rem;padding-block:.8rem;min-height:4.6rem}
-.services .svc-name{font-weight:700;font-size:1.05rem;line-height:1.35;color:#3a1406}
-.services .svc-sub{font-size:.95rem;line-height:1.45;color:#4a2610}
-.services .svc-price{font:700 1.15rem/1.2 var(--body);color:#5c1410;white-space:nowrap;text-align:right}
-
-/* ---- the call to action ---- */
-.services .svc-call{padding-block:1.9rem 2rem;--hy:min(50%,3.4rem)}
-.services .svc-call .svc-t{font-size:clamp(1.45rem,2.4vw,2rem);line-height:1.3;margin-bottom:.4rem}
-
-/* ---- buttons ---- */
-.services .svc-acts{display:flex;flex-wrap:wrap;gap:.7rem 1rem;margin-top:1rem}
-.services .svc-body .svc-acts{margin-top:.6rem}
-.services .svc-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.5rem 1.15rem;border-radius:6px;background:#5c1410;color:#faf5f2;font:700 .95rem/1.25 var(--body);letter-spacing:.02em;text-decoration:none;text-align:center;transition:background-color .2s,color .2s}
-.services .svc-btn:hover{background:#7d1f16}
-.services .svc-alt{background:none;color:#5c1410;box-shadow:inset 0 0 0 2px #5c1410}
-.services .svc-alt:hover{background:#5c1410;color:#faf5f2}
-.services :focus-visible{outline:3px solid var(--gold);outline-offset:3px;box-shadow:0 0 0 2px #2a1206;border-radius:4px}
-.services .svc-alt:focus-visible{box-shadow:inset 0 0 0 2px #5c1410,0 0 0 2px #2a1206}
-
-/* ---- a narrow column (beside the bundle, or a phone): name above words ---- */
-@container (max-width:44rem){
-  .services .svc-card,.services .svc-root{grid-template-columns:1fr;gap:.25rem;--hy:min(50%,2.6rem)}
-}
+.services .svc-title{padding:clamp(1.9rem,4vw,2.8rem) clamp(1.5rem,4vw,2.8rem)}
+.services .svc-eye{font:600 .9rem/1.4 var(--body);letter-spacing:.22em;color:var(--svc-brass)}
+.services .svc-title h2{margin:.3rem 0 0;font:400 clamp(2.4rem,4.6vw,3.9rem)/1.15 var(--display);letter-spacing:.01em;color:var(--svc-title)}
+.services .svc-title .svc-orn{margin:.5rem 0 .9rem}
+.services .svc-motto{margin:0 0 1rem;font:italic 400 clamp(1.35rem,2.2vw,1.75rem)/1.45 var(--display);color:#f0dcb4}
+.services .svc-intro{max-width:44rem;color:var(--svc-soft)}
+.services .svc-marks{list-style:none;padding:0;margin:1.4rem 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1rem 2rem}
+.services .svc-marks li{padding-left:1rem;border-left:2px solid var(--svc-brass)}
+.services .svc-marks strong{display:block;font:400 1.2rem/1.35 var(--display);color:var(--svc-title)}
+.services .svc-marks span{display:block;color:#e2d4bd}
+.services .svc-home-h{margin:clamp(2.5rem,7vh,4rem) 0 1.2rem;font-size:clamp(1.7rem,2.8vw,2.3rem)}
+.deep .services .svc-home-h{text-shadow:0 0 1.2rem rgba(3,4,7,.95),0 1px .3rem rgba(3,4,7,.9)}
+.services .svc-grid{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr;gap:1rem}
+@container (min-width:34rem){.services .svc-grid{grid-template-columns:1fr 1fr}}
+.services .svc-wide{grid-column:1/-1}
+.services .svc-ocard{display:flex;flex-direction:column;align-items:flex-start;gap:.55rem;padding:1.55rem 1.6rem 1.35rem}
+.services .svc-ocard .svc-t{font:400 1.5rem/1.25 var(--display);color:var(--svc-title)}
+.services .svc-ocard p{font-size:1rem;line-height:1.65;color:#e6d9c3}
+.services .svc-ocard .svc-chips{margin-top:.35rem}
+.services .svc-go{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;margin-top:auto;font-weight:600;color:var(--svc-brass-hi);text-underline-offset:.3em;text-decoration-color:rgba(231,199,132,.5)}
+.services .svc-go:hover{color:var(--gold)}
+.services .svc-pdfl{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.25rem 1.6rem;color:#e6d9c3}
+.services .svc-pdfl li{display:flex;align-items:center;gap:.6rem}
+.services .svc-pdfl li::before{content:"";width:6px;height:6px;border:1px solid var(--svc-brass);transform:rotate(45deg)}
+.services .svc-wide .svc-t a::before{content:"";position:absolute;right:1.4rem;top:1.7rem;width:9px;height:9px;border:solid var(--svc-brass);border-width:2px 2px 0 0;transform:rotate(45deg)} /* a small arrow: the panel leads to its page */
+/* before the bundle has opened nothing of the overview shows, not even its frames or its heading: the cave and the bundle are seen alone (empty frames read as something broken).
+   Then each panel rises gently into view as the visitor comes to it, and its words follow a moment after its frame */
+.svc-js .services .svc-reveal{opacity:0;transform:translateY(14px);transition:opacity .9s ease,transform .9s cubic-bezier(.2,.7,.2,1)}
+.svc-js .services .svc-reveal.svc-shown{opacity:1;transform:none}
+.svc-js .services .svc-reveal>*{opacity:0;transform:translateY(8px);transition:opacity .8s ease .2s,transform .8s cubic-bezier(.2,.7,.2,1) .2s}
+.svc-js .services .svc-reveal.svc-shown>*{opacity:1;transform:none}
+.svc-js .services .svc-reveal.svc-shown>:nth-child(2){transition-delay:.28s}
+.svc-js .services .svc-reveal.svc-shown>:nth-child(3){transition-delay:.36s}
+.svc-js .services .svc-reveal.svc-shown>:nth-child(n+4){transition-delay:.44s}
 
 /* ---- phones ---- */
 @media(max-width:760px){
-  .services{padding-inline:max(.8rem,env(safe-area-inset-left))}
-  .services .svc-head,.services .svc-sub-head,.services .svc-lead{margin-inline:calc(var(--gutter) - .8rem)}
-  .services .svc-leaf{--hx:.75rem;padding:1rem calc(var(--hx) + 1.35rem)}
-  .services .svc-card{grid-template-columns:1fr;gap:.25rem;--hy:min(50%,2.6rem)}
-  .services .svc-title{padding-block:1.8rem 2rem;--hy:min(50%,4rem)}
-  .services .svc-motto{font-size:1.3rem}
-  .services .svc-dl{grid-template-columns:1fr}
+  .top .svc-nav{position:static;margin-left:.4rem}
+  .svc-on .svc-homelink{display:none}
+  .svc-menu{width:46px;height:46px;padding:0;justify-content:center}
+  .svc-menu .svc-burger{display:block}
+  .svc-menu .svc-chev{display:none}
+  .svc-menu-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .svc-drop{left:0;right:0;top:100%;width:auto;grid-template-columns:1fr;max-height:calc(100vh - 5rem);max-height:calc(100svh - 5rem);overflow-y:auto;padding:.6rem var(--gutter) 1.2rem;border-width:1px 0;border-radius:0;
+    box-shadow:0 0 0 100vmax rgba(4,3,2,.62);clip-path:inset(0 -100vmax -100vmax -100vmax)} /* the page below the open panel is dimmed (a tap there closes it); the header above stays bright */
+  .svc-on .svc-drop-home{display:block;border-bottom:1px solid rgba(201,162,92,.25);padding-bottom:.3rem}
+  .svc-band{padding-top:6rem}
+  .svc-row{grid-template-columns:1fr auto;grid-template-areas:"what price" "btn btn";row-gap:.65rem}
+  .svc-what{grid-area:what}.svc-price{grid-area:price}
+  .svc-row .svc-btn{grid-area:btn;justify-self:start}
+  .svc-call-s{flex-direction:column;align-items:flex-start}
+  .svc-card{padding:1.35rem 1.3rem 1.3rem}
+  .svc-scard{padding-bottom:2.5rem} /* room for its arrow */
+  .svc-steps li::before{float:left;margin:0 .85rem 0 0} /* the number beside its title, not above it */
+  .svc-steps strong{display:flex;align-items:center;min-height:2.3rem;margin-bottom:.5rem}
+  .services .svc-wide .svc-t a::before{top:1.75rem}
 }
-@media(max-width:560px){
-  .services .svc-row{grid-template-columns:1fr auto;gap:.3rem .9rem}
-  .services .svc-row .svc-btn{grid-column:1/-1;justify-self:start;margin-top:.3rem}
-  .services .svc-acts .svc-btn{flex:1 1 auto}
-}
+@media(prefers-reduced-motion:reduce){.svc-view,.svc-page{animation:none}}

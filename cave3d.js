@@ -1,7 +1,7 @@
 // Rishipeetam: the cave (guha). Needs vendor/three.min.js (window.THREE) and cave-textures.js (window.CAVE_TEX) and fire.js (window.FIRE).
 // The visitor passes under a waterfall, walks a natural cave, and reaches the Siddha in a cavern.
 // main.js loads this after the page is showing. If anything fails, the drawn corridor stays.
-window.makeCave = async (canvas, small) => {
+window.makeCave = async (canvas, small, built = () => {}) => { // built(k): how far the building has come, 0 to 1, for the loading line (main.js, loader.js)
   const T = THREE;
   const gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   gl.toneMapping = T.ACESFilmicToneMapping;
@@ -314,6 +314,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   let near2 = [];
   const pause = () => new Promise((r) => setTimeout(r)); // let the page breathe between heavy steps
 
+  built(.08);
   // ---- Cliff and tunnel as one skin of rock ----
   const STONE = { scale: .36, tint: 0xd6cdc2, moss: .95, wet: .75 }, us = [], EDGE = small ? 34 : 60;
   for (let i = EDGE; i > 0; i--) us.push(-i / EDGE);
@@ -450,6 +451,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const FZ = small ? 58 : 76, FZS = small ? 40 : 44, forestEye = (z) => { const x = trail(z); return [x, ground(x, z) + 1.4, z]; }; // the walk through it, from deep among the trees to where the scroll takes over
   const woodland = FOREST ? await makeForest({ T, gl, scene, small, time, ground, brook, wall, noise, clamp, mix, smooth, many, grid, stretches, kitTex, kitGeo, KIT, N2, trail, FZ, floorTex: fc, floorNor: fn, animals: window.makeAnimals }) : null, wood = woodland ? woodland.wood : []; // everything of the forest, to be put away once it is behind him
 
+  built(.32);
   // ---- Water ----
   const lampX = bend(LAMP_D), lampZ = -LAMP_D;
   // Layers: 0 solid things, 1 falls and fire (also seen in the water), 2 water, spray and mist.
@@ -461,18 +463,21 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     l=l*mix(.03+.97*smoothstep(3.9,2.2,w.y),1.,day)+vec3(.74,.9,1.)*(day*.9)+vec3(.0058,.0084,.009); return l/(1.+.42*max(l.g,l.b)); }
     vec3 glaze(vec3 r,vec3 w,vec3 L){ float day=smoothstep(-9.,3.,w.z); vec3 c=L*(.05+.5*smoothstep(.45,.95,r.y))+vec3(.72,.88,1.)*day*1.15*smoothstep(.25,.7,r.z*.8+r.y*.4);
       for(int i=0;i<${LIT};i++){ vec3 d=lp[i]-w; float q=dot(d,d), k=max(0.,dot(r,d/sqrt(q+.01))); c+=lc[i]/(1.+q)*(pow(k,160.)*9.+pow(k,14.)*.5); } return c; }`;
-  const bake = (fragmentShader, uniforms = {}) => {
+  // Each picture is drawn once its shader is ready, which the graphics card prepares on its own time: so all of them are prepared at once, while the building goes on (baking: picture, and when it is drawn)
+  const baking = new Map(), ripen = (to, sc, after = null) => { const o = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); gl.setRenderTarget(to); const ready = gl.compileAsync(sc, o).catch(() => {}); gl.setRenderTarget(null);
+    baking.set(to.texture, Promise.all([ready, after]).then(() => { gl.setRenderTarget(to); gl.render(sc, o); gl.setRenderTarget(null); })); return to.texture; };
+  const bake = (fragmentShader, uniforms = {}, after = null) => {
     const n = small ? 512 : 1024, to = new T.WebGLRenderTarget(n, n, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, depthBuffer: false, anisotropy: small ? 2 : 8 });
     const sc = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }",
       fragmentShader, uniforms }));
-    q.frustumCulled = false; sc.add(q); gl.setRenderTarget(to); gl.render(sc, new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)); gl.setRenderTarget(null); return to.texture;
+    q.frustumCulled = false; sc.add(q); return ripen(to, sc, after);
   };
   // A pattern that is looked up many times over is drawn once first, and then looked up in the drawing: a graphics card takes seconds to prepare it otherwise
   const twice = (head, H, main) => {
     if (!gl.extensions.has("EXT_color_buffer_float")) return bake(`varying vec2 u; ${head} ${main}`);
     const n = small ? 512 : 1024, to = new T.WebGLRenderTarget(n, n, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false }), sc = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: `varying vec2 u; ${head} void main(){ gl_FragColor=vec4(H(u),${H === "vec2" ? "0.,1." : "0.,0.,1."}); }` }));
-    q.frustumCulled = false; sc.add(q); gl.setRenderTarget(to); gl.render(sc, new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)); gl.setRenderTarget(null);
-    const c = H === "vec2" ? ".xy" : ".x", out = bake(`varying vec2 u; uniform sampler2D tH; ${H} H(vec2 p){ p=p*${n}.-.5; vec2 i=floor(p),f=p-i; ivec2 a=ivec2(mod(i,${n}.)),b=ivec2(mod(i+1.,${n}.)); return mix(mix(texelFetch(tH,a,0),texelFetch(tH,ivec2(b.x,a.y),0),f.x),mix(texelFetch(tH,ivec2(a.x,b.y),0),texelFetch(tH,b,0),f.x),f.y)${c}; } ${main}`, { tH: { value: to.texture } }); to.dispose(); return out;
+    q.frustumCulled = false; sc.add(q); const first = baking.get(ripen(to, sc));
+    const c = H === "vec2" ? ".xy" : ".x", out = bake(`varying vec2 u; uniform sampler2D tH; ${H} H(vec2 p){ p=p*${n}.-.5; vec2 i=floor(p),f=p-i; ivec2 a=ivec2(mod(i,${n}.)),b=ivec2(mod(i+1.,${n}.)); return mix(mix(texelFetch(tH,a,0),texelFetch(tH,ivec2(b.x,a.y),0),f.x),mix(texelFetch(tH,ivec2(a.x,b.y),0),texelFetch(tH,b,0),f.x),f.y)${c}; } ${main}`, { tH: { value: to.texture } }, first); baking.get(out).then(() => to.dispose(), () => {}); return out;
   };
   crags.value = twice(`vec3 h3(vec2 p,float n){ p=mod(p,n)+n*.37; vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xxy+a.yzz)*a.zyx); }
         float vp(vec2 p,float n){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h3(i,n).x,h3(i+vec2(1,0),n).x,f.x),mix(h3(i+vec2(0,1),n).x,h3(i+vec2(1,1),n).x,f.x),f.y); }
@@ -669,6 +674,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     const over = id ? null : (u) => Array.from({ length: 9 }, (_, i) => { const a = arc(u) + noise(u * 7, i * .4, seed) * .12 * (1 - i / 9), h = (.7 + .2 * noise(u * 5, seed, 1)) * (1 - i / 9), q = R * cragR(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h), r.o) + .06; return [r.x + Math.sin(a) * Math.cos(h) * q, r.y + Math.sin(h) * q * .8, r.z + Math.cos(a) * Math.cos(h) * q]; });
     stream({ id, a: p(0), b: p(1), rim: p, v: [0, 0], out: [Math.sin(turn), Math.cos(turn)], rocks: below, over, cols: 30, seed, flux: .62, beaten: .55, order: 4 });
   };
+  built(.5);
   // ---- The falls within. Every drop is traced: it falls, strikes the rock, runs over it or flies off in spray, and falls again.
   // All drops are laid into one field, and where they crowd together that field is one body of clear water ----
   const sea = { value: null }, solid = { value: null }, haze = { value: .055 }, pj = { value: 1 }, drops = new T.Scene(), springs = [];
@@ -785,6 +791,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     bits.forEach((l, i) => many(crag(small ? 3 : 7, .8, 301 + i * 9), dryMat, l, true));
   }
 
+  built(.73);
   // ---- Torn wisps ride along with the water, so no fall has a straight or flat edge ----
   const cards = (list, size, uniforms, vertexShader, fragmentShader, order) => {
     const q = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry(); g.index = q.index; g.attributes.position = q.attributes.position;
@@ -1052,6 +1059,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
     const n = new T.Vector3((L - R) / .1, 1.6, (F - B) / .12).normalize(), q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n); const spots = [[m.position.x, m.position.y, m.position.z, q]]; // places within a hop: down off its stone, along the bank, or into the water
     for (let i = 0; spots.length < 4 && i < 30; i++) { const a = i * 2.39 + o.ry, d = .3 + (i % 5) * .07, x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d, g = ground(x, z); if (g > m.position.y + .1 || g < -.4) continue; spots.push([x, g < -.02 ? -.03 : g - .003, z, null]); }
     m.userData = { ry: o.ry, face: o.ry, p: rnd(0, 20), q, spots, at: 0, next: rnd(3, 11), calm: 0, hop: null, leap: m.material.userData.leap }; return m; });
+  built(.94);
   // ---- Small life of the cave: crabs on the wet stone, crickets on the walls, striders on the stream, fish in the pools, and the frogs.
   // Each keeps to its own corner near the warmth of a torch, goes about its business in fits and starts, and gets out of the way when the visitor comes close ----
   const RINGS = 24, rings = { value: Array.from({ length: RINGS }, () => new T.Vector4(0, 0, -99, 1)) }; let ringN = 0;
@@ -1597,7 +1605,19 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   scene.updateMatrixWorld(true);
   scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || woodland && woodland.beasts && woodland.beasts.things.includes(o) || o.geometry.isInstancedBufferGeometry || strips.some((q) => q.g === o.geometry) || !o.geometry.attributes.position || (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) < 5000) return; const b = new T.Box3().setFromObject(o); stretches.push([o, b.min.z, b.max.z]); });
   const stretched = new Set(stretches.map((q) => q[0]));
-  // Prepare every shader in the background, so the page never stalls when the cave appears
-  try { gl.setRenderTarget(full); await gl.compileAsync(scene, cam); await gl.compileAsync(drops, cam); } catch (e) { /* they are prepared at first sight instead */ } gl.setRenderTarget(null);
+  // Prepare every shader in the background, so the page never stalls when the cave appears: the scene, the drops and the passes of the lens, all at once.
+  // The cave is handed back at once; api.ready tells when the shaders are done, and main.js meanwhile starts on the carvings and the Siddha
+  await Promise.all(baking.values()); // every picture made above (the water's, the cobra's skins) is drawn
+  built(1);
+  api.ready = (async () => {
+    try {
+      const lensOf = (ms) => { const o = new T.Scene(); for (const m of ms) if (m) { const q = new T.Mesh(card.geometry, m); q.frustumCulled = false; o.add(q); } return o; }, all = [];
+      gl.setRenderTarget(full); all.push(gl.compileAsync(scene, cam), gl.compileAsync(drops, cam));
+      gl.setRenderTarget(b1); all.push(gl.compileAsync(lensOf([bright, blur, rays, keepDepth]), flat)); // drawn into pictures of their own
+      gl.setRenderTarget(null); all.push(gl.compileAsync(lensOf([finish]), flat)); // drawn to the screen
+      await Promise.all(all);
+    } catch (e) { /* they are prepared at first sight instead */ }
+    gl.setRenderTarget(null);
+  })();
   return api;
 };

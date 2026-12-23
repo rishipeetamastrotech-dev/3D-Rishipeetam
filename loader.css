@@ -1,1 +1,27 @@
-/* Rishipeetam: what the visitor sees while the 3D forest loads (round 27). Empty for now. */
+/* Rishipeetam: the sign that the 3D forest is coming (loader.js). Only transform and opacity move, so it keeps moving while the page is busy building the cave. */
+/* The opening photograph draws slowly nearer while the walk loads; it stays until the walk sets out, then dissolves into it (the transition on its opacity is in style.css) */
+.rp-live.path .stage::before{transform-origin:50% 56%;animation:rp-near 40s cubic-bezier(.2,.5,.4,1) both;will-change:transform}
+@keyframes rp-near{to{transform:scale(1.08)}}
+.rp-wait.deep .stage::before{opacity:1}
+/* A thin line of gold at the foot of the first screen, with an ember at its tip and a glint running along it */
+.rp-load{position:absolute;z-index:2;left:50%;bottom:max(2.4rem,calc(env(safe-area-inset-bottom) + 1.4rem));width:min(15rem,48vw);height:2px;transform:translateX(-50%);pointer-events:none;opacity:0;transition:opacity 1s ease}
+.rp-load.rp-on{opacity:1}
+.rp-load.rp-out{opacity:0;transition:opacity .9s ease .45s}
+.rp-load.rp-off,.rp-load.rp-hide{opacity:0;transition:opacity .4s ease}
+.svc-on .rp-load{display:none} /* never over a page of the site */
+.rp-load::before{content:"";position:absolute;inset:0;border-radius:1px;background:linear-gradient(90deg,rgba(245,180,0,0),rgba(245,180,0,.26) 14%,rgba(245,180,0,.26) 86%,rgba(245,180,0,0))}
+.rp-fill{position:absolute;inset:0;overflow:hidden;border-radius:1px;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,rgba(245,180,0,.12),rgba(245,180,0,.88) 55%,#ffd88a);box-shadow:0 0 6px rgba(245,180,0,.45);will-change:transform}
+.rp-glint{position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(90deg,rgba(255,246,222,0),rgba(255,246,222,.95),rgba(255,246,222,0));transform:translateX(-100%);animation:rp-glint 2.8s cubic-bezier(.5,0,.5,1) infinite;will-change:transform}
+@keyframes rp-glint{to{transform:translateX(225%)}}
+.rp-tip{position:absolute;left:0;top:50%;width:0;height:0;will-change:transform}
+.rp-tip::after{content:"";position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#fff7df 0,#ffd27a 22%,rgba(245,180,0,.55) 45%,rgba(245,180,0,0) 72%);animation:rp-ember 1.9s ease-in-out infinite alternate;will-change:transform,opacity}
+@keyframes rp-ember{from{transform:scale(.7);opacity:.72}to{transform:scale(1.15);opacity:1}}
+/* With reduced motion nothing travels: the photograph stays still, and the line only breathes as it fills */
+@media (prefers-reduced-motion:reduce){
+  .rp-live.path .stage::before{animation:none}
+  .rp-glint{display:none}
+  .rp-tip::after{animation:none}
+  .rp-load.rp-on{animation:rp-calm 2.4s ease-in-out infinite alternate}
+  .rp-load.rp-out,.rp-load.rp-off,.rp-load.rp-hide{animation:none}
+}
+@keyframes rp-calm{from{opacity:.45}to{opacity:1}}

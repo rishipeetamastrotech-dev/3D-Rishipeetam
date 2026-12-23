@@ -63,6 +63,7 @@
     const rest = cave.phone && p === 1 && t - moved > 500; // a phone being read, not scrolled, draws the cave half as often and stays cool
     if (rest && (skip = !skip)) return;
     cave.render(p, t, c * c * (3 - 2 * c), rooms(), rest, intro);
+    if (told < 2) { if (!told) { told = 1; tell("first"); } if (intro > 0) { told = 2; tell("ready"); } } // the first picture is drawn (behind the photograph); then the walk sets out, and the photograph gives way to it
     if (soundOn && sound) sound.update(cave.now);
   };
   function ask() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
@@ -114,9 +115,31 @@
 
   // ---- The 3D cave ----
   // Loaded last. With reduced motion, data saver, or no working 3D, the photograph of the cave simply stays.
-  let loading = false;
+  // While it loads, loader.js shows that it is coming. main.js tells it how far the loading has come, by the event "rishipeetam:loading" (and window.__rpLoad, for a late reader):
+  // state "fetch" (p: the share of the files that has arrived), "build" (p: the share of the cave that is built), "shaders", "first" (the first picture is drawn, still behind the photograph),
+  // "ready" (the walk sets out), "none" (there will be no walk). paused: a page of the site is open over the walk
+  let loading = false, told = 0, heard = { state: "", p: 0, paused: false };
+  const tell = (state, p = 0) => { heard = window.__rpLoad = { state, p, paused }; document.dispatchEvent(new CustomEvent("rishipeetam:loading", { detail: heard })); };
+  for (const e of ["rishipeetam:pause", "rishipeetam:resume"]) document.addEventListener(e, () => { if (heard.state && heard.paused !== paused) tell(heard.state, heard.p); });
   const script = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+  // The files of the 3D view are all asked for at once, and counted as they arrive; they run one after another, in the order given. Where fetch cannot be used (a page opened from a folder), a plain script tag loads the file
+  const SIZE = { "vendor/three.min.js": 670e3, "cave-textures.js": 1520e3, "fire.js": 117e3, "fire-s.js": 66e3, "shrine3d.js": 60e3, "lens-water.js": 17e3, "cave3d.js": 230e3, "forest-kit.js": 5045e3, "forest-kit-s.js": 2199e3, "forest3d.js": 65e3, "animals3d.js": 44e3, "leaves3d.js": 12e3 }; // about how big each is, for its share of the loading line
+  const fetchAll = (list, first) => {
+    const got = list.map(() => 0), size = list.map((f) => SIZE[f] || 5e4); let last = 0;
+    const count = (now) => { const t = performance.now(); if (heard.state !== "fetch" || !now && t - last < 120) return; last = t; tell("fetch", got.reduce((a, g, i) => a + Math.min(g, size[i]), 0) / size.reduce((a, b) => a + b, 0)); };
+    const local = location.protocol === "file:"; // opened from a folder, where fetch cannot read the files: plain script tags load them
+    const body = list.map((src, i) => local ? Promise.resolve(null) : fetch(src).then(async (r) => {
+      if (!r.ok || !r.body) throw new Error(src);
+      const n = +r.headers.get("content-length"); if (n > 0 && !r.headers.get("content-encoding")) size[i] = n; // sent packed, the length on the wire says nothing of the length read
+      const parts = [], read = r.body.getReader();
+      for (;;) { const { done, value } = await read.read(); if (done) break; parts.push(value); got[i] += value.length; count(); }
+      return URL.createObjectURL(new Blob(parts, { type: "text/javascript" }));
+    }).catch(() => null));
+    let chain = first; // nothing runs before the page has been shown once
+    return list.map((src, i) => { const run = chain.then(() => body[i]).then((url) => url ? script(url).catch(() => script(src)).finally(() => URL.revokeObjectURL(url)) : script(src)).finally(() => { got[i] = size[i]; count(1); }); chain = run.catch(() => {}); return run; });
+  };
   function endCave() {
+    if (told < 2) tell("none");
     if (!cave) return;
     soundOn = false; soundBtn.setAttribute("aria-pressed", false); soundBtn.hidden = true; endLeaves();
     cave.stop(); cave.canvas.remove(); shade.remove(); cave = null; root.classList.remove("deep"); hero.removeAttribute("style"); hush(); setPath(false); cue(); reveal();
@@ -124,36 +147,46 @@
   function endLeaves() { if (leaves) { leaves.stop(); leaves = null; root.classList.remove("leaves"); } }
   async function beginCave() {
     if (cave || loading) return;
-    if (!able()) { setPath(false); reveal(); return cue(); }
+    if (!able()) { tell("none"); setPath(false); reveal(); return cue(); }
     loading = true; if (scrollY < 2 && !location.hash) holdTill = performance.now() + 8000; setPath(true); // only a visitor who starts at the top is held while it loads: a link into the page, or a reload further down, is left where it is
     const c = document.createElement("canvas"); c.className = "deep-view"; c.setAttribute("aria-hidden", "true");
+    let view = null;
     try {
       const phone = matchMedia("(max-width:1024px),(pointer:coarse)").matches;
-      const kit = Promise.all([window.FOREST_KIT || script(phone ? "forest-kit-s.js" : "forest-kit.js"), window.makeForest || script("forest3d.js"), window.makeAnimals || script("animals3d.js").catch(() => {})]).catch(() => {}); // the forest comes alongside; without it the page opens at the falls
-      if (!window.THREE) await script("vendor/three.min.js");
-      if (!window.CAVE_TEX) await script("cave-textures.js");
-      if (!window.FIRE) await script(phone ? "fire-s.js" : "fire.js");
-      if (!window.makeShrine) await script("shrine3d.js");
-      if (!window.makeLensWater) await script("lens-water.js").catch(() => {}); // water on the lens; without it the view stays dry
-      if (!window.makeCave) await script("cave3d.js");
-      await kit;
-      const view = await makeCave(c, phone);
-      if (still.matches) { view.stop(); loading = false; return; }
-      shade = document.createElement("div"); shade.className = "shade"; hero.before(shade);
-      document.body.prepend(c); // the cave stays behind the whole page, from the mouth to the last line
-      view.canvas = c; view.phone = phone; cave = view; resize(); root.classList.add("deep"); if (view.forest && scrollY < innerHeight * .25) { intro = 0; lastT = warm = born = 0; scrollTo({ top: 0, behavior: "instant" }); }
+      // [needed, file, may fail]: without the water on the lens, the animals or the palm leaves the page does well enough; without the forest it opens at the falls
+      const need = [[!window.THREE, "vendor/three.min.js"], [!window.CAVE_TEX, "cave-textures.js"], [!window.FIRE, phone ? "fire-s.js" : "fire.js"], [!window.makeShrine, "shrine3d.js"], [!window.makeLensWater, "lens-water.js", 1], [!window.makeCave, "cave3d.js"],
+        [!window.FOREST_KIT, phone ? "forest-kit-s.js" : "forest-kit.js", 1], [!window.makeForest, "forest3d.js", 1], [!window.makeAnimals, "animals3d.js", 1], [!window.makeLeaves, "leaves3d.js", 1]].filter((f) => f[0]);
+      tell("fetch", 0);
+      const shown = new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok)); setTimeout(ok, 300); }).then(() => paused && new Promise((ok) => setTimeout(ok, 800))); // the page and its loading line are painted once before the long work begins; a page of the site opened by a link is first given the time to appear
+      const runs = fetchAll(need.map((f) => f[1]), shown);
+      await Promise.all(runs.map((r, i) => need[i][2] ? r.catch(() => {}) : r));
+      const leafing = async () => { // the palm leaves have a small canvas of their own, so that they move exactly with the page
+        try {
+          if (!window.makeLeaves) await script("leaves3d.js");
+          await document.fonts.ready;
+          if ((loading || cave) && !(view && view.lost) && !still.matches && !leaves) {
+            root.classList.add("leaves"); document.querySelectorAll(".leaf").forEach((l) => { l.classList.remove("shut"); opened.unobserve(l); });
+            leaves = makeLeaves(parts[1], phone); new ResizeObserver(() => leaves && leaves.resize()).observe(parts[1]);
+          }
+        } catch (e) { root.classList.remove("leaves"); leaves = null; console.info("Palm leaves stay flat.", e && e.message); }
+      };
+      const r = parts[1].getBoundingClientRect(), early = (r.top > innerHeight * 1.5 || r.bottom < -innerHeight * .5) && leafing(); // made before the building, while the graphics card is idle, only where the visitor is not looking at them: they leave their flat drawing at once
+      tell("build", 0);
+      view = await makeCave(c, phone, (k) => tell("build", k));
+      if (still.matches) { endLeaves(); view.stop(); loading = false; return tell("none"); }
+      view.canvas = c; view.phone = phone;
+      // While the graphics card prepares the shaders (view.ready), the carvings and the Siddha get under way, so that little is left to do once the walk sets out
       view.carve(async (k) => { if (!window.CARVINGS || !CARVINGS[k]) await script(`carvings/${k + 1}${phone ? "s" : ""}.js`); return CARVINGS[k]; }); // the seven carvings arrive one by one, ahead of the visitor
       view.enshrine(async () => { if (!window.SIDDHA) await script(`carvings/siddha${phone ? "-s" : ""}.js`); return SIDDHA; }, async () => { if (!window.BOOK_PICTURE) await script("book-picture.js"); return BOOK_PICTURE; }); // the Siddha at the end of the walk, and the picture on the book
+      tell("shaders");
+      await view.ready;
+      if (still.matches || view.lost) { endLeaves(); view.stop(); loading = false; if (!still.matches) { setPath(false); cue(); reveal(); } return tell("none"); }
+      shade = document.createElement("div"); shade.className = "shade"; hero.before(shade);
+      document.body.prepend(c); // the cave stays behind the whole page, from the mouth to the last line
+      cave = view; resize(); root.classList.add("deep"); if (view.forest && scrollY < innerHeight * .25) { intro = 0; lastT = warm = born = 0; if (!paused) scrollTo({ top: 0, behavior: "instant" }); } // under a page of the site that is open, the walk is not moved
       soundBtn.hidden = !(window.AudioContext || window.webkitAudioContext); ask();
-      try { // the palm leaves have a small canvas of their own, so that they move exactly with the page
-        if (!window.makeLeaves) await script("leaves3d.js");
-        await document.fonts.ready;
-        if (cave) {
-          root.classList.add("leaves"); document.querySelectorAll(".leaf").forEach((l) => { l.classList.remove("shut"); opened.unobserve(l); });
-          leaves = makeLeaves(parts[1], phone); new ResizeObserver(() => leaves && leaves.resize()).observe(parts[1]);
-        }
-      } catch (e) { root.classList.remove("leaves"); leaves = null; console.info("Palm leaves stay flat.", e && e.message); }
-    } catch (e) { c.remove(); cave = null; setPath(false); cue(); reveal(); console.info("3D cave not available; its photograph stays.", e && e.message); }
+      await (early || leafing());
+    } catch (e) { endLeaves(); if (view && !cave) view.stop(); c.remove(); cave = null; tell("none"); setPath(false); cue(); reveal(); console.info("3D cave not available; its photograph stays.", e && e.message); }
     loading = false;
   }
   if (document.readyState === "complete") beginCave(); else addEventListener("load", beginCave);

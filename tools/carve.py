@@ -30,6 +30,7 @@ threading.Thread(target=srv.serve_forever,daemon=True).start()
 URL=f"http://127.0.0.1:{srv.server_port}/"
 prof=tempfile.mkdtemp(dir=out)
 ch=subprocess.Popen([r"C:\Program Files\Google\Chrome\Application\chrome.exe","--headless=new","--remote-debugging-port=0","--user-data-dir="+prof,"--no-first-run","--hide-scrollbars","--enable-gpu","--ignore-gpu-blocklist","--use-angle=d3d11","about:blank"],stderr=subprocess.DEVNULL)
+import atexit;atexit.register(ch.kill) # never leave a Chrome behind, even when something fails
 pf=os.path.join(prof,"DevToolsActivePort")
 for _ in range(200):
     try:port=int(open(pf).read().split()[0]);break
@@ -78,9 +79,9 @@ if mode=="siddha":
     print(js(f"make({sys.argv[3] if look else 2560},'{'' if look else 'finish'}')"),flush=True)
     if look:open(sys.argv[2],"wb").write(base64.b64decode(js("picture()").split(",")[1]))
     else:
-        v=js("packed()");painted=bool(v[6]);v=v[:6];print([len(x)//1024 for x in v],"KB","painted face" if painted else "sculpted face")
+        v=js("packed()");painted=bool(v[6]);like=bool(v[7]);v=v[:6];print([len(x)//1024 for x in v],"KB","painted face" if painted else "sculpted face")
         for tail,q in(("",v[:3]),("-s",v[3:])):
-            with open(os.path.join(site,"carvings",f"siddha{tail}.js"),"w",encoding="utf8",newline="\n") as f:f.write("// Made by tools/carve.py siddha: his colour and outline, then slopes, shade and lights, then his height; last, whether a picture of a face was baked onto him\nwindow.SIDDHA = [" + ",\n".join(f'"{x}"' for x in q) + ',\n{"painted": ' + ("true" if painted else "false") + "}];\n")
+            with open(os.path.join(site,"carvings",f"siddha{tail}.js"),"w",encoding="utf8",newline="\n") as f:f.write("// Made by tools/carve.py siddha: his colour and outline, then slopes, shade and lights, then his height; last, whether a picture of a face was baked onto him\nwindow.SIDDHA = [" + ",\n".join(f'"{x}"' for x in q) + ',\n{"painted": ' + ("true" if painted else "false") + ', "likeness": ' + ("true" if like else "false") + "}];\n")
     c("Browser.close");srv.shutdown();sys.exit()
 c("Page.navigate",url=URL+"tools/carve.html");time.sleep(1)
 W=int(sys.argv[3]) if mode=="look" else 2080
