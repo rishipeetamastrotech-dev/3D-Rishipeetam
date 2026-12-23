@@ -1,1 +1,164 @@
-/* Rishipeetam: the "More" questions assistant (round 28). Empty for now. */
+/* Rishipeetam: the "More" questions assistant (round 28): the option below the questions and at the end of every service page, and the conversation panel it opens. */
+/* Colours and fonts come from the site's --rp-* properties where they exist, with fallbacks that match the carved-wood-and-brass pages. */
+/* All of it is marked lang="en-IN", so it shows in both languages of the page; answers carry te-IN or en-IN by their own script. */
+
+.rpc-more,.rpc-panel{
+  --rpc-gold:var(--rp-gold,#c9a25c);--rpc-gold-hi:var(--rp-gold-hi,#e7c784);--rpc-text:var(--rp-text,#f1e8d8);--rpc-soft:var(--rp-text-soft,#d3c5ad);--rpc-dim:var(--rp-text-dim,#a29480);
+  --rpc-line:var(--rp-line,rgba(201,162,92,.42));--rpc-accent:var(--rp-maroon,#6b1a12);--rpc-accent-hi:var(--rp-maroon-hi,#86241a);
+  --rpc-fill:var(--rp-gold-fill,linear-gradient(180deg,#f8e4ab 0%,#e3bf72 46%,#c29343 100%));
+  --rpc-panel:var(--rp-panel,linear-gradient(168deg,rgba(33,23,15,.95),rgba(14,10,8,.95) 60%,rgba(20,13,9,.95)));
+  --rpc-display:var(--rp-font-display,var(--display,Ramaraja,"Noto Sans Telugu",serif));--rpc-body:var(--rp-font-body,var(--body,"Noto Sans Telugu","Nirmala UI",sans-serif));
+  --rpc-orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='18' viewBox='0 0 140 18'%3E%3Cg fill='none' stroke='%23c9a25c' stroke-width='1'%3E%3Cpath d='M4 9h48M88 9h48'/%3E%3Cpath d='M70 1.5l7.5 7.5-7.5 7.5-7.5-7.5z'/%3E%3Cpath d='M70 5.5l3.5 3.5-3.5 3.5-3.5-3.5z'/%3E%3Cpath d='M52 9c3-4.5 6-4.5 8 0M88 9c-3-4.5-6-4.5-8 0'/%3E%3C/g%3E%3Cg fill='%23c9a25c'%3E%3Ccircle cx='70' cy='9' r='1.2'/%3E%3Ccircle cx='2.5' cy='9' r='1.5'/%3E%3Ccircle cx='137.5' cy='9' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+  box-sizing:border-box;position:relative;color:var(--rpc-text);font-family:var(--rpc-body);font-size:1rem;line-height:1.6;text-shadow:none;text-align:left
+}
+.rpc-more *,.rpc-panel *{box-sizing:border-box}
+.rpc-hide,.rpc-sr{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.rpc-i{flex:none;display:block}
+
+/* ---- "More" ---- */
+.rpc-more{display:grid;justify-items:start;gap:.55rem}
+.rpc-orn{display:block;width:140px;height:18px;background:var(--rpc-orn) 0 50%/140px 18px no-repeat;opacity:.9}
+.rpc-more-h{margin:0;font:400 clamp(2.1rem,4.2vw,3rem)/1.15 var(--rpc-display);letter-spacing:.01em;color:var(--rpc-gold-hi)}
+.rpc-more-p{max-width:36rem;margin:0 0 .65rem;color:var(--rpc-soft);font-size:clamp(1rem,1.25vw,1.0625rem);line-height:1.65}
+.rpc-open{display:inline-flex;align-items:center;gap:.6rem;min-height:48px;padding:.6rem 1.15rem .6rem 1.4rem;font:600 .95rem/1.25 var(--rpc-display);letter-spacing:.08em;color:#1d1207;background:var(--rpc-fill);border:1px solid #f1d593;border-radius:4px;cursor:pointer;text-shadow:none;box-shadow:inset 0 1px 0 rgba(255,250,230,.55),0 10px 26px -12px rgba(226,164,74,.75);transition:filter .2s,box-shadow .2s}
+.rpc-open:hover{filter:brightness(1.08);box-shadow:inset 0 1px 0 rgba(255,250,230,.6),0 12px 32px -10px rgba(240,180,90,.85)}
+.rpc-open .rpc-chev{transition:transform .25s}
+.rpc-open[aria-expanded=true] .rpc-chev{transform:rotate(90deg)}
+
+/* below the questions it continues them: words over the cave, as the questions are, with a rule like theirs */
+.rpc-home{width:min(calc(100% - 2 * var(--gutter,1.25rem)),44rem);margin:0 var(--gutter,1.25rem) clamp(3rem,9vh,6rem);padding-top:clamp(1.4rem,3vw,2rem);border-top:1px solid rgba(217,196,163,.16);
+  text-shadow:0 0 1.2rem rgba(3,4,7,.95),0 1px .3rem rgba(3,4,7,.9)}
+.rpc-home.rpc-on{margin-bottom:1.1rem}
+
+/* on a service page it is a carved panel in the page's own column, after its last section */
+.rpc-svc{width:100%;margin:0 0 clamp(2rem,5vh,3rem);padding:clamp(1.6rem,3.4vw,2.4rem) clamp(1.35rem,3.6vw,2.6rem);
+  background:radial-gradient(120% 90% at 0 0,rgba(201,140,60,.14),transparent 55%),var(--rpc-panel);border:1px solid var(--rpc-line);border-radius:6px;
+  box-shadow:inset 0 0 0 5px rgba(8,6,4,.55),inset 0 0 0 6px rgba(201,162,92,.16),0 22px 60px rgba(0,0,0,.45)}
+.rpc-svc::before,.rpc-svc::after{content:"";position:absolute;width:18px;height:18px;border:1px solid var(--rpc-gold);opacity:.75;pointer-events:none}
+.rpc-svc::before{top:10px;left:10px;border-right:0;border-bottom:0}.rpc-svc::after{right:10px;bottom:10px;border-left:0;border-top:0}
+.rpc-svc .rpc-more-h{font-size:clamp(1.9rem,3.4vw,2.6rem)}
+.rpc-svc.rpc-on{border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}
+
+/* ---- The panel ---- */
+.rpc-panel{width:min(calc(100% - 2 * var(--gutter,1.25rem)),46rem);margin:0 var(--gutter,1.25rem) clamp(3rem,9vh,6rem);padding:clamp(1.1rem,2.6vw,1.6rem) clamp(1.1rem,3vw,2rem) clamp(1.2rem,2.6vw,1.7rem);
+  background:var(--rpc-panel);border:1px solid var(--rpc-line);border-radius:6px;box-shadow:inset 0 0 0 5px rgba(8,6,4,.5),inset 0 0 0 6px rgba(201,162,92,.14),0 26px 60px rgba(0,0,0,.55)}
+.rpc-panel{background-color:#0f0b08} /* never see-through: nothing of the cave shows behind the words */
+.rpc-panel[hidden]{display:none}
+.rpc-panel.rpc-in-svc{width:100%;margin:0 0 clamp(2rem,5vh,3rem);border-top:0;border-radius:0 0 6px 6px;box-shadow:0 26px 60px rgba(0,0,0,.5)}
+.rpc-in-svc .rpc-log,.rpc-in-svc .rpc-form,.rpc-in-svc .rpc-notes,.rpc-in-svc .rpc-consult,.rpc-in-svc .rpc-off{max-width:52rem} /* a reading column in the page's wide panel */
+.rpc-in-svc::before{content:"";position:absolute;left:clamp(1.1rem,3vw,2rem);right:clamp(1.1rem,3vw,2rem);top:0;height:1px;background:linear-gradient(90deg,transparent,var(--rpc-line) 12%,var(--rpc-line) 88%,transparent)}
+.rpc-rise{animation:rpc-rise .32s ease-out}
+@keyframes rpc-rise{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+
+.rpc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;padding-top:.35rem}
+.rpc-head-t{min-width:0}
+.rpc-title{margin:0;font:400 clamp(1.45rem,2.4vw,1.8rem)/1.25 var(--rpc-display);color:var(--rpc-gold-hi)}
+.rpc-title:focus{outline:none}.rpc-title:focus-visible{outline:3px solid var(--rpc-gold);outline-offset:4px}
+.rpc-tag{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.3rem 0 0;font-size:.875rem;line-height:1.4;color:var(--rpc-dim)}
+.rpc-ai{display:inline-block;padding:.05rem .45rem;font-size:.72rem;font-weight:700;letter-spacing:.12em;color:var(--rpc-gold-hi);border:1px solid var(--rpc-line);border-radius:3px}
+.rpc-tools{display:flex;align-items:center;gap:.35rem;flex:none}
+.rpc-new{min-height:44px;padding:.4rem .7rem;font:600 .875rem/1.2 var(--rpc-body);color:var(--rpc-soft);background:none;border:0;border-radius:4px;text-decoration:underline;text-underline-offset:.3em;text-decoration-color:rgba(201,162,92,.55);cursor:pointer}
+.rpc-new:hover{color:var(--rpc-gold-hi)}
+.rpc-new[hidden]{display:none}
+.rpc-x{display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--rpc-soft);background:none;border:1px solid transparent;border-radius:50%;cursor:pointer}
+.rpc-x:hover{color:var(--rpc-gold-hi);border-color:var(--rpc-line)}
+
+/* the conversation */
+.rpc-log{display:flex;flex-direction:column;gap:1.05rem;margin:1.15rem 0 1.2rem}
+.rpc-msg{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.rpc-body{font-size:1.0625rem;line-height:1.75}
+.rpc-body[lang=te-IN]{line-height:1.85}
+.rpc-body p{margin:0}.rpc-body p+p,.rpc-body p+ul,.rpc-body p+ol,.rpc-body ul+p,.rpc-body ol+p{margin-top:.65em}
+.rpc-body ul,.rpc-body ol{margin:.35em 0 0;padding-left:1.35em}
+.rpc-body li{margin:.2em 0}.rpc-body li::marker{color:var(--rpc-gold)}
+.rpc-body strong{font-weight:700;color:var(--rpc-gold-hi)}
+.rpc-panel a{color:var(--rpc-gold-hi);text-decoration:underline;text-underline-offset:.25em;text-decoration-color:rgba(201,162,92,.6)}
+.rpc-panel a:hover{text-decoration-color:currentColor}
+.rpc-user{align-self:flex-end;max-width:min(86%,34rem);padding:.6rem .95rem;background:rgba(201,162,92,.11);border:1px solid rgba(201,162,92,.3);border-radius:14px 14px 4px 14px}
+.rpc-user .rpc-body{white-space:pre-wrap;color:var(--rpc-text)}
+.rpc-assistant{position:relative;padding:.1rem 0 .1rem 1.05rem;border-left:2px solid rgba(201,162,92,.55)}
+.rpc-welcome .rpc-body{color:var(--rpc-soft)}
+.rpc-status{display:flex;align-items:center;gap:.6rem;margin:0;color:var(--rpc-dim);font-style:italic;font-size:.95rem}
+.rpc-status[hidden]{display:none}
+.rpc-dots{display:inline-flex;gap:.28rem}
+.rpc-dots i{width:6px;height:6px;border-radius:50%;background:var(--rpc-gold);opacity:.35;animation:rpc-dot 1.2s ease-in-out infinite}
+.rpc-dots i:nth-child(2){animation-delay:.18s}.rpc-dots i:nth-child(3){animation-delay:.36s}
+@keyframes rpc-dot{0%,80%,100%{opacity:.25;transform:none}40%{opacity:1;transform:translateY(-2px)}}
+.rpc-streaming .rpc-body>:last-child::after{content:"";display:inline-block;width:.5em;height:1.05em;margin-left:.15em;vertical-align:-.15em;background:var(--rpc-gold);opacity:.7;animation:rpc-caret 1s steps(2) infinite}
+.rpc-streaming .rpc-body>ul:last-child::after,.rpc-streaming .rpc-body>ol:last-child::after{display:none}
+@keyframes rpc-caret{50%{opacity:0}}
+.rpc-src{margin-top:.8rem;padding-top:.6rem;border-top:1px dashed rgba(201,162,92,.3);font-size:.9rem;line-height:1.5}
+.rpc-src-h{margin:0 0 .3rem;font-size:.75rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--rpc-dim)}
+.rpc-src ol{margin:0;padding-left:1.4em}.rpc-src li{margin:.25em 0}.rpc-src li::marker{color:var(--rpc-gold)}
+.rpc-host{color:var(--rpc-dim);font-size:.85em}
+.rpc-note{margin:.55rem 0 0;font-size:.875rem;color:var(--rpc-dim);font-style:italic}
+.rpc-err{margin:.3rem 0 0;padding:.6rem .8rem;font-size:.95rem;line-height:1.55;color:#f6d5c8;background:rgba(120,30,20,.28);border:1px solid rgba(214,120,100,.4);border-radius:4px}
+
+/* the question box */
+.rpc-form{scroll-margin:1rem 0 6rem}
+.rpc-field{display:flex;align-items:flex-end;gap:.6rem}
+.rpc-q{flex:1;min-width:0;min-height:50px;max-height:168px;padding:.7rem .9rem;font:400 1.0625rem/1.5 var(--rpc-body);color:var(--rpc-text);background:rgba(4,3,2,.45);border:1px solid var(--rpc-line);border-radius:6px;resize:none;overflow-y:auto}
+.rpc-q::placeholder{color:#9b8d78;opacity:1}
+.rpc-q:hover{border-color:rgba(231,199,132,.6)}
+.rpc-q:focus{outline:2px solid var(--rpc-gold);outline-offset:1px;border-color:var(--rpc-gold)}
+.rpc-q:disabled{opacity:.55}
+.rpc-send{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;flex:none;min-width:5.5rem;min-height:50px;padding:.55rem 1.05rem;font:600 .95rem/1.2 var(--rpc-display);letter-spacing:.08em;color:#1d1207;background:var(--rpc-fill);border:1px solid #f1d593;border-radius:6px;cursor:pointer;transition:filter .2s}
+.rpc-send:hover:not(:disabled){filter:brightness(1.08)}
+.rpc-send:disabled{opacity:.5;cursor:default}
+.rpc-busy .rpc-send{color:var(--rpc-gold-hi);background:transparent;border-color:var(--rpc-line)}
+.rpc-checking .rpc-send{opacity:.6}
+.rpc-count{display:block;margin:.35rem .1rem 0 0;text-align:right;font-size:.8rem;color:var(--rpc-dim)}
+.rpc-count[hidden]{display:none}
+
+/* always beside the box: what the answers are, and where personal guidance is */
+.rpc-notes{list-style:none;margin:.85rem 0 0;padding:0;display:grid;gap:.3rem;font-size:.85rem;line-height:1.5;color:var(--rpc-dim)}
+.rpc-notes li{position:relative;padding-left:1.1rem}
+.rpc-notes li::before{content:"";position:absolute;left:.15rem;top:.62em;width:5px;height:5px;background:var(--rpc-gold);transform:rotate(45deg);opacity:.8}
+.rpc-consult{margin-top:1.05rem;padding-top:1rem;border-top:1px solid rgba(201,162,92,.22)}
+.rpc-consult-t{margin:0 0 .6rem;font-size:.95rem;color:var(--rpc-soft)}
+.rpc-acts{display:flex;flex-wrap:wrap;gap:.6rem;margin:0}
+.rpc-panel .rpc-act{display:inline-flex;align-items:center;gap:.45rem;min-height:44px;padding:.45rem .95rem;font:600 .875rem/1.2 var(--rpc-display);letter-spacing:.06em;color:var(--rpc-gold-hi);text-decoration:none;background:transparent;border:1px solid currentColor;border-radius:4px;transition:background-color .2s}
+.rpc-panel .rpc-act:hover{background:rgba(201,162,92,.12)}
+.rpc-panel .rpc-book{color:#1d1207;background:var(--rpc-fill);border-color:#f1d593}
+.rpc-panel .rpc-book:hover{background:var(--rpc-fill);filter:brightness(1.08)}
+
+/* where no assistant can answer: only the polite note and the ways to ask in person */
+.rpc-off{display:none;margin:1rem 0 0;padding:.85rem 1rem;font-size:1rem;line-height:1.6;color:var(--rpc-soft);background:rgba(201,162,92,.08);border:1px solid rgba(201,162,92,.28);border-radius:4px}
+.rpc-is-off .rpc-off{display:block}
+.rpc-is-off .rpc-form,.rpc-is-off .rpc-notes,.rpc-is-off .rpc-welcome,.rpc-is-off .rpc-new{display:none}
+.rpc-is-off .rpc-log:not(:has(.rpc-msg:not(.rpc-welcome))){display:none}
+
+.rpc-more :focus-visible,.rpc-panel :focus-visible{outline:3px solid var(--rpc-gold);outline-offset:3px}
+.rpc-q:focus-visible{outline-offset:1px}
+
+/* where the cave is drawn beside the words (wide screens), the home column keeps clear of the open bundle on the right */
+@media (min-width:761px) and (min-aspect-ratio:1/1){
+  .deep .rpc-home,.deep .rpc-panel:not(.rpc-in-svc){width:min(40rem,max(26rem,calc(50vw - var(--gutter,1.25rem))))}
+}
+@media (max-width:600px){
+  .rpc-more{gap:.45rem}
+  .rpc-svc{padding:1.5rem 1.25rem 1.4rem}
+  .rpc-svc::before{top:7px;left:7px}.rpc-svc::after{right:7px;bottom:7px}
+  .rpc-panel{padding:1rem 1rem 1.2rem}
+  .rpc-in-svc::before{left:1rem;right:1rem}
+  .rpc-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:0 .5rem} /* the line under the title takes the whole width */
+  .rpc-head-t,.rpc-tools{display:contents}
+  .rpc-title{grid-column:1;grid-row:1;align-self:center}
+  .rpc-x{grid-column:2;grid-row:1}
+  .rpc-tag{grid-column:1/-1;grid-row:2}
+  .rpc-new{grid-column:1/-1;grid-row:3;justify-self:start;margin:.2rem 0 0 -.7rem}
+  .rpc-tag{font-size:.8125rem}
+  .rpc-body{font-size:1rem}
+  .rpc-user{max-width:92%}
+  .rpc-send{min-width:5.25rem;padding:.55rem .85rem} /* "Ask" and "Stop" the same width, so the box does not jump */
+  .rpc-q{font-size:1rem;min-height:4.6rem} /* room for the two lines the hint takes on a phone */
+  .rpc-acts{display:grid;grid-template-columns:1fr 1fr}
+  .rpc-panel .rpc-book{grid-column:1/-1;justify-content:center}
+  .rpc-panel .rpc-act{justify-content:center;padding:.45rem .6rem}
+}
+@media (max-width:360px){.rpc-acts{grid-template-columns:1fr}.rpc-send{min-width:3.25rem}.rpc-send-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media (prefers-reduced-motion:reduce){
+  .rpc-rise,.rpc-dots i,.rpc-streaming .rpc-body>:last-child::after{animation:none}
+  .rpc-dots i{opacity:.7}
+  .rpc-open .rpc-chev,.rpc-open,.rpc-send,.rpc-panel .rpc-act{transition:none}
+}

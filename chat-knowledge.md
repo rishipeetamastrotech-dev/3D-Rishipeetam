@@ -1,0 +1,186 @@
+# Rishipeetam: what the website says (public knowledge for the questions assistant)
+
+This file is public. It holds only what the Rishipeetam website itself says: the services, prices and pages copied word for word from rishipeetam.com, and the words of rishipeetam.in. The assistant answers about Rishipeetam from this text only. Anything that is not written here is not known: say so, and point the visitor to a consultation.
+Prices are in Indian rupees, as shown on rishipeetam.com when this file was written. The shop's own pages are the final word on prices and availability.
+
+## About Rishipeetam
+
+- Name: Rishipeetam (in Telugu: రిషిపీఠం). Rishipeetam AstroTech, Hyderabad.
+- The website rishipeetam.in asks: "What does scripture say about your question?" (మీ ప్రశ్నకు శాస్త్రం ఏం చెబుతుంది?)
+- "Real questions on devotion, dharma and tantra, answered in Telugu by one teacher." (భక్తి, ధర్మం, తంత్రం గురించి మీలాంటివారు అడిగే ప్రశ్నలకు ఒక గురువు తెలుగులో చెప్పే సమాధానాలు.)
+- How an answer is made:
+  1. The question: "We start only from something people have really asked."
+  2. The scripture: "We look at what the texts say, and check every verse we quote before publishing."
+  3. The answer: "The teacher explains it in Telugu, in his own words."
+- "Stay with us for the next answer": the site invites visitors to follow on Instagram (https://www.instagram.com/teluguspiritualguide/) and to watch on YouTube (https://www.youtube.com/@rishipeetam). This file does not contain the teacher's answers themselves.
+- The shop for pujas and pooja products: https://rishipeetam.com/
+- From rishipeetam.com: ANCIENT WISDOM SERIES. "Vedic wisdom, sacred rituals, and astrology guidance for modern families". Rishipeetam brings authentic pooja services, personal horoscope guidance, sacred essentials, and spiritually grounded support for life's important moments.
+  - Astrology Guidance: Personal insights rooted in Vedic tradition.
+  - Sacred Pooja Services: Rituals performed with devotion and care.
+
+## Questions people are asking (listed on rishipeetam.in)
+
+- గురువు ఉపదేశం లేకుండా మంత్రాలు జపించవచ్చా? (Can we chant mantras without a guru’s initiation?)
+- నిజమైన గురువును ఎలా గుర్తించాలి? (How do we recognise a true guru?)
+- సంధ్యావందనం ఎలా చేయాలి? చేయలేనివారు ఏం చేయాలి? (How is sandhyavandanam done, and what if we cannot do it?)
+- ఇంట్లో గొడవల మధ్య శాంతిగా ఉండటం ఎలా? (How do we stay at peace when there are quarrels at home?)
+
+## How to book or ask in person
+
+- Book a personal consultation with Rishipeetam: https://rishipeetam.com/tantric-services ("Book a Consultation").
+- The "WhatsApp Us" and "Call" buttons are shown right beside this assistant, under the question box, and on the service pages.
+- Pujas are booked on https://rishipeetam.com/pujas ("BOOK PUJA"). Daily puja items are bought on https://rishipeetam.com/products ("Add to Cart"). The PDFs are downloaded in the Rishipeetam app (https://rishipeetam.com/pdfs, "Download in App").
+
+## Pages of rishipeetam.in (from the "Our Services" menu)
+
+- Pujas: #/pujas
+- Tantric Services: #/tantric-services
+- Daily Puja Items: #/products
+- PDFs: #/pdfs
+- Our Services (all seven services): #/services
+- Tantra Sadhana: #/services/tantra-sadhana-rituals
+- Vedic Astrology(Jyotisha): #/services/vedic-astrology-jyotisha
+- Vastu Shastra: #/services/vastu-shastra-consultation
+- Yoga & Meditation: #/services/yoga-meditation
+- Kundalini Awakening: #/services/kundalini-awakening
+- Marma Therapy: #/services/marma-therapy
+- Reiki Healing: #/services/reiki-healing
+
+## Rishipeetam Offerings
+
+- Astrology: Premium horoscope guidance from Rishipeetam, offering timeless insights for modern devotees.
+- Poojas: Authentic pooja services from Rishipeetam, performed with devotion, tradition, and care.
+- Sacred Essentials: Thoughtfully selected devotional products from Rishipeetam for peaceful daily worship.
+
+## Pujas (page #/pujas; booking: https://rishipeetam.com/pujas)
+
+Authentic pooja services from Rishipeetam, performed with devotion, tradition, and care.
+
+Home Puja: Pujas performed at your home by experienced pandits.
+- Durga Puja: ₹2100
+- Lakshmi Puja: ₹1800
+- Krishna Puja: ₹3000
+- Satyanarayana Vratham: ₹3500
+- Ganapathi Homam: ₹2500
+
+Temple Puja: Pujas performed at the temple on your behalf.
+- Temple Archana Puja: ₹501
+
+## Tantric Services (page #/tantric-services; booking: https://rishipeetam.com/tantric-services)
+
+Consultation Services: Personal guidance from an experienced guru for protection, remedies, yantra and sadhana.
+
+| Name on the site | Line under it | Price |
+|---|---|---|
+| consutancy | 1 hour | ₹20,000 |
+| Consult Expert | Expert consultation | ₹2,500 |
+| Learn Tantra | Educational module | ₹2,500 |
+| Daily Practices | 5-15 minutes | ₹2,500 |
+| Remedies | Remedy-based | ₹2,500 |
+| Mantras | Mantra library | ₹2,500 |
+| Yantras | Yantra guide | ₹2,500 |
+| Protection | Protection guide | ₹2,500 |
+| Muhurta | Daily panchang module | ₹2,500 |
+| Personal Guidance | Personal report | ₹2,500 |
+| Advanced Sadhana (Premium) | Premium educational module | ₹2,500 |
+
+The button on each is "CONSULT GURU". BEGIN YOUR TANTRA SADHANA & RITUALS JOURNEY WITH RISHIPEETAM: book a personal consultation with Rishipeetam.
+
+## Daily Puja Items (page #/products; shop: https://rishipeetam.com/products)
+
+Thoughtfully selected devotional products from Rishipeetam for peaceful daily worship.
+- Copper Kalash: ₹799
+- Ashtagandh Chandan (50 gm): ₹25
+- Rudraksha Mala: ₹499
+- White Sandal Powder (10gm): ₹35
+- Cotton Wick Long (120pcs): ₹20
+- Gangajal 500ml: price not given here (see the shop)
+- Cotton Wick Rounded (100pcs): price not given here (see the shop)
+- Rose Water For Puja (200ml): price not given here (see the shop)
+
+## PDFs (page #/pdfs; downloaded in the Rishipeetam app)
+
+- Daily Puja Guide: A simple guide for home worship, daily sankalpa, and devotional discipline.
+- Mantra Collection: Selected mantras for peace, clarity, protection, and regular spiritual practice.
+- Festival & Vratham Notes: Reference notes for auspicious days, vrathams, and family pooja preparation.
+
+No price is given for the PDFs here.
+
+## Our Services (page #/services)
+
+Every Rishipeetam service grows from the same Tantric root. A personal consultation for any of them is booked at https://rishipeetam.com/tantric-services. No separate prices for these seven services are given here.
+
+1. Tantra Sadhana: The sacred science of Shakti, mantra, yantra and inner transformation, walked step by step under authentic guidance.
+2. Vedic Astrology(Jyotisha) (also called "Vedic astrology consultation"): The eye of the Vedas: a time-tested science of cycles that helps you understand your tendencies and choose your moments wisely.
+3. Vastu Shastra (also called "Vastu Shastra consultation"): Harmonise your home, workplace and land with the ancient science of space, direction and energy.
+4. Yoga & Meditation: Bring body, breath and mind into harmony through the classical eight-limbed path taught in its traditional depth.
+5. Kundalini Awakening: The rising of the dormant Shakti through the seven chakras, approached with preparation, patience and protection.
+6. Marma Therapy: Gentle Ayurvedic and yogic work on the body’s vital energy points to support balance, relaxation and recovery.
+7. Reiki Healing: A gentle, hands-on energy practice that invites deep relaxation, calm and a sense of inner renewal.
+
+### Vedic Astrology(Jyotisha)
+
+At Rishipeetam, astrology is not isolated from spirituality. It is connected to Tantra, mantra and sadhana, because a good chart reading should not leave you anxious. It should leave you oriented, calm and equipped with practical, ethical next steps.
+
+What a Rishipeetam consultation covers. Every reading begins with an accurate chart and a careful conversation about the questions that matter to you.
+- Birth Chart (Janma Kundali): A detailed study of lagna, planets, houses, nakshatras and yogas to understand temperament, strengths, challenges and life themes.
+- Dasha and Transit Timing: Reading Vimshottari dasha and current planetary transits to understand which periods favour effort, patience, study, relationships or change.
+- Career and Finance Insight: Understanding professional aptitude, supportive periods and areas needing caution, presented as tendencies and not guarantees.
+- Marriage and Compatibility: Kundali matching with attention to temperament, family context and long-term harmony, going beyond a simple point score.
+- Muhurta (Auspicious Timing): Selecting favourable times for ceremonies, housewarming, new ventures and important starts, using the Panchanga.
+- Remedies (Upaya): Practical and spiritual remedies: mantra, charity, simple rituals and, where genuinely suitable, gemstone guidance, never fear-based or excessive.
+
+### Vastu Shastra
+
+What we analyse. A Rishipeetam Vastu consultation reviews the whole picture, not just isolated rules.
+- Plot and Surroundings: Shape, slope, road positions, neighbouring structures and the overall setting of the land.
+- Entrance Evaluation: The main entrance is considered the mouth of the building. We study its direction and position carefully, and suggest balanced corrections where needed.
+- Zone and Room Placement: Kitchen, bedrooms, puja room, toilets, staircases, water and storage areas reviewed against their traditional zones.
+- Directional Elements: The five elements (earth, water, fire, air, space) and their placement across the eight directions and the centre (Brahmasthan).
+- Workplaces and Shops: Cabin placement, seating direction, cash counters and storage planning for offices, clinics and retail spaces.
+- Pre-Construction Planning: Layout guidance for new homes and plots, helping avoid costly corrections later.
+
+Practical remedies, not panic. Not every home can be rebuilt, and no consultant should ask you to demolish rooms out of fear. Where corrections are needed, we first look at simple adjustments: furniture placement, colour balance, lighting, use of elements, relocation of functions within existing rooms and, where appropriate, traditional symbolic remedies.
+
+### Yoga & Meditation
+
+What you will learn. Practices are introduced in a gentle, progressive sequence.
+- Asana (Postures): Safe, mindful postures that build strength, flexibility and steadiness, adapted to your body and age.
+- Pranayama (Breath Science): Techniques such as nadi shodhana and gentle breath regulation that calm the nervous system and prepare the mind for meditation.
+- Mantra Meditation: Silent or audible repetition of a sacred sound as a focus for the mind, connecting yoga with the mantra tradition of Tantra.
+- Trataka and Concentration: Steady gazing on a flame or symbol to develop one-pointed attention.
+- Yoga Nidra and Relaxation: Guided deep relaxation to release tension and restore rest.
+- Philosophy and Lifestyle: Yama and niyama as practical ethics, sattvic routine, and how to keep a sustainable daily practice.
+
+### Kundalini Awakening
+
+The seven chakras. The chakras are described as subtle centres along the spine, each associated with a quality of life and consciousness.
+1. Muladhara (Root): Stability, security and grounding. The seat of dormant Kundalini.
+2. Svadhishthana (Sacral): Creativity, emotion and vitality.
+3. Manipura (Solar Plexus): Willpower, confidence and transformation.
+4. Anahata (Heart): Love, compassion and connection.
+5. Vishuddha (Throat): Expression, truth and the power of sound.
+6. Ajna (Third Eye): Insight, intuition and concentrated awareness.
+7. Sahasrara (Crown): Unity, transcendence and spiritual realisation.
+
+### Marma Therapy
+
+How Marma therapy works. In the traditional view, marma points are gateways to the subtle channels (srotas and nadis). When prana flows smoothly, the body feels light and vital. When it is blocked by stress, injury or imbalance, discomfort may appear. A trained therapist assesses the body and applies slow, rhythmic touch, with intensity adapted to each person, to encourage release and renewal.
+- Assessment: Understanding your constitution (Prakriti), current imbalance (Vikriti) and comfort areas.
+- Gentle Point Work: Mindful, light-to-moderate stimulation, often combined with breath awareness.
+- Herbal Oils and Warmth: Where suitable, warm medicated or sesame-based oils to deepen relaxation.
+- Integration: Simple breathing and self-care suggestions to carry the benefit forward.
+
+### Reiki Healing
+
+Sessions are quiet, comfortable and fully clothed.
+1. Settle. You rest comfortably on a table or chair while the practitioner sets a calm intention.
+2. Hands-On or Hands-Near. Hands are placed lightly or held above areas of the body and the main energy centres.
+3. Rest and Receive. You simply relax. Some people feel warmth, tingling or deep calm; others feel little and still benefit from the rest.
+4. Closing. A few moments of integration and simple aftercare suggestions.
+
+Types of Reiki sessions:
+- In-Person Reiki: Classic hands-on or hands-near sessions in a peaceful setting.
+- Distance Reiki: Sessions offered remotely, with you resting quietly at an agreed time.
+- Chakra Balancing with Reiki: Attention to the main energy centres, connecting naturally with our Kundalini and yoga guidance.
+- Reiki Learning: Introductory guidance for those who wish to understand and practise Reiki for self-care.

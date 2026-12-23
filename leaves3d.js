@@ -10,16 +10,16 @@ window.makeLeaves = (how, small) => {
   const lamp = { value: new T.Vector3() }, glow = { value: 1 }, HOLE = small ? 23 : 34;
   const LIGHT = `uniform vec3 lamp; uniform float glow; vec3 fire(vec3 p,vec3 n,float wrap){ vec3 d=lamp-p; float l=length(d)/900.; return vec3(1.,.76,.47)*glow*max(0.,(dot(n,normalize(d))+wrap)/(1.+wrap))*2.35/(.62+l*l); }`;
 
-  // The leaf itself, painted once: long fibres, stains, dark handled edges, ruled lines. Colour in rgb, height in alpha
+  // The leaf itself, painted once: golden straw, smooth, with fine fibres along it, age stains, darker handled edges, ruled lines. Colour in rgb, height in alpha (round 28: warmer and smoother, so that it reads as a palm leaf, never a wooden plank)
   const paint = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { size: { value: new T.Vector2() }, seed: { value: 0 } }, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: `varying vec2 u; uniform vec2 size; uniform float seed; ${NOISE}
     void main(){ vec2 p=vec2(u.x,1.-u.y)*size, q=p+vec2(seed*137.,seed*61.); float bend=(vn(vec2(q.x*.0032,3.))-.5)*5.;
       q.y+=bend; float f1=vn(vec2(q.x*.0045,q.y*.9)), f2=vn(vec2(q.x*.012,q.y*2.6)), f3=vn(vec2(q.x*.0035,q.y*.055)), rib=.5+.5*cos((q.y+vn(vec2(q.x*.003,q.y*.12))*3.)*.86), vein=pow(rib,6.)*(.35+.65*vn(vec2(q.x*.005,q.y*.14+9.))), fleck=smoothstep(.83,.96,vn(vec2(q.x*.045,q.y*1.2+40.)));
-      float body=f1*.42+f2*.28+f3*.3, stain=vn(q*vec2(.0052,.021)+7.)*.6+vn(q*vec2(.017,.05))*.4;
-      vec3 c=mix(vec3(.385,.262,.128),vec3(.565,.42,.225),smoothstep(.2,.8,body)); c=mix(c,vec3(.62,.50,.30),smoothstep(.5,.9,f3)*.4); c*=1.-.2*vein; c=mix(c,vec3(.235,.135,.055),smoothstep(.54,.86,stain)*.55); c*=1.-.3*fleck;
-      float e=min(min(p.y,size.y-p.y),min(p.x,size.x-p.x)*.55), rag=e+(vn(q*vec2(.03,.1))-.5)*16.; c=mix(c,vec3(.115,.052,.018),smoothstep(24.,0.,rag)*.86); c=mix(c,c*vec3(.72,.6,.5),smoothstep(70.,8.,rag)*.55);
+      float body=f1*.12+f2*.1+f3*.78, stain=vn(q*vec2(.0052,.021)+7.)*.6+vn(q*vec2(.017,.05))*.4;
+      vec3 c=mix(vec3(.47,.315,.11),vec3(.62,.445,.175),smoothstep(.15,.85,body)); c=mix(c,vec3(.68,.53,.25),smoothstep(.55,.9,f3)*.3); c*=1.-.09*vein; c=mix(c,vec3(.235,.135,.055),smoothstep(.54,.86,stain)*.55); c*=1.-.3*fleck;
+      float e=min(min(p.y,size.y-p.y),min(p.x,size.x-p.x)*.55), rag=e+(vn(q*vec2(.03,.1))-.5)*16.; c=mix(c,vec3(.16,.075,.025),smoothstep(22.,0.,rag)*.7); c=mix(c,c*vec3(.78,.66,.54),smoothstep(60.,8.,rag)*.4);
       float row=abs(fract((p.y-size.y*.5)/19.)-.5)*19., rule=smoothstep(1.1,.2,row)*smoothstep(34.,60.,p.x)*smoothstep(34.,60.,size.x-p.x)*smoothstep(12.,24.,min(p.y,size.y-p.y))*step(.32,vn(vec2(q.x*.02,floor(p.y/19.)*3.))); c*=1.-.13*rule;
       vec2 h1=p-vec2(${HOLE}.,size.y*.5), h2=p-vec2(size.x-${HOLE}.,size.y*.5); float ring=min(length(h1),length(h2)); c*=mix(.35,1.,smoothstep(5.,17.,ring+vn(q*.2)*5.));
-      gl_FragColor=vec4(sqrt(c),clamp(.5+(f2-.5)*.5+(f1-.5)*.35-vein*.3-rule*.3-fleck*.1,0.,1.)); }` });
+      gl_FragColor=vec4(sqrt(c),clamp(.5+(f2-.5)*.14+(f1-.5)*.1-vein*.22-rule*.25-fleck*.1,0.,1.)); }` });
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), card = new T.Mesh(new T.PlaneGeometry(2, 2), paint), desk = new T.Scene(); card.frustumCulled = false; desk.add(card);
 
   const BEND = `uniform vec2 size,at; uniform float open,core,seed,t,calm;
