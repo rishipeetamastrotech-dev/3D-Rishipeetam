@@ -31,15 +31,19 @@ Prices are in Indian rupees, as shown on rishipeetam.com when this file was writ
 - The "WhatsApp Us" and "Call" buttons are shown right beside this assistant, under the question box, and on the service pages.
 - Pujas are booked on https://rishipeetam.com/pujas ("BOOK PUJA"). Daily puja items are bought on https://rishipeetam.com/products ("Add to Cart"). The PDFs are downloaded in the Rishipeetam app (https://rishipeetam.com/pdfs, "Download in App").
 
+## Rishipeetam's three main services
+
+Rishipeetam's main services are Tantra, Astrology and Pooja. Each has its own page on rishipeetam.in:
+- Tantra: #/tantra. TANTRIC SERVICES: the Consultation Services (#/tantra/consultation-services) and Tantra Sadhana (#/tantra/tantra-sadhana). Booking: https://rishipeetam.com/tantric-services ("CONSULT GURU").
+- Astrology: #/astrology. Vedic Astrology(Jyotisha), and what a Rishipeetam consultation covers (#/astrology/consultation). Booking: https://rishipeetam.com/tantric-services ("Book a Consultation").
+- Pooja: #/pooja. Home Puja (#/pooja/home-puja), Temple Puja (#/pooja/temple-puja), Daily Puja Items (#/pooja/daily-puja-items) and the PDFs (#/pooja/pdfs). Booking: https://rishipeetam.com/pujas ("BOOK PUJA").
+
 ## Pages of rishipeetam.in (from the "Our Services" menu)
 
-- Pujas: #/pujas
-- Tantric Services: #/tantric-services
-- Daily Puja Items: #/products
-- PDFs: #/pdfs
-- Our Services (all seven services): #/services
-- Tantra Sadhana: #/services/tantra-sadhana-rituals
-- Vedic Astrology(Jyotisha): #/services/vedic-astrology-jyotisha
+- Tantra: #/tantra
+- Astrology: #/astrology
+- Pooja: #/pooja
+- Our Services (all services): #/services
 - Vastu Shastra: #/services/vastu-shastra-consultation
 - Yoga & Meditation: #/services/yoga-meditation
 - Kundalini Awakening: #/services/kundalini-awakening
@@ -52,7 +56,7 @@ Prices are in Indian rupees, as shown on rishipeetam.com when this file was writ
 - Poojas: Authentic pooja services from Rishipeetam, performed with devotion, tradition, and care.
 - Sacred Essentials: Thoughtfully selected devotional products from Rishipeetam for peaceful daily worship.
 
-## Pujas (page #/pujas; booking: https://rishipeetam.com/pujas)
+## Pujas (page #/pooja; booking: https://rishipeetam.com/pujas)
 
 Authentic pooja services from Rishipeetam, performed with devotion, tradition, and care.
 
@@ -66,7 +70,7 @@ Home Puja: Pujas performed at your home by experienced pandits.
 Temple Puja: Pujas performed at the temple on your behalf.
 - Temple Archana Puja: ₹501
 
-## Tantric Services (page #/tantric-services; booking: https://rishipeetam.com/tantric-services)
+## Tantric Services (page #/tantra; booking: https://rishipeetam.com/tantric-services)
 
 Consultation Services: Personal guidance from an experienced guru for protection, remedies, yantra and sadhana.
 
@@ -86,7 +90,7 @@ Consultation Services: Personal guidance from an experienced guru for protection
 
 The button on each is "CONSULT GURU". BEGIN YOUR TANTRA SADHANA & RITUALS JOURNEY WITH RISHIPEETAM: book a personal consultation with Rishipeetam.
 
-## Daily Puja Items (page #/products; shop: https://rishipeetam.com/products)
+## Daily Puja Items (page #/pooja/daily-puja-items; shop: https://rishipeetam.com/products)
 
 Thoughtfully selected devotional products from Rishipeetam for peaceful daily worship.
 - Copper Kalash: ₹799
@@ -98,7 +102,7 @@ Thoughtfully selected devotional products from Rishipeetam for peaceful daily wo
 - Cotton Wick Rounded (100pcs): price not given here (see the shop)
 - Rose Water For Puja (200ml): price not given here (see the shop)
 
-## PDFs (page #/pdfs; downloaded in the Rishipeetam app)
+## PDFs (page #/pooja/pdfs; downloaded in the Rishipeetam app)
 
 - Daily Puja Guide: A simple guide for home worship, daily sankalpa, and devotional discipline.
 - Mantra Collection: Selected mantras for peace, clarity, protection, and regular spiritual practice.
@@ -110,15 +114,15 @@ No price is given for the PDFs here.
 
 Every Rishipeetam service grows from the same Tantric root. A personal consultation for any of them is booked at https://rishipeetam.com/tantric-services. No separate prices for these seven services are given here.
 
-1. Tantra Sadhana: The sacred science of Shakti, mantra, yantra and inner transformation, walked step by step under authentic guidance.
-2. Vedic Astrology(Jyotisha) (also called "Vedic astrology consultation"): The eye of the Vedas: a time-tested science of cycles that helps you understand your tendencies and choose your moments wisely.
+1. Tantra Sadhana (on the Tantra page, #/tantra/tantra-sadhana): The sacred science of Shakti, mantra, yantra and inner transformation, walked step by step under authentic guidance.
+2. Vedic Astrology(Jyotisha) (also called "Vedic astrology consultation"; the Astrology page, #/astrology): The eye of the Vedas: a time-tested science of cycles that helps you understand your tendencies and choose your moments wisely.
 3. Vastu Shastra (also called "Vastu Shastra consultation"): Harmonise your home, workplace and land with the ancient science of space, direction and energy.
 4. Yoga & Meditation: Bring body, breath and mind into harmony through the classical eight-limbed path taught in its traditional depth.
 5. Kundalini Awakening: The rising of the dormant Shakti through the seven chakras, approached with preparation, patience and protection.
 6. Marma Therapy: Gentle Ayurvedic and yogic work on the body’s vital energy points to support balance, relaxation and recovery.
 7. Reiki Healing: A gentle, hands-on energy practice that invites deep relaxation, calm and a sense of inner renewal.
 
-### Vedic Astrology(Jyotisha)
+### Vedic Astrology(Jyotisha) (page #/astrology)
 
 At Rishipeetam, astrology is not isolated from spirituality. It is connected to Tantra, mantra and sadhana, because a good chart reading should not leave you anxious. It should leave you oriented, calm and equipped with practical, ethical next steps.
 
