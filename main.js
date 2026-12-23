@@ -24,6 +24,10 @@
   const INTRO = matchMedia("(max-width:760px)").matches ? 10.5 : 12, smooth = (v) => (v = Math.min(1, Math.max(0, v)), v * v * (3 - 2 * v));
   let cave = null, shade = null, leaves = null, sound = null, soundOn = false, queued = false, moved = 0, skip = false, unveiled = false;
   // The services may show once the palm-leaf bundle has fully opened, or at once where there is no walk: the page gets the class "opened" and the event "rishipeetam:open"
+  // A page of the site opened over the walk (services.js sends "rishipeetam:pause" when one opens and "rishipeetam:resume" when it closes): meanwhile the cave draws nothing and the page holds no scrolling
+  let paused = false;
+  document.addEventListener("rishipeetam:pause", () => { paused = true; });
+  document.addEventListener("rishipeetam:resume", () => { if (!paused) return; paused = false; lastT = 0; ask(); });
   const reveal = () => { if (unveiled) return; unveiled = true; root.classList.add("opened"); document.dispatchEvent(new CustomEvent("rishipeetam:open")); };
 
   // Where there can be no walk, the cave's photograph fills one screen and the page goes straight on to the questions
@@ -42,6 +46,7 @@
   const rooms = () => parts.flatMap((e, i) => { const r = e.getBoundingClientRect(), top = !i && offer && offer.offsetHeight ? Math.min(r.top, offer.getBoundingClientRect().top) : r.top, h = r.bottom - top; return [unit(1 - top / innerHeight), unit(-top / Math.max(1, h - innerHeight))]; }).slice(0, 5);
   const draw = (t) => {
     queued = false;
+    if (paused) return;
     if (cave && cave.lost) endCave();
     if (!cave) return;
     const p = progress(), c = Math.min(1, p * 9), dt = Math.min(.1, (t - (lastT || t)) / 1000); lastT = t;
@@ -67,7 +72,7 @@
   };
   addEventListener("resize", resize);
   // While the forest walk plays, and for a few seconds while it loads, the page holds still: the visitor's scrolling waits until the camera has reached the falls. The link that skips to the questions still works
-  const holding = () => cave ? intro < 1 : loading && performance.now() < holdTill;
+  const holding = () => !paused && (cave ? intro < 1 : loading && performance.now() < holdTill);
   const hold = (e) => { if (holding() && e.cancelable) e.preventDefault(); };
   addEventListener("wheel", hold, { passive: false });
   addEventListener("touchmove", hold, { passive: false });
