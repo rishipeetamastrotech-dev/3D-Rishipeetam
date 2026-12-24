@@ -72,7 +72,8 @@ class Settings:
         self.origins = {o.strip().rstrip("/") for o in _str("RP_CHAT_ORIGINS", "https://rishipeetam.in,https://www.rishipeetam.in").split(",") if o.strip()}
         self.public_knowledge = Path(_str("RP_CHAT_PUBLIC_KNOWLEDGE", str(HERE.parent / "chat-knowledge.md")))
         self.private_dir = Path(_str("RP_CHAT_PRIVATE_DIR", "/etc/rishipeetam-chat/knowledge"))
-        self.model = _str("RP_CHAT_MODEL", "claude-opus-5-5")
+        # round 32, at the owner's request ("the cheapest"): Claude Haiku 5.5, the lowest-priced Claude model
+        self.model = _str("RP_CHAT_MODEL", "claude-haiku-5-5")
         self.effort = _str("RP_CHAT_EFFORT", "low")
         self.max_tokens = _int("RP_CHAT_MAX_TOKENS", 1500)          # thinking and answer together
         self.searches = _int("RP_CHAT_SEARCHES", 2)                 # web searches per answer; 0 turns web search off
@@ -110,6 +111,9 @@ class Settings:
 
 S = Settings()
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# Only these models take `fallbacks: "default"`, which passes a question their safety checks decline on to another model.
+# Claude Haiku 5.5 has no server-side fallback: a request to it must not carry `fallbacks` (a list of models is refused with a 400).
+FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1", "claude-sonnet-5-5"}
 
 
 # ---------------------------------------------------------------- the assistant's rules
@@ -858,9 +862,11 @@ class AskHandler(BaseHTTPRequestHandler):
             container = None
             final = None
             for turn in range(3):  # the first request, and at most two resumptions after pause_turn
-                kwargs = dict(model=S.model, max_tokens=S.max_tokens, betas=[FALLBACK_BETA], fallbacks="default",
+                kwargs = dict(model=S.model, max_tokens=S.max_tokens,
                               thinking={"type": "adaptive"}, output_config={"effort": S.effort},
                               system=system, messages=messages)
+                if S.model in FALLBACK_MODELS:
+                    kwargs.update(betas=[FALLBACK_BETA], fallbacks="default")
                 if tools:
                     kwargs["tools"] = tools
                 if container:

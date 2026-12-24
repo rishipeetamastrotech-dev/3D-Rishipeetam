@@ -158,7 +158,25 @@ What you never do
   welcome.append(starts);
   log.append(welcome);
   const offNote = h("p", { class: "rpc-off" }, "The assistant is not available here just now. For your question, please book a consultation or message us on WhatsApp.");
-  const newBtn = h("button", { class: "rpc-new", type: "button", hidden: true }, "New conversation");
+  // Round 32 (the owner: "The chat isn't enabled"): in the private preview only, the reason claude.ai gave, and Try again.
+  // A visitor on rishipeetam.in never sees this: there the page has no window.claude, so `preview` is false.
+  const WHY = {
+    null: "claude.ai did not give this page its access to Claude in this view. It may not be offered here (for example in an app, or on a link opened by someone who does not own it), it may be switched off for this account, or it failed to load.",
+    not_granted: "The request to let this page use Claude was declined, or closed before it was answered.",
+    sampling_disabled: "Using Claude from artifacts is switched off for this account or organization.",
+    capability_disabled: "Using Claude from artifacts is switched off for this account or organization.",
+    not_declared: "This page has not been given access to Claude.",
+    capability_removed: "This page's access to Claude was removed.",
+  };
+  let offWhy = "", lastQ = "", lastAsked = null;
+  const whyText = h("p", { class: "rpc-why-t" }), whyCode = h("p", { class: "rpc-why-c" });
+  const retryBtn = h("button", { class: "rpc-retry", type: "button" }, "Try again");
+  const whyBox = h("div", { class: "rpc-why", hidden: true },
+    h("p", { class: "rpc-why-h" }, "Private preview: why the assistant is off"), whyText,
+    h("p", { class: "rpc-why-t" }, "Open the preview at claude.ai in a web browser, signed in to the account that owns this link, and choose Allow when Claude asks whether this page may use Claude. Then press Try again."),
+    whyCode, retryBtn);
+  // round 32: in the corner window it reads "+ New" (the rest of its name stays for screen readers), so the window's name is never cut
+  const newBtn = h("button", { class: "rpc-new", type: "button", hidden: true }, icon("M12 5v14M5 12h14", "rpc-i rpc-plus"), h("span", { class: "rpc-new-a" }, "New"), h("span", { class: "rpc-new-b" }, " conversation"));
   const closeBtn = h("button", { class: "rpc-x", type: "button", "aria-label": "Close the assistant" }, icon(I_X));
   const title = h("h3", { id: "rpc-title", class: "rpc-title", tabindex: "-1" }, "Rishipeetam’s assistant");
   const panel = h("section", { id: "rpc-panel", class: "rpc-panel", lang: "en-IN", "aria-labelledby": "rpc-title", hidden: true },
@@ -166,7 +184,7 @@ What you never do
       h("span", { class: "rpc-av", "aria-hidden": "true" }, icon(I_MARK, "rpc-i rpc-mark")),
       h("div", { class: "rpc-head-t" }, title, h("p", { class: "rpc-tag" }, h("span", { class: "rpc-ai" }, "AI"), "Answers from Rishipeetam’s pages, and the web")),
       h("div", { class: "rpc-tools" }, newBtn, closeBtn)),
-    log, say, offNote, form,
+    log, say, offNote, whyBox, form,
     h("ul", { class: "rpc-notes" },
       h("li", { id: "rpc-note-ai" }, "Answers are written automatically by an AI assistant and may contain mistakes."),
       h("li", { id: "rpc-note-priv" }, "Your question is sent to an AI service to be answered. Please do not share private details.")),
@@ -226,7 +244,7 @@ What you never do
     setTimeout(() => (panel.classList.contains("rpc-is-off") || coarse.matches ? title : input).focus({ preventScroll: true }), still.matches ? 0 : 120);
     if (mode === "none") setOff();
     else if (mode === "server") ready();
-    else if (mode === "preview") sampler().then((s) => { if (s === null && mode === "preview") setOff(); });
+    else if (mode === "preview") sampler().then((s) => { if (s === null && mode === "preview") { offWhy = "null"; setOff(); } });
   }
   function close(back) {
     panel.hidden = true; mark();
@@ -242,7 +260,26 @@ What you never do
     panel.classList.add("rpc-is-off");
     input.disabled = sendBtn.disabled = true;
     if (panel.contains(document.activeElement) && document.activeElement !== title) title.focus({ preventScroll: true });
+    if (preview) {
+      whyText.textContent = WHY[offWhy] || "claude.ai did not let this page use Claude here.";
+      whyCode.textContent = "Reason given by claude.ai: " + (offWhy || "none");
+      whyBox.hidden = false;
+      try { console.warn("Rishipeetam assistant: off in the preview, reason:", offWhy || "none"); } catch {}
+    }
   }
+  retryBtn.addEventListener("click", () => {
+    if (busy || !preview) return;
+    useP = null; offWhy = "";
+    whyBox.hidden = true;
+    panel.classList.remove("rpc-is-off");
+    mode = "preview";
+    input.disabled = sendBtn.disabled = false;
+    const q = lastQ;
+    lastQ = "";
+    if (lastAsked) { lastAsked.remove(); lastAsked = null; }
+    if (q) ask(q);
+    else sampler().then((s) => { if (s === null && mode === "preview") { offWhy = "null"; setOff(); } else if (!busy) input.focus({ preventScroll: true }); });
+  });
 
   // ---- Reaching an answer: the site's own server ----
   let probeP = null;
@@ -313,7 +350,7 @@ What you never do
   };
   async function viaPreview(msgs, onText, onStatus, signal) {
     const sample = await sampler();
-    if (sample === null) throw { code: "off" };
+    if (sample === null) throw { code: "off", why: "null" };
     if (!sample) throw { code: "unavailable" };
     let web = false;
     try { web = !!(await sample.limits()).webSearch; } catch {}
@@ -328,7 +365,7 @@ What you never do
       return { text: (res && typeof res.text === "string" && res.text) || "", sources: res && Array.isArray(res.sources) ? res.sources : [], truncated: !!(res && res.truncated) };
     } catch (e) {
       const code = e && e.code;
-      throw { code: PREVIEW_CODES[code] || "unavailable", retry: code === "rate_limited" ? 60 : 0 };
+      throw { code: PREVIEW_CODES[code] || "unavailable", retry: code === "rate_limited" ? 60 : 0, why: typeof code === "string" ? code : "" };
     }
   }
 
@@ -432,6 +469,7 @@ What you never do
         a.item.remove(); convo.pop(); announce("Stopped.");
       } else if (code === "off") {
         convo.pop(); a.item.remove(); /* the panel's own note says it, with the ways to ask in person */
+        offWhy = (e && e.why) || offWhy; lastQ = q; lastAsked = asked;
         setOff(); announce(offNote.textContent);
       } else {
         convo.pop();

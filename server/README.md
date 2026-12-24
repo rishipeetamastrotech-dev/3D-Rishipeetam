@@ -26,13 +26,13 @@ This guide is for the developer who looks after the VPS (Ubuntu 24.04). The rule
   - one answer may take at most 90 seconds.
 
   It accepts only requests from `https://rishipeetam.in` pages. The question text is not logged.
-- **Model and dependency.** It uses Claude Opus 5.5 (`claude-opus-5-5`) at low effort, with prompt caching on the knowledge, so repeated questions do not pay again for the knowledge. Its only dependency is Anthropic's official Python package, `anthropic`.
+- **Model and dependency.** Since round 32, at the owner's request, it uses Claude Haiku 5.5 (`claude-haiku-5-5`), the lowest-priced Claude model, at low effort, with prompt caching on the knowledge, so repeated questions do not pay again for the knowledge. A stronger model costs more: to use one, set `RP_CHAT_MODEL` in `/etc/rishipeetam-chat/env` (for example `claude-sonnet-5-5` or `claude-opus-5-5`) and restart the service. Its only dependency is Anthropic's official Python package, `anthropic`.
 
 ## 1. The API key (the owner and the developer, together)
 
-1. The owner opens an account at https://console.anthropic.com and adds billing (a card or prepaid credits).
-2. In the Console, set a **monthly spend limit**, for example $25 to $50 to begin with. Keep a separate workspace for the website if the account is used for anything else.
-3. The developer creates an API key named `rishipeetam-in-assistant`.
+1. The owner opens an account in the Claude Console, https://platform.claude.com, and adds billing (a card or prepaid credits). The Console is separate from a claude.ai plan, and API use is never charged to the plan. Max, Ultra and Team plans include monthly API credits, which the owner can link to this Console organization on claude.ai under Settings, Billing. Free, Pro and Enterprise plans don't include them.
+2. In the Console, set a **monthly spend limit**, for example $5 to $10 to begin with (see "What it costs" below). Keep a separate workspace for the website if the account is used for anything else.
+3. The developer creates an API key named `rishipeetam-in-assistant` at https://platform.claude.com/keys/api-keys.
 
 **The key never goes into chat, email, WhatsApp, the git repository or any file except the one below.** The developer types or pastes it directly into the server in step 3. If a key is ever shared by mistake, delete it in the Console and create a new one.
 
@@ -188,7 +188,7 @@ Then repeat the shop check from the setup guide (the four rishipeetam.com addres
 
 ## 6. Check that it answers
 
-One real question costs a few cents.
+One real question costs well under a US cent, or 1 to 2 cents if it searches the web.
 
 ```bash
 curl -sN https://rishipeetam.in/api/ask \
@@ -223,7 +223,7 @@ sudo install -m 640 -o root -g rishipeetam-chat "Puja guide.pdf" /etc/rishipeeta
 - They are read again within a minute of any change. No restart is needed. To remove a document, delete the file.
 - Hidden files are skipped. At most 400,000 characters of text and 15 MB of PDFs are used. Anything beyond that is left out, with a line in the log.
 - **Keep documents short, and prefer text to PDF.** Every document goes with every question, read from the cache. A PDF is sent as page images as well as its text, which costs much more than plain text.
-- As a guide, each 100 pages of PDF adds about 5 US cents to every question. It also adds about $1.25 each time the cache must be written again, which happens after 5 quiet minutes, so on a quiet site that is most questions. The same 100 pages as plain text cost a fraction of that.
+- As a guide, keep the PDFs to about 30 pages in all. Beyond that, a question's whole prompt grows past 100,000 tokens, and Claude Haiku 5.5 bills such prompts at its higher rate, five times the usual. 100 pages of PDF then add about 1 to 2 US cents to every question, and about 16 cents each time the cache must be written again, which happens after 5 quiet minutes, so on a quiet site that is most questions. The same 100 pages as plain text cost a fraction of that.
 - These files are never shown on the website. However, the assistant may quote from them in its answers, so put nothing there that must stay secret.
 - The public knowledge, `chat-knowledge.md` in the site root, is kept in git with the site. Edit it there.
 
@@ -264,17 +264,21 @@ sudo rm -r /opt/rishipeetam-chat
 
 `/etc/rishipeetam-chat` can be removed too. Delete the key in the Console. Before removing anything, read or copy the requests (section 9): `/var/lib/rishipeetam-chat` is removed only if you remove it.
 
-## What it costs (Claude Opus 5.5: $4 per million input tokens, $20 per million output, cached input $0.20)
+## What it costs (Claude Haiku 5.5: $0.10 per million input tokens, $0.50 per million output, cached input $0.01, for prompts up to 100,000 tokens)
 
 | Kind of question | Rough cost |
 |---|---|
-| A usual question, answered from the site's knowledge | 1 to 3 US cents |
-| A question that needs a web search ($10 per 1,000 searches, plus the pages read) | 4 to 10 cents |
-| The largest possible answer (long conversation, two searches, 1,500 tokens) | about 20 cents |
+| A usual question, answered from the site's knowledge | 0.05 to 0.3 US cents |
+| A question that needs a web search ($10 per 1,000 searches, plus the pages read) | 1 to 3 cents |
+| The largest possible answer (long conversation, two searches, 1,500 tokens) | about 3 cents |
 
-After 5 quiet minutes the knowledge is written to the cache again, which costs about 5 cents.
+Web searches are most of the cost. `RP_CHAT_SEARCHES=1` lets an answer search only once, and `0` turns web search off.
 
-The daily cap of 300 questions keeps a bad day below about $60 even in the worst case. A normal day costs far less. The Console's monthly spend limit is the final stop.
+After 5 quiet minutes the knowledge is written to the cache again, which costs about 0.1 cent.
+
+The daily cap of 300 questions keeps a bad day below about $10 even in the worst case. A normal day costs a few cents to a dollar. The Console's monthly spend limit is the final stop. These are estimates: the Console shows what was really spent.
+
+For comparison, Claude Opus 5.5 ($4 per million input tokens, $20 per million output) costs about 40 times as much per token: 1 to 3 cents for a usual question, and up to about $60 on the worst day.
 
 ## 9. Requests from the booking page and the cart
 

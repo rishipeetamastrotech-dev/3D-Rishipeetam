@@ -279,3 +279,29 @@
   .rpc-dock .rpc-user{max-width:88%}
 }
 @media (prefers-reduced-motion:reduce){.rpc-fab-on.rpc-tuck .rpc-fab:not([aria-expanded=true]),.rpc-fab-on.onward-on .rpc-fab:not([aria-expanded=true]){transform:none;transition:none}}
+/* Round 32: in the private preview only, the reason the assistant is off, and Try again (never shown on rishipeetam.in) */
+.rpc-why{display:none;margin:.75rem 0 0;padding:.85rem 1rem;font-size:.92rem;line-height:1.55;color:var(--rpc-soft);border:1px dashed var(--rpc-line);border-radius:4px}
+.rpc-is-off .rpc-why:not([hidden]){display:block}
+.rpc-why p{margin:0 0 .55rem}
+.rpc-why-h{font-weight:600;color:var(--rpc-text)}
+.rpc-why-c{font-family:ui-monospace,Consolas,monospace;font-size:.85rem;color:var(--rpc-dim);overflow-wrap:anywhere}
+.rpc-retry{min-height:44px;padding:.5rem 1.2rem;font:600 .95rem/1.2 var(--rpc-body);color:var(--rpc-gold);background:transparent;border:1px solid var(--rpc-gold);border-radius:4px;cursor:pointer}
+.rpc-retry:hover{color:var(--rpc-text)}
+.rpc-retry:focus-visible{outline:2px solid var(--rpc-gold);outline-offset:2px}
+.rpc-dock .rpc-why{flex:none;margin:0 .95rem 1rem;border-radius:12px}
+/* round 32: the off window stops below the top of the screen and scrolls, its head kept in sight */
+.rpc-dock .rpc-panel.rpc-is-off{max-height:min(43rem,calc(100vh - var(--rpc-b) - 6.5rem));max-height:min(43rem,calc(100dvh - var(--rpc-b) - 6.5rem));overflow-y:auto;overscroll-behavior:contain}
+.rpc-dock .rpc-panel.rpc-is-off .rpc-head{position:sticky;top:0;z-index:1}
+@media (max-width:760px){.rpc-dock .rpc-panel.rpc-is-off{max-height:calc(100vh - 1.5rem);max-height:calc(100dvh - 1.5rem)}}
+/* round 32: "+ New" in the corner window; the window's name wraps rather than being cut */
+.rpc-new .rpc-plus{display:none}
+.rpc-dock .rpc-new{display:inline-flex;align-items:center;gap:.25rem}
+.rpc-dock .rpc-new[hidden]{display:none}
+.rpc-dock .rpc-new .rpc-plus{display:inline-block;width:15px;height:15px}
+.rpc-dock .rpc-new-b{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.rpc-dock .rpc-title{white-space:normal;overflow:visible;text-overflow:clip}
+/* round 32: when the window is off and scrolls, the question keeps its height and the consultation buttons stay in sight */
+.rpc-dock .rpc-panel.rpc-is-off .rpc-log{flex:none;overflow:visible}
+.rpc-dock .rpc-panel.rpc-is-off .rpc-consult{position:sticky;bottom:0;z-index:1;background:#03022b}
+/* round 32: in the preview, the reason box takes the place of the visitors' note, so Try again is in sight */
+.rpc-is-off .rpc-off:has(+ .rpc-why:not([hidden])){display:none}
