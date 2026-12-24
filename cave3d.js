@@ -53,44 +53,54 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const ridge = (x, y, z) => 1 - Math.abs(noise(x, y, z)) * 2;
 
   // ---- The shape of the cave. Depth d = metres in from the mouth. ----
-  const END = 94, LAMP_D = 82, CY = 1.25, BENDS = 7, apex = (k) => 9 + 10 * k, outer = (k) => k % 2 ? -1 : 1; // seven bends, ten metres apart; at the outside of each a rishi sits
-  const keys = [[0, 4.3, 4.1], [2, 3.6, 3.7], [5, 2.9, 3.2], ...Array.from({ length: BENDS }, (_, k) => [[apex(k), 3.35, 3.3 + (k % 3) * .25], [apex(k) + 5, [2.75, 3.3, 2.7, 3.1, 3.3, 2.7, 2.9][k], [2.9, 3.6, 2.8, 3.1, 4, 2.8, 3.1][k]]]).flat(), [LAMP_D - 6.5, 2.4, 3.2], [LAMP_D - 4.5, 3.1, 3.4], [LAMP_D - .5, 7.6, 7], [LAMP_D + 5, 7.4, 6.6], [LAMP_D + 10, 4, 4], [END, 0, 0]];
+  const IN = 6, PASS = 5, DX = 2, FRESH = 157; // IN: metres of bare passage between the mouth and the first rishi (from PASS metres in). Beyond it all lies as it did, IN metres deeper and DX to the side. FRESH: where in the noise the passage finds rock of its own
+  const END = 94 + IN, LAMP_D = 82 + IN, CY = 1.25, BENDS = 7, apex = (k) => 9 + IN + 10 * k, outer = (k) => k % 2 ? -1 : 1; // seven bends, ten metres apart; at the outside of each a rishi sits
+  const keys = [[0, 4.3, 4.1], [2, 3.6, 3.7], [PASS, 2.9, 3.2], [PASS + IN, 2.9, 3.2], ...Array.from({ length: BENDS }, (_, k) => [[apex(k), 3.35, 3.3 + (k % 3) * .25], [apex(k) + 5, [2.75, 3.3, 2.7, 3.1, 3.3, 2.7, 2.9][k], [2.9, 3.6, 2.8, 3.1, 4, 2.8, 3.1][k]]]).flat(), [LAMP_D - 6.5, 2.4, 3.2], [LAMP_D - 4.5, 3.1, 3.4], [LAMP_D - .5, 7.6, 7], [LAMP_D + 5, 7.4, 6.6], [LAMP_D + 10, 4, 4], [END, 0, 0]];
   const size = (d) => { let i = 0; while (i < keys.length - 2 && d > keys[i + 1][0]) i++; const a = keys[i], b = keys[i + 1], t = smooth((d - a[0]) / (b[0] - a[0])); return [mix(a[1], b[1], t), mix(a[2], b[2], t)]; };
   // Past the last rishi the way turns hard to the left round a shoulder of rock, so that the Siddha's cavern opens only round that corner. TURN: where the turn begins and ends, and from where to where it crosses
   const weave = (d) => 2.55 * Math.sin((d - 4) * Math.PI / 10) * smooth((d - .5) / 7) * (1 - smooth((d - 68.5) / 7.5)), TURN = [69.6, 75.4, 2.62, -5];
-  const bend = (d) => d <= 69 ? weave(d) : mix(weave(d), mix(TURN[2], TURN[3], smooth((d - TURN[0]) / (TURN[1] - TURN[0]))), smooth((d - 69) / 1.5));
+  const bend0 = (d) => d <= 69 ? weave(d) : mix(weave(d), mix(TURN[2], TURN[3], smooth((d - TURN[0]) / (TURN[1] - TURN[0]))), smooth((d - 69) / 1.5)); // the way as it ran before the passage
+  const S0 = (bend0(PASS + .001) - bend0(PASS - .001)) / .002, bend = (d) => { if (d <= PASS) return bend0(d); if (d >= PASS + IN) return bend0(d - IN) + DX; const t = (d - PASS) / IN; return bend0(PASS) + DX * t * t * (3 - 2 * t) + S0 * IN * t * (t - 1) * (2 * t - 1); }; // through the passage the way runs on as it set out, and comes round without a kink to where the bends begin
+  const deeper = (d) => d > PASS ? d + IN : d, asBefore = (d, f) => d <= PASS ? f(d) : d >= PASS + IN ? f(d - IN) : mix(f(d), f(d - IN), smooth((d - PASS) / IN)); // deeper: where a place of the cave as it was lies now. asBefore: whatever changes with depth changes as it did before the passage
+  const lengthen = (list, step, s = 1) => { const m = Math.round(IN / step), out = []; list.forEach((e, i) => { const d = e * s; if (d > PASS && !(list[i - 1] * s > PASS)) for (let j = 0; j < m; j++) out.push((d + j * IN / m) * s); out.push(deeper(d) * s); }); return out; }; // rows of a mesh where they lay, with the passage's own between (s = -1: a list of z, not of depths)
   const alcove = (d, side) => { let n = 0; for (let k = 0; k < BENDS; k++) if (outer(k) === side) n = Math.max(n, smooth((3 - Math.abs(d - apex(k))) / 1.5)); return n; };
   // Where the seven are carved: flat faces of the wall itself, each turned towards whoever is coming
   const SC = 1.2, seats7 = Array.from({ length: BENDS }, (_, k) => { const d = apex(k), side = outer(k), x = bend(d) + side * (size(d)[0] + .6), z = -d, ex = bend(d - 2.9) + side * .5, ez = -(d - 2.9), ry = Math.atan2(ex - x, ez - z); return { k, d, side, x, z, ry, cx: Math.cos(ry), sx: Math.sin(ry) }; });
+  // The grain of the rock: before the passage as it always was; in it, rock of its own from far off in the noise (FRESH); beyond it as it was, moved with the cave. Where two meet, over a third of the passage, they are blended
+  const grainOf = (d, x, z, f) => {
+    const at = (k) => k ? k > 1 ? f(x - DX, z + IN) : f(x, z + FRESH) : f(x, z); if (d <= PASS) return at(0); if (d >= PASS + IN) return at(2);
+    const L = IN / 3, s = d - PASS, [p, q, w] = s < IN / 2 ? [0, 1, smooth(s / L)] : [1, 2, smooth((s - IN + L) / L)]; if (w <= 0) return at(p); if (w >= 1) return at(q);
+    const a = at(p), b = at(q), n = Math.hypot(1 - w, w); return a.map((v, i) => (v * (1 - w) + b[i] * w) / n);
+  };
   // u < 0 is the cliff outside (0 = mouth, -1 = far edge); u >= 0 is depth in metres.
   const wall = (u, a) => {
-    let rx, ry, z, x0 = 0, amp = 1;
+    let rx, ry, z, x0 = 0, amp = 1; const v = u > PASS ? Math.max(PASS, u - IN) : u; // v: where this rock lay before the passage
     if (u < 0) { const e = -u, r = Math.pow(9, e); rx = 4.3 * r; ry = 4.1 * r; z = 5.5 * Math.pow(e, 1.4); amp = 1 + e * 2.4; }
     else { [rx, ry] = size(u); z = -u; x0 = bend(u); if (u > LAMP_D - 9) amp = mix(1, 1.5, smooth((u - LAMP_D + 5) / 3)) * clamp((END - u) / 6); }
     const ca = Math.cos(a), sa = Math.sin(a), x = x0 + ca * rx, y = CY + sa * ry;
-    const big = noise(x * .33, y * .33, z * .33) * 1.5, mid = ridge(x * .85 + 9, y * .85, z * .85) * .42 - .2;
-    const crack = Math.pow(Math.max(0, ridge(x * .55, y * .9 + 4, z * .55)), 6) * .5;
-    const layer = Math.sin(y * 4.3 + noise(x * .5, y * .5, z * .5) * 5) * .07, fine = noise(x * 2.9, y * 2.9, z * 2.9) * .17;
+    const [big, mid, crack, layer, fine] = grainOf(u, x, z, (x, z) => [noise(x * .33, y * .33, z * .33) * 1.5, ridge(x * .85 + 9, y * .85, z * .85) * .42 - .2,
+      Math.pow(Math.max(0, ridge(x * .55, y * .9 + 4, z * .55)), 6) * .5,
+      Math.sin(y * 4.3 + noise(x * .5, y * .5, z * .5) * 5) * .07, noise(x * 2.9, y * 2.9, z * 2.9) * .17]);
     let k = Math.max((big - mid + layer + fine + crack) * amp, -.24 * Math.min(rx, ry));
-    if (u > 5 && u < 74) { const side = ca > 0 ? 1 : -1, e = Math.round((u - 9) / 10); if (outer(e) === side) k = mix(k, Math.max(k, .35 + fine * 1.4 + layer * 1.5 + mid * .5), smooth((4.1 - Math.abs(u - apex(e) + .4)) / 1.1) * smooth((Math.abs(ca) - .12) / .3)); // no overhang comes between the visitor and the carving
+    if (v > 5 && v < 74) { const side = ca > 0 ? 1 : -1, e = Math.round((v - 9) / 10); if (outer(e) === side) k = mix(k, Math.max(k, .35 + fine * 1.4 + layer * 1.5 + mid * .5), smooth((4.1 - Math.abs(u - apex(e) + .4)) / 1.1) * smooth((Math.abs(ca) - .12) / .3)); // no overhang comes between the visitor and the carving
       const n = alcove(u, side) * smooth((.95 - Math.abs(Math.atan2(sa, Math.abs(ca)) - .12)) / .7); k = mix(k, 1.05 + fine + layer - crack * .4, n); }
-    { const out = ca > .2 && u > 72.9 && u < 78, inn = ca < -.2 && u > 68.6 && u < 72.4; if (out || inn) { const w = out ? smooth((u - 72.9) / 1.1) * smooth((78 - u) / 1.1) * smooth((ca - .2) / .4) : smooth((u - 68.6) / 1.1) * smooth((72.4 - u) / 1.1) * smooth((-ca - .2) / .4); k = mix(k, (k > .1 ? .1 + (k - .1) * .15 : k) - (out ? .35 : .5), w); } } // both sides of the last turn are whole rock, the shoulder within it fuller: no line from anywhere before it reaches the Siddha
-    let X = x + ca * k, Z = z - (u < 0 ? k * .7 : 0); const Y = y + sa * k, o = seats7[Math.round((u - 9) / 10)];
-    if (o && u > 5 && (ca > 0) === (o.side > 0)) {
-      const dx = X - o.x, dz = Z - o.z, lx = Math.abs(dx * o.cx - dz * o.sx), lz = dx * o.sx + dz * o.cx, jag = noise(X * .9 + 3, Y * 1.15, Z * .9) * .5 + noise(X * 2.3, Y * 2.7, Z * 2.3) * .16, rim = Math.max(smooth((lx - 1.08 + jag * .5) / .4), smooth((Y - 2.95 + jag * .5) / .5));
+    { const out = ca > .2 && v > 72.9 && v < 78, inn = ca < -.2 && v > 68.6 && v < 72.4; if (out || inn) { const w = out ? smooth((v - 72.9) / 1.1) * smooth((78 - v) / 1.1) * smooth((ca - .2) / .4) : smooth((v - 68.6) / 1.1) * smooth((72.4 - v) / 1.1) * smooth((-ca - .2) / .4); k = mix(k, (k > .1 ? .1 + (k - .1) * .15 : k) - (out ? .35 : .5), w); } } // both sides of the last turn are whole rock, the shoulder within it fuller: no line from anywhere before it reaches the Siddha
+    let X = x + ca * k, Z = z - (u < 0 ? k * .7 : 0); const Y = y + sa * k, o = seats7[Math.round((v - 9) / 10)];
+    if (o && v > 5 && (ca > 0) === (o.side > 0)) {
+      const dx = X - o.x, dz = Z - o.z, lx = Math.abs(dx * o.cx - dz * o.sx), lz = dx * o.sx + dz * o.cx, jag = noise((X - DX) * .9 + 3, Y * 1.15, (Z + IN) * .9) * .5 + noise((X - DX) * 2.3, Y * 2.7, (Z + IN) * 2.3) * .16, rim = Math.max(smooth((lx - 1.08 + jag * .5) / .4), smooth((Y - 2.95 + jag * .5) / .5));
       const t = (mix(-.5, -.02, rim) + fine * .9 + layer * .8 - lz) * smooth((2.35 - lx + jag * 1.1 + .6 * smooth((lz - .3) / .5)) / .75) * smooth((4.7 - Y) / .8) * smooth((2.9 - lz) / .8); X += o.sx * t; Z += o.cx * t;
     }
     return { x: X, y: Y, z: Z, ao: clamp(1 - (crack * 1.5 + Math.max(0, fine) * 2.2 + Math.max(0, -mid) * 1.2)) };
   };
   const lampsOf = (o) => [[-o.side * 1.42, 2.3, 1.12], [o.side * .95, 2.25, 1.95]].map(([a, y, b]) => [o.x + o.cx * a + o.sx * b, o.y0 + y, o.z - o.sx * a + o.cx * b]);
-  const FALLS = [[24, 2.35, .35], [54, .75, -.45]].map(([d, a, o]) => { const w = wall(d, a); return { x: w.x + o, y: w.y, z: w.z }; });
+  const FALLS = [[24 + IN, 2.35, .35], [54 + IN, .75, -.45]].map(([d, a, o]) => { const w = wall(d, a); return { x: w.x + o, y: w.y, z: w.z }; });
   // Behind the place where the visitor begins to scroll, the stream turns aside and runs off through the woods: [how far to the left it has gone, how much narrower its bed is measured straight across]
   const brook = (z) => { const u = Math.max(0, z - 11.5), m = Math.min(1.14, .38 * u); return [u < 3 ? .19 * u * u : 1.71 + 1.14 * (u - 3), 1 / Math.sqrt(1 + m * m)]; };
   const ground = (x, z) => {
     const d = -z, c = d > 0 ? bend(d) : 0, off = x - c, [aside, slant] = brook(z), bed = (off + 1.3 + aside) * slant, stream = Math.exp(-Math.pow(bed / 1.02, 2)) * (d > LAMP_D - 9 ? .4 : 1) * smooth((28 - z) / 3);
     const pool = Math.exp(-Math.pow((z - 1.8) / 2.1, 2) - Math.pow(x / 5, 2)) * .5;
     const tarn = Math.exp(-(Math.pow((x - bend(LAMP_D) + 3.6) / 2, 2) + Math.pow((z + LAMP_D + .5) / 3, 2))) * .7;
-    return .14 + noise(x * .6, 3, z * .6) * .2 + noise(x * 1.9, 8, z * 1.9) * .1 + noise(x * 5, 1, z * 5) * .03 + Math.min(1.6, off * off * .018) * (z > 11.5 ? 1 - Math.exp(-Math.pow(bed / 2.7, 2)) * smooth((z - 11.5) / 3) * smooth((30 - z) / 5) : 1) - stream * .46 - pool - tarn - FALLS.reduce((k, f) => k + Math.exp(-(Math.pow(x - f.x, 2) + Math.pow(z - f.z, 2)) / .8) * .45, 0);
+    return .14 + grainOf(d, x, z, (x, z) => [noise(x * .6, 3, z * .6) * .2 + noise(x * 1.9, 8, z * 1.9) * .1 + noise(x * 5, 1, z * 5) * .03])[0] + Math.min(1.6, off * off * .018) * (z > 11.5 ? 1 - Math.exp(-Math.pow(bed / 2.7, 2)) * smooth((z - 11.5) / 3) * smooth((30 - z) / 5) : 1) - stream * .46 - pool - tarn - FALLS.reduce((k, f) => k + Math.exp(-(Math.pow(x - f.x, 2) + Math.pow(z - f.z, 2)) / .8) * .45, 0);
   };
 
   // ---- Real rock on every surface: photographs projected from three sides, so nothing stretches ----
@@ -117,9 +127,9 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const N2 = "float h21(vec2 p){p=mod(p,289.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}";
   // The Siddha's own light, from three places along his body (xyz, and its strength in w): on every stone that can see him, and in the air round him, where it drifts like thin smoke. A fourth, at the mouth of his cavern, is that light spilling out round the last turn onto the walls and floor that face it, so that something bright is felt ahead before he can be seen; the air of the turn stays dark
   const soul = { value: [0, 1, 2, 3].map(() => new T.Vector4(0, -99, 0, 0)) }, SOUL = `uniform vec4 soul[4];
-    vec3 soulOn(vec3 p,vec3 n){ float s=0.; if(soul[1].w<=0.||p.z>-66.) return vec3(0.); float inr=smoothstep(72.5,75.5,-p.z); for(int i=0;i<3;i++){ vec3 d=soul[i].xyz-p; float l2=dot(d,d); s+=soul[i].w*clamp(dot(n,d)*inversesqrt(l2)*.7+.3,0.,1.)/(.8+.5*l2)*smoothstep(170.,60.,l2); } s*=inr;
+    vec3 soulOn(vec3 p,vec3 n){ float s=0.; if(soul[1].w<=0.||p.z>${(-66 - IN).toFixed(1)}) return vec3(0.); float inr=smoothstep(${(72.5 + IN).toFixed(1)},${(75.5 + IN).toFixed(1)},-p.z); for(int i=0;i<3;i++){ vec3 d=soul[i].xyz-p; float l2=dot(d,d); s+=soul[i].w*clamp(dot(n,d)*inversesqrt(l2)*.7+.3,0.,1.)/(.8+.5*l2)*smoothstep(170.,60.,l2); } s*=inr;
       vec3 e=soul[3].xyz-p; float m2=dot(e,e); s+=soul[3].w*max(dot(n,e),0.)*inversesqrt(m2)/(1.+.1*m2)*smoothstep(100.,16.,m2)*(1.-inr); return vec3(.9,.95,1.)*s/(1.+.25*s); }
-    vec3 soulAir(vec3 p,float T){ vec3 o=cameraPosition, v=p-o; float L=length(v), a=0., b=L, g=0.; if(soul[1].w<=0.) return vec3(0.); v/=L; if(abs(v.z)>1e-5){ float tz=(-73.-o.z)/v.z; if(v.z<0.) a=max(a,tz); else b=min(b,tz); } else if(o.z>-73.) b=-1.;
+    vec3 soulAir(vec3 p,float T){ vec3 o=cameraPosition, v=p-o; float L=length(v), a=0., b=L, g=0.; if(soul[1].w<=0.) return vec3(0.); v/=L; if(abs(v.z)>1e-5){ float tz=(${(-73 - IN).toFixed(1)}-o.z)/v.z; if(v.z<0.) a=max(a,tz); else b=min(b,tz); } else if(o.z>${(-73 - IN).toFixed(1)}) b=-1.;
       if(b>a) for(int i=0;i<3;i++){ vec3 q=soul[i].xyz-o; float t0=dot(q,v), d=sqrt(max(dot(q,q)-t0*t0,0.)+.1); vec3 c=o+v*clamp(t0,a,b); float w=.5+vn(c.xy*1.7+vec2(c.z*.6,-T*.11))*.8+vn(c.xy*4.1-vec2(c.z,T*.23))*.25; g+=soul[i].w*(atan((b-t0)/d)-atan((a-t0)/d))/d*exp(-d*.6)*w; } return vec3(.86,.91,1.)*(g>0.?min(g,4e3):0.); }`;
   const crags = { value: null };
   const rock = ({ c = wc, n = wn, scale = .42, tint = 0xffffff, moss = 0, wet = .5, bump = 1.25, ao = false, run = null, calm = 0, carve = null, algae = 1, own = .45, broken = 1, soil = 0, ...rest }) => { // own: how much of the photograph's own colour daylight leaves
@@ -318,14 +328,14 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   // ---- Cliff and tunnel as one skin of rock ----
   const STONE = { scale: .36, tint: 0xd6cdc2, moss: .95, wet: .75 }, us = [], EDGE = small ? 34 : 60;
   for (let i = EDGE; i > 0; i--) us.push(-i / EDGE);
-  for (let d = 0; d <= END; d += small ? .3 : .19) us.push(d);
+  { const old = []; for (let d = 0; d <= END - IN; d += small ? .3 : .19) old.push(d); us.push(...lengthen(old, small ? .3 : .19)); }
   if (us[us.length - 1] < END) us.push(END); // the far end closes to a point: no opening onto nothing behind the Siddha's cavern
   const skin = add(grid(us, small ? 104 : 176, (u, t) => wall(u, t * Math.PI * 2 - Math.PI / 2), true), rock({ ...STONE, ao: true, side: T.DoubleSide }), true);
   await pause();
 
   // ---- Ground ----
-  const zs = []; for (let z = FOREST ? 20 : small ? 62 : 80; z > -END; z -= z > 26 ? (small ? .9 : .6) : small ? .34 : .2) zs.push(z);
-  add(grid(zs, small ? 70 : 130, (z, t) => {
+  const zs = []; for (let z = FOREST ? 20 : small ? 62 : 80; z > -END + IN; z -= z > 26 ? (small ? .9 : .6) : small ? .34 : .2) zs.push(z);
+  add(grid(lengthen(zs, small ? .34 : .2, -1), small ? 70 : 130, (z, t) => {
     const half = z > 0 ? 24 + Math.max(0, z - 20) * .3 : 10, x = (z < 0 ? bend(-z) : 0) + Math.sign(t - .5) * Math.pow(Math.abs(t * 2 - 1), 1.5) * half;
     return { x, y: ground(x, z) - (FOREST ? .4 * smooth((z - 15.3) / 2) : 0), z }; // from there on the forest has a floor of its own
   }), rock({ c: fc, n: fn, scale: .5, tint: 0xb4bdb8, moss: .9, wet: 1, bump: 1.1, own: .1, soil: 1, side: T.DoubleSide }));
@@ -369,17 +379,20 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   seats7.forEach((o) => { o.y0 = Math.max(ground(o.x + o.sx * .5, o.z + o.cx * .5), -.05) - .1; o.y = o.y0 + .95; });
   const boulderMat = rock({ scale: .62, tint: 0xcfc4b8, moss: 1, wet: .9 });
   const det = small ? 4 : 8, shapes = [lump(det, .55, .75, 0), lump(det, .7, .6, 20), lump(det, .5, 1, 40)], piles = [[], [], []], pebbles = [];
-  for (let i = 0; i < (small ? 130 : 230); i++) {
-    const out = i < 34, z = out ? rnd(.2, 10) : -rnd(1, LAMP_D + 7), c = out ? 0 : bend(-z), rx = out ? 7 : size(-z)[0], side = rnd() > .5 ? 1 : -1;
+  let seedKept = 0; const ownSeed = (s) => { if (s && !seedKept) { seedKept = seed; seed = s; } else if (!s && seedKept) { seed = seedKept; seedKept = 0; } }; // what the passage adds is drawn from numbers of its own, so that all else lies just where it lay
+  const N0 = small ? 130 : 230; for (let i = 0; i < N0 + Math.round(IN * (small ? 1.1 : 2.2)); i++) {
+    ownSeed(i >= N0 && 4057); const out = i < 34, z = out ? rnd(.2, 10) : i < N0 ? -deeper(rnd(1, LAMP_D - IN + 7)) : -rnd(PASS, PASS + IN), c = out ? 0 : bend(-z), rx = out ? 7 : size(-z)[0], side = rnd() > .5 ? 1 : -1;
     const off = out ? rnd(2.7, 10) : mix(1.5, rx * 1.05, Math.sqrt(rnd())), s = out ? rnd(.2, 1.15) * clamp(off / 5, .35, 1.2) : rnd(.1, .55) * clamp(off / 2.2, .4, 1.3);
     const x = c + side * off; if (z < -LAMP_D + 4.6 && Math.hypot(x - bend(LAMP_D), z + LAMP_D) < 4.4 || seats7.some((o) => Math.hypot(o.x + o.sx * .5 - x, o.z + o.cx * .5 - z) < 1.75 + s)) continue;
     piles[i % 3].push({ x, y: ground(x, z) + s * .12, z, s, ry: rnd(0, 6), rx: rnd(-.3, .3) });
   }
-  for (let i = 0; i < 230; i++) { const z = rnd(-LAMP_D + 5, 8), x = (z < 0 ? bend(-z) : 0) + rnd(-2.2, 2.2); pebbles.push({ x, y: ground(x, z), z, s: rnd(.02, .085), ry: rnd(0, 6) }); }
+  ownSeed(0);
+  for (let i = 0; i < 230 + Math.round(IN * 2.7); i++) { ownSeed(i >= 230 && 6113); const z = i < 230 ? -deeper(-rnd(-LAMP_D + IN + 5, 8)) : -rnd(PASS, PASS + IN), x = (z < 0 ? bend(-z) : 0) + rnd(-2.2, 2.2); pebbles.push({ x, y: ground(x, z), z, s: rnd(.02, .085), ry: rnd(0, 6) }); }
+  ownSeed(0);
   many(lump(2, .5, .7, 9), boulderMat, pebbles);
-  for (let i = 0, z = 4.6; z > -LAMP_D + 8; i++) { // stones standing in the stream, for the water to break on
+  for (const [i0, top, bottom, by] of [[0, 4.6, -LAMP_D + IN + 8, IN], [400, -PASS, -PASS - IN, 0]]) for (let i = i0, z0 = top; z0 > bottom; i++) { // stones standing in the stream, for the water to break on: those of the cave as it was, then the passage's own
     const h = (k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, q = .15 + .2 * h(1) * h(2) + .06 * h(3);
-    z -= .55 + h(4) * 1.5; const x = (z < 0 ? bend(-z) : 0) - 1.3 + (h(5) - .5) * 1.7; if (FALLS.some((f) => Math.hypot(f.x - x, f.z - z) < 1.1)) continue;
+    z0 -= .55 + h(4) * 1.5; const z = z0 < -PASS ? z0 - by : z0; if (!by && z < -PASS - IN + .4) break; const x = (z < 0 ? bend(-z) : 0) - 1.3 + (h(5) - .5) * 1.7; if (FALLS.some((f) => Math.hypot(f.x - x, f.z - z) < 1.1)) continue;
     piles[i % 3].push({ x, y: Math.max(ground(x, z) + q * .1, -q * .42), z, s: q, ry: h(6) * 6, rx: (h(7) - .5) * .5, wake: 1 });
   }
   shapes.forEach((g, i) => many(g, boulderMat, piles[i], true));
@@ -395,8 +408,8 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   };
   const spikes = [spike(1), spike(5), spike(11)], hang = [[], [], []], drips = [];
   const spikeMat = rock({ scale: .8, tint: 0xd9cbb8, wet: 1.3, moss: .5, bump: .7 });
-  for (let i = 0; i < (small ? 230 : 420); i++) {
-    const cavern = i % 4 === 0, d = cavern ? rnd(LAMP_D - 8, LAMP_D + 8) : rnd(.6, LAMP_D - 8), a = Math.PI / 2 + rnd(-.85, .85), w = wall(d, a), big = Math.pow(rnd(), 2.2);
+  const H0 = small ? 230 : 420; for (let i = 0; i < H0 + Math.round(IN * (small ? 2.3 : 4.3)); i++) {
+    ownSeed(i >= H0 && 7211); const cavern = i % 4 === 0 && i < H0, d = cavern ? rnd(LAMP_D - 8, LAMP_D + 8) : i < H0 ? deeper(rnd(.6, LAMP_D - IN - 8)) : rnd(PASS, PASS + IN), a = Math.PI / 2 + rnd(-.85, .85), w = wall(d, a), big = Math.pow(rnd(), 2.2);
     const clear = Math.abs(w.x - bend(d)) < 1.25 ? 2.75 : 1.5, len = Math.min(mix(.18, cavern ? 2.9 : 1.5, big), w.y - clear); if (len < .12 || seats7.some((o) => Math.hypot(o.x + o.sx * .5 - w.x, o.z + o.cx * .5 - w.z) < 2.3)) continue;
     hang[i % 3].push({ x: w.x, y: w.y + .12, z: w.z, sx: .55 + len * .62, sz: .55 + len * .62, sy: len + .12, ry: rnd(0, 6) });
     if (len > .5 && drips.length < 26) drips.push([w.x, w.y - len, w.z]);
@@ -404,6 +417,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
       const h = len * rnd(.35, .75); hang[(i + 1) % 3].push({ x: w.x, y: ground(w.x, w.z) - .1, z: w.z, sx: .9 + h, sz: .9 + h, sy: h, rx: Math.PI, ry: rnd(0, 6) });
     }
   }
+  ownSeed(0);
   spikes.forEach((g, i) => many(g, spikeMat, hang[i], true));
   await pause();
 
@@ -535,9 +549,9 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   // ---- The stream and pools: they mirror the cave, bend what lies beneath, and carry foam ----
   const ALONG = "float along(float z){ float u=max(0.,z-11.5), v=min(u,3.); return z+.021*v*v*v+.516*max(0.,u-3.); }"; // the way the water has come, round its last bend too
   {
-    const wz = []; for (let z = 28.5; z > -LAMP_D - 9; z -= small ? .3 : z > 14 ? .2 : .13) wz.push(z);
+    const wz = []; for (let z = 28.5; z > -LAMP_D + IN - 9; z -= small ? .3 : z > 14 ? .2 : .13) wz.push(z);
     const stones = piles.flat().filter((o) => o.s > .16), n = small ? 56 : 120, A = [];
-    const g = grid(wz, n, (z, t) => {
+    const g = grid(lengthen(wz, small ? .3 : .13, -1), n, (z, t) => {
       const [aside, slant] = brook(z), half = z > 0 ? 13 - 8 * smooth((z - 11.5) / 3) : 9, x = (z < 0 ? bend(-z) : 0) - aside + Math.sign(t - .5) * Math.pow(Math.abs(t * 2 - 1), 1.4) * half; let rk = 0, wake = 0;
       for (const o of stones) { const dz = o.z - z; if (dz > 1.6 || dz < -2.6) continue; if (o.wake && dz < 0) wake = Math.max(wake, (1 + dz / 2.6) * clamp(1.25 - Math.abs(o.x - x) / (o.s * .9 - dz * .16)) * Math.min(1, o.s * 4)); if (dz < -1.6) continue; const l = Math.hypot(o.x - x, dz) / o.s; rk = Math.max(rk, 1 - clamp((l - .75) / .6)); }
       A.push(-ground(x, z), rk, z > 11.5 ? (x + 1.3 + aside) * slant - 1.3 : x - (z < 0 ? bend(-z) : 0), wake); return { x, y: 0, z };
@@ -925,17 +939,19 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const eye7 = new T.Raycaster(), rows = strips.find((q) => q.g === skin.geometry), sight = (d, x, y, z) => { // the first rock met on the way there, or nothing
     const a = new T.Vector3(bend(d - 3), 1.65, 3 - d), v = new T.Vector3(x, y, z).sub(a), l = v.length(), from = rows.zs.findIndex((q) => q < 4 - d), to = rows.zs.findIndex((q) => q < -d - 2.5);
     rows.g.setDrawRange(from * rows.row, (to - from) * rows.row); eye7.set(a, v.divideScalar(l)); eye7.far = l - .04; eye7.layers.enableAll(); const h = eye7.intersectObject(skin, false)[0]; rows.g.setDrawRange(0, Infinity); return h ? h.point : null; }, hidden = (...at) => sight(...at) ? 1 : 0;
-  const torches = [[3.2, -1], [4.4, 1], ...seats7.flatMap((o) => [[o.d - 2.1, o.side, -1, o], [o.d + 2.1, o.side, 1, o]]), [14, -1], [22.6, -1], [52.1, 1], [33.2, -1], [36.1, 1], [44, 1], [64, 1], [76.6, 1], [79.3, -1], [LAMP_D + 1, 1], [LAMP_D + 5.5, -1]].sort((a, b) => a[0] - b[0]).map(([d0, side, away, for7], i) => {
+  const passFires = [[PASS + IN * .55, -1], [PASS + IN * 2 / 3, 1]]; // the passage's own pair, left and right, so that its walls and floor are never wholly dark
+  const torches = [[3.2, -1], [4.4, 1], ...passFires.map(([d, s]) => [d, s, 0, null, 1]), ...seats7.flatMap((o) => [[o.d - 2.1, o.side, -1, o], [o.d + 2.1, o.side, 1, o]]), ...[[14, -1], [22.6, -1], [52.1, 1], [33.2, -1], [36.1, 1], [44, 1], [64, 1], [76.6, 1], [79.3, -1]].map(([d, s]) => [d + IN, s]), [LAMP_D + 1, 1], [LAMP_D + 5.5, -1]].sort((a, b) => a[0] - b[0]).map(([d0, side, away, for7, own], j, all) => {
+    const i = own ? 60 + j : all.slice(0, j).filter((e) => !e[4]).length; // the passage's torches take numbers of their own: every other flame flickers as it did
     // fix each one where the rock leaves its flame room to stand
     const ry = -side * 1.2, [z, y] = along(.6); let best = null;
-    for (const dd of away ? [0, .25, .5, .75, -.25, -.5, -.7].map((v) => v * away) : [0, .35, -.35, .7, -.7, 1.05, -1.05]) for (const h of [.85, .6, .35]) for (const front of for7 ? [0, 1] : [0]) {
+    for (const dd of (away ? [0, .25, .5, .75, -.25, -.5, -.7].map((v) => v * away) : [0, .35, -.35, .7, -.7, 1.05, -1.05]).filter((v) => d0 > PASS || d0 + v <= PASS)) for (const h of [.85, .6, .35]) for (const front of for7 ? [0, 1] : [0]) { // the torches of the mouth keep to the rock of the mouth
       let d = d0 + dd, up = Math.asin(Math.min(.6, h / size(d)[1])), w = wall(d, side > 0 ? up : Math.PI - up); if (front) { const p = sight(for7.d, w.x, w.y, w.z); if (!p) continue; w = { x: p.x + side * .03, y: p.y, z: p.z }; d = -p.z; } // where a shoulder of rock stands before that place, it is fixed to the shoulder
       const x0 = bend(d), fx = w.x + Math.sin(ry) * z, fz = w.z + Math.cos(ry) * z; let room = 9;
       for (const k of [0, .45, .9, 1.2]) for (const e of [-.35, 0, .35, .8]) for (const q of [-.12, 0, .12]) { const Y = w.y + y + k - CY, X = fx - x0, v = wall(-fz + e, Math.atan2(Y, X) + q); room = Math.min(room, Math.hypot(v.x - bend(-fz + e), v.y - CY) - Math.hypot(X, Y)); }
       let score = Math.min(room, .3) - Math.abs(dd) * .06 - (.85 - h) * .12; if (best && score <= best.score) continue; if (d0 > 5) for (const [k, q] of [[.6, .66], [.4, .25], [.3, -.12]]) { const [out, u] = along(q); score -= k * hidden(for7 ? for7.d : d0, w.x + Math.sin(ry) * out, w.y + u, w.z + Math.cos(ry) * out); }
       if (!best || score > best.score) best = { score, d, w };
     }
-    const { d, w } = best; return { x: w.x, y: w.y, z: w.z, ry, d, i, fx: w.x + Math.sin(ry) * z, fy: w.y + y, fz: w.z + Math.cos(ry) * z, nx: Math.sin(ry), nz: Math.cos(ry), ...flare(w, ry, z, y, for7) };
+    const { d, w } = best; return { x: w.x, y: w.y, z: w.z, ry, d, i, own, fx: w.x + Math.sin(ry) * z, fy: w.y + y, fz: w.z + Math.cos(ry) * z, nx: Math.sin(ry), nz: Math.cos(ry), ...flare(w, ry, z, y, for7) };
   });
   const bronze = new T.MeshStandardMaterial({ vertexColors: true, roughness: .46, metalness: .8, envMap, envMapIntensity: .4 });
   bronze.onBeforeCompile = (s) => { // hammered, sooted towards the fire, its lip lit by the flame it holds
@@ -965,12 +981,13 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
     on(m, 1, 8);
     // Sparks: thrown up in bursts, whirled about by the hot air, glowing yellow, then red, then gone
     const each = small ? 22 : 54;
-    cloud(pts(torches.length * each, (i, a, b, p) => { const o = torches[Math.floor(i / each)], q = i % each; p.set([o.fx + rnd(-.09, .09), o.fy + rnd(.02, .3), o.fz + rnd(-.09, .09)], i * 3); a.set([rnd(0, 6), rnd(.16, .5), rnd(.5, 1.2) * (q % 7 ? 1 : 1.8), rnd(.8, 2.6)], i * 4); b.set([rnd(), rnd(.5, 1.5), o.i, q % 3 ? 1 : 0], i * 4); }),
+    cloud(pts(torches.length * each, (i, a, b, p) => { const o = torches[Math.floor(i / each)], q = i % each; ownSeed(o.own && 5309); p.set([o.fx + rnd(-.09, .09), o.fy + rnd(.02, .3), o.fz + rnd(-.09, .09)], i * 3); a.set([rnd(0, 6), rnd(.16, .5), rnd(.5, 1.2) * (q % 7 ? 1 : 1.8), rnd(.8, 2.6)], i * 4); b.set([rnd(), rnd(.5, 1.5), o.i, q % 3 ? 1 : 0], i * 4); }),
       `uniform float t,px; attribute vec4 a,b; varying float o,cold; ${N2} void main(){ float n=t*a.y+b.x, k=fract(n), turn=floor(n), g=vn(vec2(n*.8/a.y,b.z*3.)); vec3 q=position; float e=turn*2.39+a.x; q.y+=a.w*(k*1.25-.35*k*k);
         q.xz+=(vec2(vn(vec2(e,k*4.5)),vn(vec2(e+7.,k*4.5)))-.5)*b.y*1.5*k+vec2(sin(k*11.+e*4.),cos(k*9.+e*3.))*.05*k; vec4 c=modelViewMatrix*vec4(q,1.); cold=k; float awake=mix(1.,smoothstep(.45,.6,vn(vec2(turn*.7+a.x,b.z))),b.w);
         o=awake*pow(1.-k,1.3)*smoothstep(0.,.05,k)*(.55+.45*sin(t*31.+a.x*40.))*smoothstep(.4,1.5,-c.z); gl_PointSize=max(2.2,px*a.z*.85*(1.-.45*k)/-c.z); gl_Position=projectionMatrix*c; }`,
       "varying float o,cold; void main(){ float r=length(gl_PointCoord-.5); gl_FragColor=vec4(mix(vec3(5.,2.5,.75),vec3(3.,.55,.07),smoothstep(.05,.65,cold))*(smoothstep(.32,.06,r)+.12*smoothstep(.5,.1,r))*o,1.); }", true);
   }
+  ownSeed(0);
 
   // Bats: scalloped wings that beat in the shader
   const wing = (s) => { // skin stretched between finger bones: straight in front, scalloped behind
@@ -994,7 +1011,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   bats.receiveShadow = false; // they move, the stored shadows do not
   const fly = Array.from({ length: BATS }, (_, i) => ({ a: rnd(0, 6.3), r: rnd(3.6, 6), h: rnd(5.9, 7.1), v: rnd(.5, .9) * (i % 2 ? 1 : -1), o: rnd(0, 1.3), x: rnd(-1.1, 1.1), y: rnd(-.35, .9), home: i < 6 }));
   // Roosting bats
-  const roost = []; for (let i = 0; i < 26; i++) { const w = wall([13.5, 33.5, 43, 62.5][i % 4] + rnd(-.5, .5), Math.PI / 2 + [.35, -.4, .5, -.3][i % 4] + rnd(-.13, .13)); roost.push({ x: w.x, y: w.y - .02, z: w.z, s: rnd(.8, 1.15), ry: rnd(0, 6) }); }
+  const roost = []; for (let i = 0; i < 26; i++) { const w = wall([13.5, 33.5, 43, 62.5][i % 4] + IN + rnd(-.5, .5), Math.PI / 2 + [.35, -.4, .5, -.3][i % 4] + rnd(-.13, .13)); roost.push({ x: w.x, y: w.y - .02, z: w.z, s: rnd(.8, 1.15), ry: rnd(0, 6) }); }
   many(merge([[ball(), 0x1f1512, M(0, -.11, 0, .045, .1, .035)], [ball(), 0x4a3222, M(0, -.17, .012, .03, .05, .03)], [ball(), 0x54392a, M(0, -.225, .012, .026)], [ear(), 0x1f1512, M(.016, -.255, .01, 1, 1, 1, Math.PI)], [ear(), 0x1f1512, M(-.016, -.255, .01, 1, 1, 1, Math.PI)]]), new T.MeshStandardMaterial({ vertexColors: true, roughness: .75 }), roost);
   // Frogs by the water. The body is one skin drawn over muscle and bone: wedge of a head, folded hind legs, webbed toes
   const frogGeo = ((cell) => {
@@ -1050,7 +1067,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       .replace("#include <normal_fragment_maps>", "{ float w=wart(vO)*.0012*(1.-eyed); vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition), rx=cross(dy,normal), ry=cross(normal,dx); float k=dot(dx,rx); vec3 g=sign(k)*(dFdx(w)*rx+dFdy(w)*ry); normal=normalize(abs(k)*normal-g*mix(1.,.0,smoothstep(1.5,5.,length(vViewPosition)))); }")
       .replace("#include <aomap_fragment>", "{ vec3 al=diffuseColor.rgb+.002, E=reflectedLight.directDiffuse/al; float day=smoothstep(-9.,1.5,(inverse(viewMatrix)*vec4(-vViewPosition,1.)).z); reflectedLight.directDiffuse=mix(al*dot(E,vec3(.4,.46,.14))*vec3(1.,.96,.8),reflectedLight.directDiffuse,day); float under=smoothstep(-.9,.3,vN0.y)*smoothstep(-.004,.02,vO.y); reflectedLight.directDiffuse*=mix(.35,1.,under); reflectedLight.indirectDiffuse*=under; reflectedLight.directSpecular=mix(dot(reflectedLight.directSpecular,vec3(.35,.5,.15))*vec3(.8,.9,.86),reflectedLight.directSpecular,day)*mix(.3,1.,under)*mix(.5,1.,eyed); }"); };
   const frogSkin = () => { const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .36 }), leap = { value: 0 }; m.onBeforeCompile = (s) => frogShade(s, leap); m.userData.leap = leap; return m; };
-  const seats = [[1.75, 3.1, 2.6], [bend(4.2) - 1.9, -4.2, 1], [bend(13) + 1, -13, 3.4], [bend(43) - 1.8, -43, .6], [lampX - 1.9, lampZ + 1.9, 2.6]].map(([x, z, ry]) => ({ x, y: Math.max(ground(x, z), 0) + .02, z, sx: .24, sy: .16, sz: .22, ry }));
+  const seats = [[1.75, 3.1, 2.6], [bend(4.2) - 1.9, -4.2, 1], [bend(13 + IN) + 1, -13 - IN, 3.4], [bend(43 + IN) - 1.8, -43 - IN, .6], [lampX - 1.9, lampZ + 1.9, 2.6]].map(([x, z, ry]) => ({ x, y: Math.max(ground(x, z), 0) + .02, z, sx: .24, sy: .16, sz: .22, ry }));
   const perch = many(shapes[1], boulderMat, seats);
   scene.updateMatrixWorld(true); const down = new T.Raycaster(); down.layers.enableAll();
   const frogs = [...seats.map((o) => ({ ...o, on: perch })), ...banks.map(([b, a, c, ry]) => ({ x: b.x + a, y: b.y, z: b.z + c, ry, on: b.m }))].map((o) => {
@@ -1112,18 +1129,18 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   ]);
   const crabs = flock(crabGeo, alive(.3, .05), small ? 9 : 16), crickets = flock(cricketGeo, alive(.55), small ? 10 : 18), striders = flock(striderGeo, alive(.4), small ? 8 : 14), fish = flock(fishGeo, alive(.28, .15), small ? 7 : 11);
   // where each lives: close to the torches, where it is warm and where the visitor can see it
-  const lit = torches.filter((o) => o.d > 1 && o.d < LAMP_D - 2), C1 = [], C2 = [], C3 = [], C4 = [];
-  const warm = (d) => torches.some((o) => Math.abs(o.d - d) < 4.2); // only where a torch is near enough to show it
-  for (let d = 3.5, k = 0; d < LAMP_D - 5 && C1.length < crabs.count; d += rnd(3.6, 5.4), k++) { // crabs on the floor beside the path, at the water's edge where there is one
-    if (!warm(d)) continue; const q = k % 2 ? 1 : -1; let spot = null;
+  const passDeps = passFires.map(([d]) => d), lit = torches.filter((o) => !o.own && o.d > 1 && o.d < LAMP_D - 2), C1 = [], C2 = [], C3 = [], C4 = [];
+  const warm = (d) => torches.some((o) => !o.own && Math.abs(o.d - d) < 4.2); // only where a torch is near enough to show it (the passage's pair has no creatures of its own: all else lives where it lived)
+  for (let d0 = 3.5, k = 0; d0 < LAMP_D - IN - 5 && C1.length < crabs.count; d0 += rnd(3.6, 5.4), k++) { // crabs on the floor beside the path, at the water's edge where there is one
+    const d = deeper(d0); if (!warm(d)) continue; const q = k % 2 ? 1 : -1; let spot = null;
     for (let e = .65; e < 1.9 && !spot; e += .12) { const x = bend(d) + q * e, z = -d + rnd(-.3, .3), g = ground(x, z); if (g > -.05 && g < .14) spot = { x, z }; }
     if (spot) C1.push({ ...spot, home: { ...spot }, h: rnd(0, 6.3), v: 0, until: rnd(1, 5), ph: 0, amt: 0 }); }
   lit.forEach((o, i) => { // crickets on the rock round the torch
     for (const k of [0, 1]) { if (C2.length >= crickets.count * .5 || (k && i % 2)) continue; const d = o.d + (k ? -1 : 1) * rnd(.45, .95), right = o.x > bend(o.d), fits = [];
       for (let t = -1.1; t < .9; t += .05) { const a = right ? t : Math.PI - t, w = wall(d, a), h = w.y - Math.max(ground(w.x, w.z), 0); if (h > .3 && h < 1.3) fits.push(a); } // low on the rock, within the torch's light
       if (fits.length) { const a = fits[Math.floor(rnd() * fits.length)]; C2.push({ d, a, home: { d, a }, f: rnd(0, 6.3), next: rnd(2, 9), hop: null, ph: rnd(0, 6) }); } } });
-  for (let d = 5, k = 0; d < LAMP_D - 5 && C2.length < crickets.count; d += rnd(4, 7), k++) { // and some down on the floor by the path
-    if (!warm(d)) continue; const x = bend(d) + (k % 2 ? 1 : -1) * rnd(.8, 1.7), z = -d, g = ground(x, z); if (g < -.01 || g > .3) continue; C2.push({ floor: { x, z }, home: { x, z }, f: rnd(0, 6.3), next: rnd(2, 9), hop: null, ph: rnd(0, 6) }); }
+  for (let d0 = 5, k = 0; d0 < LAMP_D - IN - 5 && C2.length < crickets.count; d0 += rnd(4, 7), k++) { // and some down on the floor by the path
+    const d = deeper(d0); if (!warm(d)) continue; const x = bend(d) + (k % 2 ? 1 : -1) * rnd(.8, 1.7), z = -d, g = ground(x, z); if (g < -.01 || g > .3) continue; C2.push({ floor: { x, z }, home: { x, z }, f: rnd(0, 6.3), next: rnd(2, 9), hop: null, ph: rnd(0, 6) }); }
   lit.forEach((o) => { // striders on the stream before the torch
     for (const k of [0, 1]) { if (C3.length >= striders.count) return; const z = -o.d + rnd(-.8, .8), x = bend(-z) - 1.3 + rnd(-.3, .3); if (!shore(x, z)) continue; C3.push({ x, z, home: { x, z }, vx: 0, vz: 0, h: rnd(0, 6.3), next: rnd(.5, 3), kick: 0 }); } });
   const pools = [{ x: 0, z: 2.2, rx: 2.4, rz: 1.3, n: small ? 3 : 5 }, { x: bend(LAMP_D) - 3.6, z: -LAMP_D - .5, rx: 1.4, rz: 2, n: small ? 4 : 6 }];
@@ -1175,7 +1192,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   };
   // A white cobra, a Shwetha Naagu, on a stone at the edge of the firelight. Its heavy coils lie one over another and creep; the neck stands up leaning a little forward, hood spread, and the head turns with whoever passes.
   // Whoever comes near is struck at: a sudden lunge with the hood flung wide and a hiss, then back; its tongue flickers faster the nearer one comes
-  const DEN = 34.6, snake = { x: bend(DEN) + 1.5, z: -DEN }, denY = Math.max(ground(snake.x, snake.z), 0) + .42;
+  const DEN = 34.6 + IN, snake = { x: bend(DEN) + 1.5, z: -DEN }, denY = Math.max(ground(snake.x, snake.z), 0) + .42;
   many(plinth, boulderMat, [{ x: snake.x + .05, y: denY - .42 * .98, z: snake.z - .03, s: .98, ry: 1.1 }, { x: snake.x + .8, y: denY - .5, z: snake.z - .6, s: .9, ry: 4 }], true);
   let creep, strikes = 0;
   {
@@ -1307,7 +1324,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const leg = (s, k) => new T.TubeGeometry(new T.CatmullRomCurve3([[.012 * s, 0, 0], [.05 * s, .035, (k - 1.5) * .022], [.085 * s, .012, (k - 1.5) * .042], [.1 * s, -.045, (k - 1.5) * .055]].map((p) => new T.Vector3(...p))), 8, .0028, 5);
   const spiderGeo = merge([[ball(), 0x1b1410, M(0, .005, .035, .026, .023, .034)], [ball(), 0x33261c, M(0, 0, -.012, .016, .013, .018)], ...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((k) => [leg(s, k), 0x2a1f17]))]);
   const spiders = [[13, 1.95], [33.5, 1.15], [62, 1.9]].map(([d, a], i) => {
-    const w = wall(d, a), m = add(spiderGeo, new T.MeshStandardMaterial({ vertexColors: true, roughness: .5 })), line = add(new T.CylinderGeometry(.0016, .0016, 1, 4).translate(0, -.5, 0), new T.MeshBasicMaterial({ color: 0x6f6a62, transparent: true, opacity: .4 }));
+    const w = wall(d + IN, a), m = add(spiderGeo, new T.MeshStandardMaterial({ vertexColors: true, roughness: .5 })), line = add(new T.CylinderGeometry(.0016, .0016, 1, 4).translate(0, -.5, 0), new T.MeshBasicMaterial({ color: 0x6f6a62, transparent: true, opacity: .4 }));
     line.position.set(w.x, w.y, w.z); m.position.copy(line.position); m.rotation.x = Math.PI / 2; m.scale.setScalar(1.2); return { m, line, y: w.y, p: i * 2.1 };
   });
   // Fireflies
@@ -1414,19 +1431,20 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   let change = 0, dwell = 0, drawn = 0, openK = 0, jump = false, bookOnly = false, round = null, spinning = 0, tick = 0, packed = true, W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, sharp = 0;
   // Before the Siddha he comes to a halt. When the Siddha has become the book, he goes up to it. Metres from the middle of the rock, height of the eye, height he looks at
   // After the change he goes up to the palm leaves and looks down on them (b in shrineAt)
-  const CHANGE = .823, HOLDS = .85, QUICK = 2.2, BEFORE = () => tall ? 5.5 : 4.5, shrineAt = (q) => { const k = smooth((q - HOLDS - .004) / .1), a = tall ? [5.5, 1.62, 2.45] : [4.5, 1.6, 2.3], b = tall ? [.5, 2.45, .82] : [.32, 1.8, .82]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]; }; // he changes the moment the visitor moves on towards him, and QUICK times faster than RITE is written: a Siddha does not stay to be looked at
+  const CHANGE = .823, HOLDS = .85, QUICK = 2.2, BEFORE = () => tall ? 5.5 : 4.5, shrineAt = (q) => { const k = smooth((q - HOLDS - .004) / .1), a = tall ? [5.5, 1.62, 2.45 - shrine.DROP] : [4.5, 1.6, 2.3 - shrine.DROP], b = tall ? [.5, 2.45, .82] : [.32, 1.8, .82]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]; }; // he changes the moment the visitor moves on towards him, and QUICK times faster than RITE is written: a Siddha does not stay to be looked at
   // How fast the visitor may go. The scroll says where he should be; he goes there at a walker's pace, measured by how far he moves and how far he turns his
   // head together. So one turn of the wheel never throws him forward or swings his gaze round, anywhere in the cave. Far behind, he hurries
+  const asWas = (q) => q < .82 ? .82 - (.82 - q) * Math.pow(line.total / (line.total - IN), 1 / 1.1) : q; // where the scroll stood on the walk as it was, so many metres before its end: he turns to the Siddha just where he did
   const toLamp = (dep) => smooth((dep - LAMP_D + 8.4) / 3); // once round the last turn he looks to the Siddha, and keeps looking at him
   const way = (q) => { // the path of "render" without its breathing: where he is, and which way he looks
-    const go = clamp(q / .82), d = start - walked(line.total * (1 - Math.pow(1 - go, 1.1))) - lampZ, T1 = line.total * (1 - Math.pow(1 - go, 1.1)), here = smooth((q - .745) / .11), z = lampZ + d - BEFORE() + shrineAt(q)[0], dep = -z, az = z - 4.5;
+    const go = clamp(q / .82), d = start - walked(line.total * (1 - Math.pow(1 - go, 1.1))) - lampZ, T1 = line.total * (1 - Math.pow(1 - go, 1.1)), here = smooth((asWas(q) - .745) / .11), z = lampZ + d - BEFORE() + shrineAt(q)[0], dep = -z, az = z - 4.5;
     let x = mix(dep > 0 ? bend(Math.min(dep, LAMP_D)) : 0, lampX, here), zz = z, lx = mix(az < 0 ? bend(Math.min(-az, LAMP_D)) : 0, lampX, Math.max(here, toLamp(dep))), lz = mix(az, lampZ, here); const seen = [];
     let stands = 0; for (const [i, o] of seats7.entries()) { const a = visitOf(T1, i) * (1 - here); if (a < .002) continue; stands = Math.max(stands, a); const f = framing(i), k = smooth(a); seen.push([o, k]); x += (o.x + o.sx * f.D - x) * k * .97; zz += (o.z + o.cx * f.D - zz) * k * .97; }
     for (const [at, X, , Z, k] of sights) { const w = Math.exp(-Math.pow((dep - at + 3.3) / 1.75, 2)) * (tall ? k > .8 ? 1 : k > .5 ? .94 : .8 : k) * (1 - here); lx += (X - lx) * w; lz += (Z - lz) * w; }
     for (const [o, k] of seen) { lx += (o.x - lx) * k; lz += (o.z - lz) * k; }
     return [x, zz, Math.atan2(lx - x, zz - lz), stands];
   };
-  const CAVE = .8468, share = (p) => p < CAVE ? p * .82 / CAVE : .82 + (p - CAVE) * .18 / (1 - CAVE); // the first 85% of the scrolling leads through the cave, the rest belongs to the Siddha and the book; the path itself counts them as 82 and 18
+  const CAVE = .8534, share = (p) => p < CAVE ? p * .82 / CAVE : .82 + (p - CAVE) * .18 / (1 - CAVE); // the first 85% of the scrolling leads through the cave, the rest belongs to the Siddha and the book; the path itself counts them as 82 and 18
   const PACES = 1800; let effort = null, effortOf = "", at = 0, speed = 0; // effort[i]: seconds of easy walking from the start to scroll i / PACES
   const spent = (p) => { const e = clamp(p) * PACES, i = Math.min(PACES - 1, Math.floor(e)); return mix(effort[i], effort[i + 1], e - i); };
   const stride = (p, dt) => {
@@ -1475,7 +1493,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
     },
     async enshrine(siddha, picture) { // the Siddha arrives while the visitor is still on his way; without him the book is there from the start
       const upload = async (l) => { for (const t of l) { if (api.lost) return; gl.initTexture(t); await new Promise((ok) => setTimeout(ok, 60)); } }; if (picture) picture().then((src) => shrine.picture(src, pictureOf)).then((t) => upload([t])).catch((e) => console.info("the book keeps its plain title", e && e.message));
-      try { while (small && !api.lost && -(api.now ? api.now.z : 0) < 42) await new Promise((ok) => setTimeout(ok, 300)); if (!api.lost) await upload(await shrine.load(await siddha(), pictureOf)); } catch (e) { bookOnly = true; console.info("siddha", e && e.message); }
+      try { while (small && !api.lost && -(api.now ? api.now.z : 0) < 42 + IN) await new Promise((ok) => setTimeout(ok, 300)); if (!api.lost) await upload(await shrine.load(await siddha(), pictureOf)); } catch (e) { bookOnly = true; console.info("siddha", e && e.message); }
     },
     resize(w, h, stacked) {
       W = w; H = h; tall = stacked; if (frames < 1) dpr = Math.min(devicePixelRatio || 1, small ? 1.25 : 1.5);
@@ -1492,15 +1510,15 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       sx += (mx - sx) * (1 - Math.exp(-dt * 3)); sy += (my - sy) * (1 - Math.exp(-dt * 3));
       const near = BEFORE(), go = clamp(q / .82), line = timeline(start, start - lampZ - near), steps = line.total * (1 - Math.pow(1 - go, 1.1)), U = walked(steps) - start, u0 = -U, [stand, eyeY, lookY] = openAt(shrineAt(q)), d = u0 - lampZ - near + stand; // the step slows to a halt before each rishi, and only slowly takes up again
      
-      const here = smooth((q - .745) / .11), turn = here * Math.sin(s * .25) * .06;
+      const here = smooth((asWas(q) - .745) / .11), turn = here * Math.sin(s * .25) * .06;
       const z = lampZ + Math.cos(turn) * d, dep = -z, c = dep > 0 ? bend(Math.min(dep, LAMP_D)) : 0;
       const step = d * 2.6, inside = smooth((dep + 1) / 5) * (1 - here), stoop = dep > 0 ? smooth((3.35 - size(Math.min(dep, END))[1]) / .6) * .17 * inside : 0;
       const walkY = eyeAt(z) + 1.6 - stoop - Math.pow(Math.abs(Math.cos(step)), 1.6) * .046 * (1 - here) + Math.sin(s * 1.25) * .007 + noise(s * .4, 3, 1) * .016 * inside;
-      cam.position.set(mix(c + Math.sin(step) * .042 + noise(s * .33, 7, 2) * .03 * inside + noise(dep * .22, 4, 9) * .25 * inside, lampX + Math.sin(turn) * d, here) + sx * .2, mix(walkY, eyeY, here) - sy * .12, z);
+      cam.position.set(mix(c + Math.sin(step) * .042 + noise(s * .33, 7, 2) * .03 * inside + asBefore(dep, (e) => noise(e * .22, 4, 9)) * .25 * inside, lampX + Math.sin(turn) * d, here) + sx * .2, mix(walkY, eyeY, here) - sy * .12, z);
       const az = z - 4.5, ac = az < 0 ? bend(Math.min(-az, LAMP_D)) : 0;
       look.set(mix(ac, lampX, Math.max(here, toLamp(dep))) + sx * .25, mix(1.75 + .75 * smooth((z - 1) / 8), lookY, here) - sy * .1, mix(az, lampZ, here));
       // The eye goes where a walker's would: along the ground in low places, aside to the water as it is passed, never quite still
-      look.y -= stoop * 1.1; look.x += (noise(s * .21, 1, 5) * .3 + noise(dep * .35, 8, 2) * .5) * inside; look.y += (noise(s * .26, 6, 3) * .16 - .12) * inside;
+      look.y -= stoop * 1.1; look.x += (noise(s * .21, 1, 5) * .3 + asBefore(dep, (e) => noise(e * .35, 8, 2)) * .5) * inside; look.y += (noise(s * .26, 6, 3) * .16 - .12) * inside;
       // At each rishi the visitor leaves the path, goes up to the stone and stands before it, then steps back and walks on
       let visit = 0; const seen7 = []; for (const [i, o] of seats7.entries()) { const a = visitOf(steps, i) * (1 - here); if (a < .002) continue; visit = a; const f = framing(i), k = smooth(a); seen7.push([o, f, k]);
         cam.position.x += (o.x + o.sx * f.D - cam.position.x) * k * .97; cam.position.z += (o.z + o.cx * f.D - cam.position.z) * k * .97; cam.position.y += (o.y0 + f.y - cam.position.y) * k * f.lift; }
@@ -1514,7 +1532,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       // Standing before him, the eye is drawn slowly in to his face. When he turns to light it draws back to the light in his heart, and goes down with it to the leaves
       const kB = smooth((q - HOLDS - .004) / .1), there2 = here * (1 - kB); drawn += (smooth((dwell - .5) / 3) * (1 - smooth((change - .7) / 2.8)) * (change > RITE.land ? 0 : 1) - drawn) * (1 - Math.exp(-dt * 3));
       if (there2 > .001) {
-        const pin = drawn * smooth((q - .8) / .03) * (1 - kB), [cD, cY, cL] = tall ? [1.75, 2.74, 2.82] : [1.45, 2.82, 2.92], ex = cam.position.x - lampX, ez = cam.position.z - lampZ, ed = Math.hypot(ex, ez) || 1, nd = mix(ed, cD, pin);
+        const pin = drawn * smooth((q - .8) / .03) * (1 - kB), [cD, cY, cL] = shrine.DROP > .3 ? (tall ? [3.2, 1.65, 1.45] : [2.3, 1.7, 1.5]) : tall ? [1.75, 2.74, 2.82] : [1.45, 2.82, 2.92], ex = cam.position.x - lampX, ez = cam.position.z - lampZ, ed = Math.hypot(ex, ez) || 1, nd = mix(ed, cD, pin);
         cam.position.x = lampX + ex / ed * nd; cam.position.z = lampZ + ez / ed * nd; cam.position.y = mix(cam.position.y, cY, pin);
         look.x = mix(look.x, lampX, pin); look.y = mix(look.y, cL, pin); look.z = mix(look.z, lampZ + .08, pin);
         const up = smooth((change - RITE.leave - .3) / 1.3) * (1 - smooth((change - RITE.fall + .1) / 1)), down = smooth((change - RITE.fall + .1) / 1.4);
@@ -1557,7 +1575,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       }
 
       // Bats: some circle the cavern; the rest burst past the visitor near the first bend
-      const zone = dep > 11.5 && dep < 19; if (zone && !wasNear) startled = s; wasNear = zone;
+      const zone = dep > 11.5 + IN && dep < 19 + IN; if (zone && !wasNear) startled = s; wasNear = zone;
       const batsOff = 22 * (1 - smooth((change - RITE.land - .3) / 3.5)); // while the Siddha sits there the bats keep away in the dark; once the bundle has come down they fly in out of the rock
       fly.forEach((b, i) => {
         if (b.home) { const a = b.a + s * b.v, r = b.r + batsOff; dummy.position.set(lampX + Math.sin(a) * r, b.h + Math.sin(s * 1.3 + b.a) * .4, lampZ + Math.cos(a) * r * .8); dummy.rotation.set(0, a + (b.v > 0 ? -1 : 1) * Math.PI / 2, b.v > 0 ? .35 : -.35, "YXZ"); }
@@ -1593,7 +1611,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       const shafts = woodland && intro < 1 && woods > .01; finish.uniforms.rk.value = shafts ? 1 : 0; if (shafts) { woodland.aim(cam, full); run(rays, r1); soften(r1, r2); } // sun in the mist between the trees
       if (wetNow) { haze.value = scene.fog.density; pj.value = cam.projectionMatrix.elements[5]; gl.setRenderTarget(field); gl.render(drops, cam); tri(); }
       cam.layers.set(1); cam.layers.enable(2); scene.background = null; gl.autoClear = false; gl.setRenderTarget(full); gl.render(scene, cam); tri(); scene.background = air; gl.autoClear = true; // falls, water, spray, fire
-      api.stats = { triangles, calls, dpr }; api.now = { z, step, soaked: wet.level(), here, breath: at.breath, phase: at.phase, change, thuds: at.thuds, strikes, opened: at.done || 0 };
+      api.stats = { triangles, calls, dpr }; api.now = { z, step, soaked: wet.level(), here, breath: at.breath, phase: at.phase, change, thuds: at.thuds, strikes, opened: at.done || 0, IN, fires: passDeps };
       shrink(full, b1, 1); soften(b1, b2); shrink(b1, c1, 0); soften(c1, c2); soften(c1, c2); run(finish, null);
 
       // Keep it smooth: lower the sharpness if this device cannot keep up.

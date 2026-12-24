@@ -1,0 +1,125 @@
+/* Rishipeetam: the booking page (#/book), the cart (#/cart) and the way to the cart in the header (round 30).
+   Plain and solid, as flat-spec.md asks: the four brand colours, 1px lines, small radii, no gradients, glows or pills.
+   Buttons and headings are the pages' own (.svc-btn, .svc-sec-h from services.css); only what is new is drawn here.
+   Fields: indigo fill, a 1px line that stands out from the ground (3:1 at least), light text, a saffron focus ring; error text 11:1 on ink. */
+.bk-page [hidden],.bk-cart-n[hidden],.bk-menu-n[hidden]{display:none!important}
+.bk-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---- the header: a bag with the number of items, on wider screens; on phones a number on the menu button and a "Cart" line in the menu ---- */
+.bk-cart{position:relative;display:none;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin-left:.35rem;color:var(--rp-saffron,#ff9e20);
+  border:1px solid rgba(255,158,32,.28);border-radius:4px;text-decoration:none;transition:border-color .2s}
+html.svc-on .bk-cart,html.bk-has-cart .bk-cart{display:inline-flex}
+.bk-cart:hover,.bk-cart[aria-current=page]{border-color:var(--rp-saffron,#ff9e20)}
+.bk-cart-i{width:22px;height:22px}
+.bk-cart-n,.bk-menu-n{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;font:700 .72rem/20px var(--rp-font-body);text-align:center;color:var(--rp-indigo,#030164);background:var(--rp-saffron,#ff9e20);border-radius:3px}
+.bk-menu-n{display:none}
+.bk-drop-cart{display:none}
+.bk-cart-c{margin-left:.35rem;color:var(--rp-saffron,#ff9e20)}
+.bk-cart:focus-visible,.bk-drop-cart a:focus-visible{outline:2px solid var(--rp-saffron,#ff9e20);outline-offset:2px}
+
+/* ---- the band of both pages: shorter than a service's, so that the form comes soon ---- */
+.svc-band.bk-band{min-height:0;padding-bottom:2.4rem}
+.bk-band h1{max-width:24ch}
+
+/* ---- the choice of all (#/book) ---- */
+.bk-miss{margin:0 0 2.2rem;padding:1rem 1.2rem;color:#fff8f0;background:var(--rp-indigo,#030164);border:1px solid var(--rp-flame,#ff5722);border-radius:4px}
+.bk-miss:focus{outline:none}
+.bk-group+.bk-group{margin-top:3.2rem}
+.bk-group .svc-sec-h{margin-bottom:.4rem}
+.bk-sub-h{margin:1.6rem 0 .7rem;font:700 .76rem/1.4 var(--rp-font-body);letter-spacing:.2em;text-transform:uppercase;color:var(--rp-saffron,#ff9e20)}
+.bk-group .svc-sec-h+.bk-picks{margin-top:1.2rem}
+.bk-picks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,21rem),1fr));gap:.55rem 1.4rem}
+.bk-pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .75rem;height:100%;min-height:48px;padding:.75rem .95rem;color:#dad5f2;text-decoration:none;
+  background:var(--rp-indigo,#030164);border:1px solid rgba(255,158,32,.28);border-radius:4px;transition:border-color .2s}
+.bk-pick:hover{border-color:var(--rp-saffron,#ff9e20)}
+.bk-pick:focus-visible{outline:2px solid var(--rp-saffron,#ff9e20);outline-offset:2px}
+.bk-pick-n{font:600 1.02rem/1.35 var(--rp-font-body);color:#fff8f0}
+.bk-pick-s{font-size:.9rem;line-height:1.35;color:#aaa4d8}
+.bk-pick-p{margin-left:auto;font-weight:600;color:var(--rp-saffron,#ff9e20);white-space:nowrap}
+
+/* ---- one thing to book: what it is, then the form ---- */
+.bk-facts{display:flex;flex-wrap:wrap;gap:.8rem 2.4rem;max-width:40rem;margin:0 0 2.6rem;padding:1rem 1.25rem;background:var(--rp-indigo,#030164);border:1px solid rgba(255,158,32,.28);border-radius:4px}
+.bk-fact dt{font:700 .72rem/1.4 var(--rp-font-body);letter-spacing:.16em;text-transform:uppercase;color:#aaa4d8}
+.bk-fact dd{margin:.2rem 0 0;font-size:1.05rem;line-height:1.4;color:#fff8f0}
+.bk-form{max-width:40rem}
+.bk-form .svc-sec-h{margin-bottom:.4rem}
+.bk-f{margin-top:1.3rem}
+.bk-l{display:block;margin-bottom:.4rem;font:600 1rem/1.4 var(--rp-font-body);color:#fff8f0}
+.bk-must{font-weight:400;font-size:.88rem;color:#aaa4d8}
+.bk-hint{margin:0 0 .45rem;font-size:.9rem;line-height:1.5;color:#aaa4d8}
+.bk-i{display:block;width:100%;min-height:48px;padding:.7rem .85rem;font:400 1rem/1.45 var(--rp-font-body);color:#fff8f0;background:var(--rp-indigo,#030164);
+  border:1px solid #7d74b8;border-radius:4px;color-scheme:dark;scroll-margin:7.5rem 0 6rem;transition:border-color .15s}
+textarea.bk-i{min-height:6.5rem;resize:vertical}
+.bk-i:hover{border-color:#aaa4d8}
+.bk-i:focus{outline:2px solid var(--rp-saffron,#ff9e20);outline-offset:2px;border-color:var(--rp-saffron,#ff9e20)}
+.bk-i[aria-invalid=true]{border-color:var(--rp-flame,#ff5722)}
+.bk-err{margin:.45rem 0 0;font-size:.94rem;line-height:1.45;color:#ffb4a2}
+.bk-err:empty{display:none}
+.bk-tick{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3rem .8rem;align-items:start;margin-top:1.6rem}
+.bk-c{width:22px;height:22px;margin:.1rem 0 0;accent-color:var(--rp-saffron,#ff9e20);color-scheme:dark;scroll-margin:7.5rem 0 6rem}
+.bk-c:focus-visible{outline:2px solid var(--rp-saffron,#ff9e20);outline-offset:2px}
+.bk-tick .bk-l{margin:0;font-weight:400;color:#dad5f2}
+.bk-tick .bk-err{grid-column:2}
+.bk-send{margin-top:1.9rem}
+.bk-send .svc-btn[aria-disabled=true]{opacity:.75;cursor:progress}
+.bk-status{margin-top:1rem;line-height:1.55;color:#fff8f0}
+.bk-status:empty{display:none}
+.bk-off{margin-top:1.2rem;padding:1.1rem 1.25rem;background:var(--rp-indigo,#030164);border:1px solid rgba(255,158,32,.28);border-left:3px solid var(--rp-saffron,#ff9e20);border-radius:4px}
+.bk-off-p{line-height:1.55;color:#fff8f0}
+.bk-off .svc-acts{margin-top:1rem}
+.bk-fail .svc-acts{margin-top:.9rem}
+
+/* ---- the thanks ---- */
+.bk-done{max-width:40rem;margin-top:.5rem;padding:clamp(1.4rem,4vw,2.4rem);background:var(--rp-indigo,#030164);border:1px solid var(--rp-saffron,#ff9e20);border-radius:6px;scroll-margin:7rem 0 2rem}
+.bk-done h2:focus{outline:none}
+.bk-d-p{margin-top:.8rem;font-size:1.05rem;line-height:1.6;color:#dad5f2}
+.bk-ref{margin-top:1.1rem;font-size:1.05rem;color:#dad5f2}
+.bk-ref strong{font-weight:700;letter-spacing:.06em;color:var(--rp-saffron,#ff9e20)}
+.bk-d-items{margin:.7rem 0 0;padding-left:1.2rem;line-height:1.6;color:#dad5f2}
+.bk-again{margin-top:1.1rem}
+.bk-link{min-height:44px;padding:0;font:600 1rem/1.3 var(--rp-font-body);color:var(--rp-saffron,#ff9e20);background:none;border:0;text-decoration:underline;text-underline-offset:.3em;cursor:pointer}
+.bk-link:focus-visible{outline:2px solid var(--rp-saffron,#ff9e20);outline-offset:2px}
+
+/* ---- the cart ---- */
+.bk-empty p{margin-top:1rem;color:#dad5f2}
+.bk-empty .svc-acts{margin-top:1.2rem}
+.bk-lines{list-style:none;margin:1.4rem 0 0;padding:0;border-top:1px solid rgba(255,158,32,.28)}
+.bk-line{display:grid;grid-template-columns:minmax(0,1fr) auto 7rem auto;grid-template-areas:"w q t r";align-items:center;gap:.6rem 1.3rem;padding:1rem 0;border-bottom:1px solid rgba(255,158,32,.28)}
+.bk-line-w{grid-area:w;min-width:0}
+.bk-line-n{font:600 1.05rem/1.35 var(--rp-font-body);color:#fff8f0}
+.bk-line-u{margin-top:.15rem;font-size:.9rem;color:#aaa4d8}
+.bk-qty{grid-area:q;display:inline-flex;align-items:center;justify-self:start;border:1px solid #7d74b8;border-radius:4px}
+.bk-q{display:grid;place-items:center;width:44px;height:44px;padding:0;font:600 1.3rem/1 var(--rp-font-body);color:var(--rp-saffron,#ff9e20);background:none;border:0;cursor:pointer}
+.bk-q[aria-disabled=true]{color:#6f66ad;cursor:default}
+.bk-q:focus-visible,.bk-rm:focus-visible{outline:2px solid var(--rp-saffron,#ff9e20);outline-offset:2px}
+.bk-qty-n{min-width:2.2rem;font-weight:600;text-align:center;color:#fff8f0}
+.bk-line-t{grid-area:t;font-weight:600;text-align:right;color:var(--rp-saffron,#ff9e20)}
+.bk-rm{grid-area:r;min-height:44px;padding:0 .3rem;font:500 .95rem/1.2 var(--rp-font-body);color:var(--rp-saffron,#ff9e20);background:none;border:0;text-decoration:underline;text-underline-offset:.3em;cursor:pointer}
+.bk-sum{margin-top:1.2rem;text-align:right}
+.bk-total{font-size:1.1rem;color:#fff8f0}
+.bk-total strong{color:var(--rp-saffron,#ff9e20)}
+.bk-note{margin-top:.4rem;color:#aaa4d8}
+.bk-sec+.bk-form{margin-top:3.2rem}
+
+/* ---- "Add to Cart": said under the button ---- */
+.bk-added{min-height:1.45em;margin:0;font-size:.9rem;line-height:1.45;color:#dad5f2}
+.bk-added .bk-cart-c{margin:0;color:inherit}
+.bk-added a{color:var(--rp-saffron,#ff9e20);text-decoration:underline;text-underline-offset:.25em}
+.bk-added a:focus-visible{outline:2px solid var(--rp-saffron,#ff9e20);outline-offset:2px}
+
+/* ---- phones ---- */
+@media(max-width:760px){
+  html.svc-on .bk-cart,html.bk-has-cart .bk-cart{display:none}
+  .svc-menu{position:relative}
+  .bk-menu-n{display:block;top:-6px;right:-6px}
+  .bk-drop-cart{display:block;margin-bottom:.4rem}
+  .bk-drop-cart a{display:flex;align-items:center;min-height:46px;padding:0 .3rem;font:600 1rem/1.3 var(--rp-font-body);color:#fff8f0;text-decoration:none}
+  .svc-band.bk-band{padding-bottom:1.8rem}
+  .bk-picks{grid-template-columns:1fr}
+  .bk-facts{gap:.7rem 1.6rem}
+  .bk-line{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"w t" "q r";gap:.7rem 1rem}
+  .bk-rm{justify-self:end}
+  .svc-tiles .bk-added{min-height:2.9em} /* two items side by side: room for the note on two lines, so that the buttons stay level */
+  .bk-sum{text-align:left}
+}
+@media(max-width:360px){.svc-tiles .bk-added{min-height:1.45em}} /* one item a row */

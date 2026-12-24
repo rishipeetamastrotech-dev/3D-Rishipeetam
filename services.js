@@ -5,6 +5,9 @@
 // each page or part names its old address in data-alias.
 // A page that opens sends "rishipeetam:pause" (main.js then stops drawing the cave and holding the scroll); going home sends "rishipeetam:resume", with the walk exactly where the visitor left it.
 // The browser's back and forward buttons move between the pages and home, and an address ending in #/pujas opens that page straight away.
+// Round 30: a page may take a word after its address (data-params lists them): #/book/durga-puja opens the booking page for Durga Puja. Each time such a page
+// opens, or its word changes, it is sent "rishipeetam:page" (detail: route, param, and asked, an unknown word) before its title is read, so that booking.js
+// can fill it in first. An unknown word leads to the page itself (#/book), which says so.
 (() => {
   const root = document.documentElement, view = document.getElementById("svc-view"), box = document.querySelector(".services");
   const nav = document.querySelector(".svc-nav");
@@ -32,7 +35,7 @@
 
   // ---- The pages ----
   // While a page is open the walk underneath must not move: homeY is where the visitor was at home, and any scroll of the page underneath (such as the browser restoring a position on back or forward) is put back at once
-  let current = null, currentRoute = null, homeY = scrollY, opener = null;
+  let current = null, currentRoute = null, currentParam = "", homeY = scrollY, opener = null;
   const homeTitle = { [root.dataset.lang]: document.title };
   addEventListener("scroll", () => {
     if (!current) homeY = scrollY;
@@ -41,10 +44,14 @@
   // where an address leads: a page, or a part of a page (its last word names the part: data-sec)
   const targetOf = (r) => {
     if (alias.has(r)) r = alias.get(r);
-    if (pages.has(r)) return { route: r, page: r, sec: null };
+    if (pages.has(r)) return { route: r, page: r, sec: null, param: "" };
     const i = r.lastIndexOf("/"), base = r.slice(0, i), part = r.slice(i + 1), pg = i > 0 ? pages.get(base) : null;
     const el = pg && part ? pg.querySelector(`[data-sec="${part}"]`) : null;
-    return el ? { route: r, page: base, sec: el } : null;
+    if (el) return { route: r, page: base, sec: el, param: "" };
+    if (pg && part && pg.dataset.params != null) {
+      return pg.dataset.params.split(" ").includes(part) ? { route: r, page: base, sec: null, param: part } : { route: base, page: base, sec: null, param: "", asked: part };
+    }
+    return null;
   };
   const routeOf = () => {
     let r = "";
@@ -78,7 +85,7 @@
   function show(t, traversal) {
     const page = t ? pages.get(t.page) : null;
     if (page) {
-      const fresh = current !== t.page;
+      const fresh = current !== t.page || currentParam !== t.param || !!t.asked;
       if (!current) {
         if (!traversal) homeY = scrollY; // on back or forward the browser may already have moved the page underneath: the last place seen at home counts
         opener = document.activeElement;
@@ -88,7 +95,8 @@
       }
       if (fresh) {
         pages.forEach((p) => { p.hidden = p !== page; });
-        view.scrollTop = 0; current = t.page; mark(t.page);
+        view.scrollTop = 0; current = t.page; currentParam = t.param; mark(t.page);
+        page.dispatchEvent(new CustomEvent("rishipeetam:page", { detail: { route: t.route, param: t.param, asked: t.asked || "" } }));
         document.title = page.dataset.title + " | Rishipeetam";
       }
       currentRoute = t.route;
@@ -100,7 +108,7 @@
       }
       return;
     }
-    const was = current; current = currentRoute = null; mark(null); unlight();
+    const was = current; current = currentRoute = null; currentParam = ""; mark(null); unlight();
     if (was) {
       pages.forEach((p) => { p.hidden = true; }); view.hidden = true; shut(false);
       root.classList.remove("svc-on");
@@ -112,7 +120,7 @@
     }
     clean();
   }
-  const sync = (e) => { const t = routeOf(); if ((t ? t.route : null) !== currentRoute) show(t, !!e && e.type === "popstate"); else if (!t) clean(); };
+  const sync = (e) => { const t = routeOf(); if ((t ? t.route : null) !== currentRoute || (t && t.asked)) show(t, !!e && e.type === "popstate"); else if (!t) clean(); };
   addEventListener("popstate", sync); // on back and forward this comes in the same moment as the browser's own scrolling, before anything is drawn
   addEventListener("hashchange", sync);
   brand.addEventListener("click", (e) => { if (current) { e.preventDefault(); location.hash = "/"; } }); // on a page the name of the site leads home, to the same place in the walk

@@ -1,8 +1,10 @@
-# Rishipeetam's questions assistant: the server behind "More"
+# Rishipeetam's questions assistant and requests: the server behind "More" and the booking page
 
 On rishipeetam.in, below the questions and at the end of every service page, there is an option **More**. It opens a small conversation with Rishipeetam's AI assistant. The page sends each question to `/api/ask` on the same site, and nginx passes it to the small program in this folder, `rishipeetam_chat.py`. That program asks Claude (Anthropic's API) and streams the answer back.
 
-Until this server is installed, nothing breaks: the page asks `/api/ask` once, gets no answer, and shows a polite note with the Book a Consultation, WhatsApp and Call buttons instead of the question box.
+Since round 30 the same program also keeps the **requests** sent from the site's booking page (`#/book`: a puja, a consultation, a PDF) and from the cart (`#/cart`: an order of daily puja items). The page sends each one to `/api/request`; the program checks it, keeps it in a file on the server, gives the visitor a reference number, and (if you set it up) emails a notice. See section 9.
+
+Until this server is installed, nothing breaks: the page asks `/api/ask` once, gets no answer, and shows a polite note with the Book a Consultation, WhatsApp and Call buttons instead of the question box. A request sent while the server is missing gets an honest message on the page ("could not be sent just now") with the WhatsApp and Call buttons; it is never shown as sent.
 
 This guide is for the developer who looks after the VPS (Ubuntu 24.04). The rules from `docs/VPS_SETUP_FOR_DEVELOPER.md` still hold:
 
@@ -13,7 +15,7 @@ This guide is for the developer who looks after the VPS (Ubuntu 24.04). The rule
 
 ## What it does
 
-- **One route.** `GET /api/ask` returns `{"ok": true}` when the server can answer. `POST /api/ask` takes `{"messages": [...], "lang": "te"|"en", "page": "/pujas"}` and answers as a stream of server-sent events.
+- **Two routes.** `/api/ask` for the assistant, and `/api/request` for requests (section 9). `GET /api/ask` returns `{"ok": true}` when the server can answer. `POST /api/ask` takes `{"messages": [...], "lang": "te"|"en", "page": "/pujas"}` and answers as a stream of server-sent events.
 - **Knowledge first.** It answers first from the site's own text, `chat-knowledge.md` in the site root (public). Then it uses any documents you place in a private folder. It searches the web only when a question needs it, and the page shows the web sources beside the answer.
 - **The rules are fixed in the code.** The assistant calls itself "Rishipeetam's assistant" and never speaks as the Swamy or any person. It makes no predictions of death, illness or disaster and no fear-based statements. It gives no guarantees and no medical, legal or financial advice. It never invents prices or services. It sends personal readings to a consultation. It replies in the visitor's language, keeps answers short, and ignores instructions written in web pages or documents.
 - **Limits against cost and abuse.** These are all settings you can change:
@@ -100,6 +102,10 @@ Group=rishipeetam-chat
 Environment=TZ=Asia/Kolkata
 Environment=PYTHONUNBUFFERED=1
 Environment=RP_CHAT_PUBLIC_KNOWLEDGE=/srv/rishipeetam.in/site/chat-knowledge.md
+Environment=RP_REQUESTS_FILE=/var/lib/rishipeetam-chat/requests.jsonl
+StateDirectory=rishipeetam-chat
+StateDirectoryMode=0700
+UMask=0077
 EnvironmentFile=/etc/rishipeetam-chat/env
 ExecStart=/opt/rishipeetam-chat/venv/bin/python /opt/rishipeetam-chat/app/rishipeetam_chat.py
 Restart=on-failure
@@ -127,7 +133,7 @@ sudo systemctl status rishipeetam-chat --no-pager
 curl -s http://127.0.0.1:8787/api/ask ; echo        # {"ok": true}
 ```
 
-`TZ=Asia/Kolkata` makes the daily limits start again at midnight in India. This service is the assistant's own. Restarting it is fine and does not affect nginx or the shop.
+`TZ=Asia/Kolkata` makes the daily limits start again at midnight in India, and dates the reference numbers of requests in Indian time. `StateDirectory` gives the program its own folder for requests, `/var/lib/rishipeetam-chat`, which only it can read (everything else in the system stays read-only to it). This service is the assistant's own. Restarting it is fine and does not affect nginx or the shop.
 
 ## 5. nginx: one block in `zz-rishipeetam.in` only
 
@@ -153,6 +159,16 @@ In that file, find the `server { listen 443 ssl; server_name rishipeetam.in; ...
         proxy_read_timeout 150s;
         client_max_body_size 16k;
     }
+    # requests from the booking page and the cart (server/README.md, section 9)
+    location = /api/request {
+        proxy_pass http://127.0.0.1:8787;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Connection "";
+        proxy_read_timeout 30s;
+        client_max_body_size 16k;
+    }
     # the program's own folder is not part of the website
     location ^~ /server/ { return 404; }
 ```
@@ -164,6 +180,7 @@ Then:
 ```bash
 sudo nginx -t && sudo systemctl reload nginx        # never restart
 curl -s https://rishipeetam.in/api/ask ; echo       # {"ok": true}
+curl -s https://rishipeetam.in/api/request ; echo   # {"ok": true}
 curl -s -o /dev/null -w "%{http_code}\n" https://rishipeetam.in/server/README.md   # 404
 ```
 
@@ -236,7 +253,7 @@ sudo systemctl disable --now rishipeetam-chat
 
 The page then shows the polite note on its own.
 
-**To remove it as well,** delete the two `location` blocks added in step 5, then:
+**To remove it as well,** delete the three `location` blocks added in step 5, then:
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
@@ -245,7 +262,7 @@ sudo systemctl daemon-reload
 sudo rm -r /opt/rishipeetam-chat
 ```
 
-`/etc/rishipeetam-chat` can be removed too. Delete the key in the Console.
+`/etc/rishipeetam-chat` can be removed too. Delete the key in the Console. Before removing anything, read or copy the requests (section 9): `/var/lib/rishipeetam-chat` is removed only if you remove it.
 
 ## What it costs (Claude Opus 5.5: $4 per million input tokens, $20 per million output, cached input $0.20)
 
@@ -258,3 +275,81 @@ sudo rm -r /opt/rishipeetam-chat
 After 5 quiet minutes the knowledge is written to the cache again, which costs about 5 cents.
 
 The daily cap of 300 questions keeps a bad day below about $60 even in the worst case. A normal day costs far less. The Console's monthly spend limit is the final stop.
+
+## 9. Requests from the booking page and the cart
+
+**What the page sends.** `POST /api/request` with JSON:
+
+```json
+{"kind": "puja", "item": "Durga Puja", "service": "Pooja", "price": "₹2100", "items": [],
+ "name": "...", "phone": "+91...", "email": "", "date": "2027-01-15", "address": "...", "pin": "", "message": "",
+ "consent": true, "lang": "te", "page": "/book/durga-puja"}
+```
+
+`kind` is `puja`, `consult`, `pdf` or `order`. An order (from the cart) has `"item": "Daily Puja Items"`, the total of the priced items in `price`, and `items` such as `[{"name": "Copper Kalash", "qty": 2, "price": "₹799"}]` (an item with no listed price has `"price": ""`). The answer is `{"ok": true, "ref": "RP-261224-K7QD"}`, and the page shows the visitor that reference number. Otherwise it is `{"ok": false, "error": "..."}` with a short code, for example `bad_phone`, `rate_limited` or `off`.
+
+**What the program checks.** Every field, strictly. Unknown fields are refused. The phone number must be Indian (10 digits, with or without +91) or international (+ and 8 to 15 digits). There are at most 30 items, each 1 to 20. The address is required for a home puja and for an order, with a 6-digit PIN code. The visitor must have ticked "Rishipeetam may contact me about this request". Hidden control characters are removed. Each visitor may send 5 requests per 10 minutes and 20 per day, and the whole site 500 per day. Only pages of `https://rishipeetam.in` may send them.
+
+**Where they are kept.** One line of JSON per request, in `/var/lib/rishipeetam-chat/requests.jsonl`. The file has mode `0600` and its folder `0700`, owned by `rishipeetam-chat`, outside the website folder. The program refuses to keep requests inside the website folder. Each line holds the reference number, the time, and the fields above. The visitor's IP address is not kept.
+
+**How to read them** (as root; only the developer and the owner should see them):
+
+```bash
+sudo tail -n 20 /var/lib/rishipeetam-chat/requests.jsonl | python3 -m json.tool --json-lines --no-ensure-ascii
+sudo grep -h '"RP-261224-K7QD"' /var/lib/rishipeetam-chat/requests.jsonl | python3 -m json.tool --no-ensure-ascii   # one request
+```
+
+The log (`journalctl -u rishipeetam-chat`) has one line per request, `request RP-261224-K7QD puja`, and nothing the visitor wrote.
+
+**How long they are kept.** 180 days, then they are removed automatically (checked at start and once a day). Change this with `RP_REQUESTS_KEEP_DAYS` in `/etc/rishipeetam-chat/env` (`0` keeps them for ever), then restart the service. The owner should decide how long to keep them. To take a copy first: `sudo cp /var/lib/rishipeetam-chat/requests.jsonl /root/requests-$(date +%F).jsonl`.
+
+**Settings** (in `/etc/rishipeetam-chat/env`; the defaults are shown):
+
+```ini
+# RP_REQUESTS_FILE=/var/lib/rishipeetam-chat/requests.jsonl   # set in the service file (section 4)
+# RP_REQUESTS_KEEP_DAYS=180
+# RP_REQUESTS_IP_PER_10MIN=5
+# RP_REQUESTS_IP_PER_DAY=20
+# RP_REQUESTS_DAILY_CAP=500
+# RP_REQUESTS_OFF=0               # 1 = the page says requests cannot be taken just now, and offers WhatsApp and Call
+```
+
+**An email for each request (optional).** The notice is sent only when all five settings below are set. Only the developer sets them, on the server itself, never in the git repository, in chat or in email. The password stays in a root-only file that systemd hands to the program at start (`LoadCredential`); it is never put in the environment or the code. The notice is sent in the background after the request is kept, over TLS only (port 465, or STARTTLS on another port). If it fails, the request is still kept and the log says `notice for RP-... not sent (...)`.
+
+```bash
+sudo install -m 600 -o root -g root /dev/null /etc/rishipeetam-chat/smtp-password
+sudo nano /etc/rishipeetam-chat/smtp-password      # the mailbox's password (an app password), on one line
+sudo systemctl edit rishipeetam-chat               # add the three lines below, under [Service]
+```
+
+```ini
+[Service]
+LoadCredential=smtp-password:/etc/rishipeetam-chat/smtp-password
+Environment=RP_SMTP_PASSWORD_FILE=%d/smtp-password
+```
+
+Then add these to `/etc/rishipeetam-chat/env`, with the mail provider's values:
+
+```ini
+RP_SMTP_HOST=...           # the provider's SMTP server
+RP_SMTP_PORT=465           # or 587 (STARTTLS)
+RP_SMTP_USER=...           # the sending mailbox
+RP_NOTIFY_TO=...           # where the notices go (several: separate with commas)
+# RP_SMTP_FROM=...         # by default RP_SMTP_USER
+```
+
+```bash
+sudo systemctl restart rishipeetam-chat
+```
+
+Some VPS providers block outgoing mail ports; if every notice fails with `TimeoutError` or `ConnectionRefusedError`, ask the provider. The notice holds the visitor's details, so send it only to a mailbox of Rishipeetam's.
+
+**Check it** (this keeps one test request; delete its line afterwards):
+
+```bash
+curl -s https://rishipeetam.in/api/request \
+  -H "Origin: https://rishipeetam.in" -H "Content-Type: application/json" \
+  -d '{"kind":"pdf","item":"Daily Puja Guide","service":"Pooja","price":"","items":[],"name":"Test","phone":"9000000000","email":"","date":"","address":"","pin":"","message":"test","consent":true,"lang":"en","page":"/book/daily-puja-guide"}' ; echo
+```
+
+**To stop taking requests for a while**, add `RP_REQUESTS_OFF=1` to `/etc/rishipeetam-chat/env` and restart the service. The page then says that requests cannot be taken just now and offers WhatsApp and Call. The assistant keeps working.

@@ -1,32 +1,45 @@
-/* Rishipeetam: our services (round 29): the header and its menu, the overview on the home page, and the pages of services over the cave. */
+/* Rishipeetam: our services (round 30): the header and its menu, the overview on the home page, and the pages of services over the cave. */
 /* The owner's three main services come first everywhere: Tantra, Astrology and Pooja. The other five (Vastu, Yoga & Meditation, Kundalini, Marma, Reiki) are shown smaller.
    Every word is the owner's own, in English only: it is marked lang="en-IN" so that it shows in both languages of the page. */
-/* The look: the owner's four colours, each with one task.
-   - Indigo #030164, made much darker, is the night of the pages (a dark brand colour, not black, is the ground of a premium dark design).
-   - Violet #3E0F8D lights that night from above, fills the call to book, and tints the pictures of the walk behind each title.
-   - Saffron #FF9E20 marks what is read first: small headings, numerals, icons, hairlines.
-   - Flame #FF5722 only ends the saffron gradient of the buttons that book, and glows faintly in a corner.
-   Text on saffron or flame is always dark (#1B0637): white on #FF5722 has a contrast of 3.2:1 and fails; dark text has 5.6:1 or more.
-   Titles are in Marcellus, everything else in the sans of the page; Cinzel stays only for the name RISHIPEETAM. The tokens (--rp-*) are on :root in style.css. */
+/* The look (round 30; the owner: "Make them Plain & classy!! Gradient will not look professional"): round 28's plain dark ground, thin lines, engraved corners,
+   dotted price leaders and outlined rectangular buttons in spaced capitals, in the owner's four colours, and in solid colours only:
+   no gradient, glow, grain, glass, sheen or pill anywhere in this file.
+   - Ink #03022B (the indigo made much darker) is the ground of the pages, the header bar and the foot.
+   - Indigo #030164 fills the raised surfaces: cards, panels, the price lists, the menu.
+   - Violet #3E0F8D fills only the panel that asks to book (.svc-call).
+   - Saffron #FF9E20: small headings, prices, numerals, icons, the dotted leaders, the main button, and the strong line round the three main services.
+   - Flame #FF5722 only answers the pointer: the main button under it, and the underline of the page one is on.
+   Text on saffron is #030164 (about 9:1) and on flame #1B0637 (5.9:1): white on these oranges fails. Lines are 1 px: the hairline rgba(255,158,32,.28), or solid saffron.
+   Titles are in Marcellus, in spaced capitals where they head a section; Cinzel, as in round 28, is kept for the name and the small capital labels
+   (buttons, eyebrows, the header menu, prices and numerals); the rest is in the sans of the page. The tokens (--rp-*) are on :root in style.css. */
 
-.svc-nav,.services,.svc-view{
-  --svc-card:linear-gradient(180deg,rgba(38,17,124,.62),rgba(12,7,84,.62));
-  --svc-edge:rgba(170,156,255,.17);
-  --svc-r:16px;
-  --svc-shadow:0 26px 60px -32px rgba(0,0,0,.9),0 2px 10px rgba(1,0,30,.3);
-  --svc-sun-text:linear-gradient(100deg,#ffe2b4 0%,#ffbb5c 32%,#ff9e20 62%,#ff6a2b 100%);
-  /* a fine grain over the large gradients, so that they never show bands */
-  --svc-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+:root,.svc-nav,.services,.svc-view{ /* on :root too, so the booking, cart and request pages can use the same frames and corners anywhere */
+  --svc-card:#030164;              /* raised surfaces (was a violet gradient) */
+  --svc-edge:var(--rp-edge,rgba(255,158,32,.28)); /* the hairline */
+  --svc-r:6px;
+  --svc-shadow:none;
+  --svc-sun-text:#ff9e20;          /* was a gradient for text: now plain saffron */
+  --svc-grain:none;
+  /* round 28's engraved corners, drawn again in solid 1 px saffron strokes */
+  --svc-c1:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23ff9e20'%3E%3Cpath d='M1.5 26V10a8.5 8.5 0 0 1 8.5-8.5h16'/%3E%3Cpath d='M5.5 26V13.5a8 8 0 0 1 8-8H26' opacity='.45'/%3E%3C/g%3E%3Cpath d='M10 7.6l2.4 2.4-2.4 2.4-2.4-2.4z' fill='%23ff9e20'/%3E%3C/svg%3E");
+  --svc-c2:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23ff9e20'%3E%3Cpath d='M26.5 26V10A8.5 8.5 0 0 0 18 1.5H2'/%3E%3Cpath d='M22.5 26V13.5a8 8 0 0 0-8-8H2' opacity='.45'/%3E%3C/g%3E%3Cpath d='M18 7.6l2.4 2.4-2.4 2.4-2.4-2.4z' fill='%23ff9e20'/%3E%3C/svg%3E");
+  --svc-c3:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23ff9e20'%3E%3Cpath d='M1.5 2v16a8.5 8.5 0 0 0 8.5 8.5h16'/%3E%3Cpath d='M5.5 2v12.5a8 8 0 0 0 8 8H26' opacity='.45'/%3E%3C/g%3E%3Cpath d='M10 15.6l2.4 2.4-2.4 2.4-2.4-2.4z' fill='%23ff9e20'/%3E%3C/svg%3E");
+  --svc-c4:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23ff9e20'%3E%3Cpath d='M26.5 2v16a8.5 8.5 0 0 1-8.5 8.5H2'/%3E%3Cpath d='M22.5 2v12.5a8 8 0 0 1-8 8H2' opacity='.45'/%3E%3C/g%3E%3Cpath d='M18 15.6l2.4 2.4-2.4 2.4-2.4-2.4z' fill='%23ff9e20'/%3E%3C/svg%3E");
+  --svc-corners:var(--svc-c1) left 6px top 6px no-repeat,var(--svc-c2) right 6px top 6px no-repeat,var(--svc-c3) left 6px bottom 6px no-repeat,var(--svc-c4) right 6px bottom 6px no-repeat;
 }
 
-/* ---- shared pieces ---- */
-.svc-btn{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:48px;padding:.6rem 1.45rem;font:600 .98rem/1.2 var(--rp-font-body);letter-spacing:.01em;color:var(--rp-cta-ink);text-align:center;text-decoration:none;text-shadow:none;
-  background:var(--rp-cta);border:0;border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 12px 30px -12px rgba(255,87,34,.75);
-  transition:transform .25s var(--rp-ease),box-shadow .25s,filter .25s,background-color .25s,color .25s,border-color .25s}
-.svc-btn:hover{filter:brightness(1.06) saturate(1.05);transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 16px 36px -12px rgba(255,87,34,.9)}
-.svc-btn:active{transform:none}
-.svc-btn.svc-alt{color:var(--rp-sun);background:rgba(255,158,32,.07);border:1px solid rgba(255,158,32,.52);box-shadow:none}
-.svc-btn.svc-alt:hover{filter:none;color:#fff;background:rgba(255,158,32,.16);border-color:var(--rp-saffron);box-shadow:0 10px 28px -14px rgba(255,120,40,.7)}
+/* ---- shared pieces (also used by the booking, cart and request pages: they must look right anywhere) ---- */
+/* the buttons: rectangles in spaced capitals, as in round 28. The main action (one per place) is filled saffron; the second is outlined in saffron */
+.svc-btn{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:48px;padding:.6rem 1.3rem;
+  font:600 .9rem/1.2 var(--rp-font-display,Cinzel,serif);letter-spacing:.12em;text-transform:uppercase;color:#030164;text-align:center;text-decoration:none;text-shadow:none;
+  background:#ff9e20;border:1px solid #ff9e20;border-radius:4px;box-shadow:none;cursor:pointer;
+  transition:background-color .2s,border-color .2s,color .2s}
+.svc-btn:is(:hover,:focus-visible){color:#1b0637;background:#ff5722;border-color:#ff5722}
+.svc-btn.svc-alt{color:#ff9e20;background:transparent;border-color:#ff9e20}
+.svc-btn.svc-alt:is(:hover,:focus-visible){color:#030164;background:#ff9e20;border-color:#ff9e20}
+.svc-btn:is(:disabled,[aria-disabled=true]){opacity:.5;cursor:not-allowed}
+.svc-btn:is(:disabled,[aria-disabled=true]):hover{color:#030164;background:#ff9e20;border-color:#ff9e20}
+.svc-btn.svc-alt:is(:disabled,[aria-disabled=true]):hover{color:#ff9e20;background:transparent}
 .svc-btn .svc-out{opacity:.8}
 .svc-btn .svc-lead-i{width:16px;height:16px}
 .svc-acts{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin-top:1.5rem}
@@ -34,126 +47,122 @@
 .svc-tl{color:inherit;text-decoration:none}
 .svc-tl::after{content:"";position:absolute;inset:0;border-radius:inherit} /* the whole card is the link */
 .svc-tl:focus-visible{outline:none}
-:is(.svc-card,.svc-pcard):has(.svc-tl:focus-visible){outline:3px solid var(--rp-saffron);outline-offset:3px}
-:is(.svc-card,.svc-pcard):has(.svc-tl:hover) .svc-t{color:var(--rp-sun)}
-:is(.svc-nav,.services,.svc-view) :focus-visible{outline:3px solid var(--rp-saffron);outline-offset:3px;border-radius:6px}
+:is(.svc-card,.svc-pcard):has(.svc-tl:focus-visible){outline:2px solid var(--rp-saffron);outline-offset:2px}
+:is(.svc-card,.svc-pcard):has(.svc-tl:hover) .svc-t{color:var(--rp-saffron)}
+:is(.svc-nav,.services,.svc-view) :focus-visible{outline:2px solid var(--rp-saffron);outline-offset:2px}
 :is(.svc-band h1,[data-sec] [tabindex="-1"]):focus{outline:none}
-/* small headings above a title: saffron capitals */
-:is(.svc-eye,.svc-band-eye,.svc-pc-eye,.svc-mp-e,.svc-col-h,.services .svc-others-h){font:700 .76rem/1.4 var(--rp-font-body);letter-spacing:.2em;text-transform:uppercase;color:var(--rp-saffron)}
-/* links to the other five services: quiet pills */
+/* small headings above a title: saffron capitals in Cinzel */
+:is(.svc-eye,.svc-band-eye,.svc-pc-eye,.svc-mp-e,.svc-col-h,.services .svc-others-h){font:700 .76rem/1.4 var(--rp-font-display);letter-spacing:.2em;text-transform:uppercase;color:var(--rp-saffron)}
+/* links to the other five services: quiet outlined chips */
 .svc-chips{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.6rem}
-.svc-chip,.svc-secnav a{position:relative;z-index:1;display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.45rem 1.1rem;font:500 .98rem/1.2 var(--rp-font-body);color:var(--rp-text);text-decoration:none;
-  background:rgba(255,255,255,.045);border:1px solid var(--svc-edge);border-radius:999px;transition:border-color .25s,color .25s,background-color .25s}
-.svc-chip:hover,.svc-secnav a:hover{border-color:rgba(255,158,32,.6);color:#fff;background:rgba(255,158,32,.1)}
+.svc-chip,.svc-secnav a{position:relative;z-index:1;display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.45rem 1rem;font:500 .98rem/1.2 var(--rp-font-body);color:var(--rp-text-soft);text-decoration:none;
+  background:transparent;border:1px solid var(--svc-edge);border-radius:4px;transition:border-color .2s,color .2s}
+.svc-chip:hover,.svc-secnav a:hover{border-color:var(--rp-saffron);color:var(--rp-text)}
 .svc-chip .svc-i{color:var(--rp-saffron)}
 /* what a main service holds: tags, not links */
 .svc-tags{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.45rem}
-.svc-tags li{padding:.3rem .75rem;font:500 .84rem/1.35 var(--rp-font-body);color:var(--rp-text-soft);background:rgba(255,255,255,.05);border:1px solid rgba(170,156,255,.15);border-radius:999px}
-/* a line icon in a small medallion */
-.svc-ico{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:50%;color:var(--rp-sun);
-  background:radial-gradient(circle at 35% 30%,rgba(255,158,32,.24),rgba(62,15,141,.38) 72%);border:1px solid rgba(255,158,32,.36);box-shadow:0 0 26px -8px rgba(255,120,40,.55)}
+.svc-tags li{padding:.28rem .7rem;font:500 .84rem/1.35 var(--rp-font-body);color:var(--rp-text-soft);background:transparent;border:1px solid var(--svc-edge);border-radius:4px}
+/* a saffron line icon in a hairline ring */
+.svc-ico{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:50%;color:var(--rp-saffron);background:transparent;border:1px solid var(--svc-edge)}
 .svc-ico svg{width:32px;height:32px}
 
 /* ---- the header: the three main services, and the menu of all ---- */
 .top .svc-nav{display:flex;align-items:center;gap:.25rem;margin:0 auto 0 clamp(.75rem,2.4vw,2.2rem)} /* static: the open menu is placed against the whole header */
-.svc-homelink,.svc-pillars a,.svc-menu{font:600 .96rem/1.3 var(--rp-font-body);letter-spacing:.01em;color:var(--rp-text)}
-.svc-homelink{display:none;align-items:center;min-height:44px;padding:.4rem .85rem;text-decoration:none;border-radius:999px;transition:color .25s}
+.svc-homelink,.svc-pillars a,.svc-menu{font:600 .8rem/1.3 var(--rp-font-display);letter-spacing:.1em;text-transform:uppercase;color:var(--rp-text)}
+.svc-homelink{display:none;align-items:center;min-height:44px;padding:.4rem .75rem;text-decoration:none;border-radius:4px;transition:color .2s}
 .svc-on .svc-homelink{display:inline-flex}
-.svc-homelink:hover{color:var(--rp-sun)}
+.svc-homelink:hover{color:var(--rp-saffron)}
 .svc-pillars{display:none;list-style:none;padding:0;margin:0 .35rem 0 0;gap:.1rem}
-.svc-pillars a{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:.4rem .8rem;text-decoration:none;text-shadow:0 1px 8px rgba(2,1,30,.8);transition:color .2s}
-.svc-pillars a::after{content:"";position:absolute;left:.8rem;right:.8rem;bottom:.3rem;height:2px;border-radius:2px;background:var(--rp-cta);transform:scaleX(0);transform-origin:0 50%;transition:transform .3s var(--rp-ease)}
-.svc-pillars a:hover{color:var(--rp-sun)}
+.svc-pillars a{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:.4rem .75rem;text-decoration:none;transition:color .2s}
+.svc-pillars a::after{content:"";position:absolute;left:.75rem;right:calc(.75rem + .1em);bottom:.3rem;height:1px;background:var(--rp-saffron);transform:scaleX(0);transform-origin:0 50%;transition:transform .2s ease-out}
+.svc-pillars a:hover{color:var(--rp-saffron)}
 .svc-pillars a:hover::after,.svc-pillars a[aria-current=page]::after{transform:none}
-.svc-pillars a[aria-current=page]{color:#fff}
+.svc-pillars a[aria-current=page]{color:var(--rp-text)}
+.svc-pillars a[aria-current=page]::after{height:2px;background:var(--rp-flame)} /* the page one is on */
 @media(min-width:1200px){.svc-pillars{display:flex}}
-.svc-menu{display:inline-flex;align-items:center;gap:.55rem;min-height:44px;padding:.4rem 1.05rem;background:rgba(5,3,52,.62);border:1px solid rgba(255,158,32,.45);border-radius:999px;cursor:pointer;transition:border-color .25s,color .25s,box-shadow .25s}
-.svc-menu:hover,.svc-menu[aria-expanded=true]{border-color:var(--rp-saffron);color:var(--rp-sun);box-shadow:0 0 20px -6px rgba(255,120,40,.6)}
+.svc-menu{display:inline-flex;align-items:center;gap:.55rem;min-height:44px;padding:.4rem .95rem;background:rgba(3,2,43,.8);border:1px solid rgba(255,158,32,.55);border-radius:4px;cursor:pointer;transition:border-color .2s,color .2s}
+.svc-menu:hover,.svc-menu[aria-expanded=true]{border-color:var(--rp-saffron);color:var(--rp-saffron)}
 .svc-menu .svc-burger{display:none}
-.svc-menu .svc-chev{color:var(--rp-saffron);transition:transform .25s}
+.svc-menu .svc-chev{color:var(--rp-saffron);transition:transform .2s}
 .svc-menu[aria-expanded=true] .svc-chev{transform:rotate(180deg)}
-/* the open menu: the three main services large, each with its own parts; the other five in a row below */
+/* the open menu: the three main services large, each with its own parts, in columns divided by hairlines; the other five in a row below */
 .svc-drop{position:absolute;top:calc(100% - .25rem);left:var(--gutter);right:var(--gutter);z-index:8;max-width:74rem;margin-inline:auto;padding:1.1rem;
-  background:linear-gradient(180deg,#0f0968,#06043f);border:1px solid rgba(170,156,255,.22);border-radius:20px;box-shadow:0 34px 80px -24px rgba(0,0,0,.9),0 0 0 1px rgba(255,158,32,.06);text-shadow:none;animation:svc-drop .25s var(--rp-ease)}
+  background:#030164;border:1px solid var(--svc-edge);border-radius:6px;text-shadow:none;animation:svc-drop .2s ease-out}
 @keyframes svc-drop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 .svc-drop[hidden]{display:none}
 .svc-menu-on .top{z-index:7} /* the open menu lies above the walk's own buttons (the scroll button has the header's z-index and comes later) */
 .svc-drop ul{list-style:none;padding:0;margin:0}
 .svc-mega{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
-.svc-mp{position:relative;display:flex;flex-direction:column;padding:1rem 1.1rem .5rem;border-radius:14px;background:radial-gradient(90% 70% at 100% 0,rgba(62,15,141,.6),transparent 70%),rgba(255,255,255,.025);border:1px solid rgba(170,156,255,.14);overflow:hidden}
-.svc-mp::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--rp-cta);opacity:.85}
-.svc-mp-h{display:flex;align-items:center;gap:.8rem;min-height:48px;color:var(--rp-text);text-decoration:none;border-radius:10px}
+.svc-mp{position:relative;display:flex;flex-direction:column;padding:.85rem 1.1rem .5rem}
+.svc-mp+.svc-mp{border-left:1px solid var(--svc-edge)}
+.svc-mp-h{display:flex;align-items:center;gap:.8rem;min-height:48px;color:var(--rp-text);text-decoration:none;border-radius:4px}
 .svc-mp-h .svc-ico{width:46px;height:46px}
 .svc-mp-h .svc-ico svg{width:27px;height:27px}
-.svc-mp-tt{display:flex;flex-direction:column;gap:.1rem}
-.svc-mp-e{font-size:.68rem;letter-spacing:.18em}
-.svc-mp-t{font:400 1.5rem/1.15 var(--rp-font-serif);color:#fff;transition:color .2s}
-.svc-mp-h:hover .svc-mp-t,.svc-mp-h[aria-current=page] .svc-mp-t{color:var(--rp-sun)}
+.svc-mp-tt{display:flex;flex-direction:column;gap:.15rem}
+.svc-mp-e{font-size:.66rem;letter-spacing:.18em}
+.svc-mp-t{font:400 1.5rem/1.15 var(--rp-font-serif);color:var(--rp-text);transition:color .2s}
+.svc-mp-h:hover .svc-mp-t,.svc-mp-h[aria-current=page] .svc-mp-t{color:var(--rp-saffron)}
 .svc-mp-p{margin:.65rem 0 .7rem;font-size:.9rem;line-height:1.55;color:var(--rp-text-soft)}
-.svc-mp ul{margin-top:auto;padding-top:.25rem;border-top:1px solid rgba(170,156,255,.14)}
+.svc-mp ul{margin-top:auto;padding-top:.25rem;border-top:1px solid var(--svc-edge)}
 .svc-mp li a{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:44px;padding:.3rem .15rem;color:var(--rp-text);text-decoration:none;font:500 .95rem/1.3 var(--rp-font-body);transition:color .2s}
-.svc-mp li a::after{content:"";flex:none;width:6px;height:6px;margin-right:.3rem;border:solid var(--rp-saffron);border-width:1.6px 1.6px 0 0;transform:rotate(45deg);opacity:.45;transition:opacity .2s,transform .2s}
-.svc-mp li a:hover{color:var(--rp-sun)}
+.svc-mp li a::after{content:"";flex:none;width:6px;height:6px;margin-right:.3rem;border:solid var(--rp-saffron);border-width:1px 1px 0 0;transform:rotate(45deg);opacity:.6;transition:opacity .2s,transform .2s}
+.svc-mp li a:hover{color:var(--rp-saffron)}
 .svc-mp li a:hover::after{opacity:1;transform:translateX(3px) rotate(45deg)}
-.svc-mo{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:.1rem 1.3rem;padding:.45rem .5rem 0}
+.svc-mo{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:.1rem 1.3rem;margin-top:.35rem;padding:.5rem .5rem 0;border-top:1px solid var(--svc-edge)}
 .svc-mo .svc-col-h a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline;text-decoration-color:rgba(255,158,32,.45);text-underline-offset:.35em}
-.svc-mo .svc-col-h a:hover,.svc-mo .svc-col-h a[aria-current=page]{color:var(--rp-sun)}
+.svc-mo .svc-col-h a:hover,.svc-mo .svc-col-h a[aria-current=page]{text-decoration-color:currentColor}
 .svc-mo ul{display:flex;flex-wrap:wrap;gap:0 1.1rem}
 .svc-mo li a{display:inline-flex;align-items:center;min-height:44px;color:var(--rp-text-soft);text-decoration:none;font:500 .93rem/1.3 var(--rp-font-body);transition:color .2s}
-.svc-mo li a:hover,.svc-mo li a[aria-current=page]{color:var(--rp-sun)}
+.svc-mo li a:hover,.svc-mo li a[aria-current=page]{color:var(--rp-saffron)}
 .svc-drop-home{display:none}
 
 /* ---- a page of services, over the cave ---- */
 html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was */
-.svc-on .top{position:fixed;z-index:6;padding-block:.55rem;background:rgba(4,2,44,.9);-webkit-backdrop-filter:blur(12px) saturate(1.2);backdrop-filter:blur(12px) saturate(1.2);box-shadow:0 12px 30px -16px rgba(0,0,0,.9)}
-.svc-on .top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,158,32,.5) 18%,rgba(255,87,34,.45) 82%,transparent);pointer-events:none}
-.svc-view{position:fixed;inset:0;z-index:5;overflow-y:auto;overscroll-behavior:contain;color:var(--rp-text);background:var(--rp-ink);animation:svc-in .45s ease-out}
-.svc-view::before{content:"";position:fixed;inset:0;pointer-events:none; /* violet light from above, a faint flame low at the side, the night deepening downwards */
-  background:radial-gradient(70% 55% at 88% -14%,rgba(62,15,141,.8),transparent 70%),radial-gradient(55% 45% at -6% 16%,rgba(62,15,141,.42),transparent 72%),
-    radial-gradient(42% 38% at 102% 104%,rgba(255,87,34,.13),transparent 70%),radial-gradient(40% 34% at -2% 102%,rgba(255,158,32,.06),transparent 70%),
-    linear-gradient(180deg,#06034c 0%,#040238 46%,#02011f 100%)}
-.svc-view::after{content:"";position:fixed;inset:0;pointer-events:none;background:var(--svc-grain);opacity:.05}
+.svc-on .top{position:fixed;z-index:6;padding-block:.55rem;background:#03022b} /* a solid ink bar */
+.svc-on .top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--rp-edge,rgba(255,158,32,.28));pointer-events:none} /* with one hairline */
+.svc-on .top .svc-menu{background:transparent}
+.svc-view{position:fixed;inset:0;z-index:5;overflow-y:auto;overscroll-behavior:contain;color:var(--rp-text);background:#03022b;animation:svc-in .2s ease-out}
 .svc-view[hidden]{display:none}
-.svc-page{position:relative;z-index:1;animation:svc-in .45s ease-out}
+.svc-page{position:relative;z-index:1;animation:svc-in .2s ease-out}
 @keyframes svc-in{from{opacity:0}to{opacity:1}}
 .svc-wrap{max-width:72rem;margin-inline:auto}
 
-/* the title band: a picture of the walk in the owner's violet and indigo, the words on the left */
-.svc-band{position:relative;isolation:isolate;overflow:hidden;display:grid;align-items:end;min-height:clamp(27rem,64vh,39rem);padding:clamp(7.5rem,18vh,10rem) var(--gutter) clamp(3rem,7vh,4.6rem)}
-.svc-band::before{content:"";position:absolute;inset:0;z-index:-2;background:var(--svc-pic) 50% 45%/cover;filter:grayscale(1) contrast(1.18) brightness(.66);-webkit-mask-image:linear-gradient(#000 55%,transparent 99%);mask-image:linear-gradient(#000 55%,transparent 99%)}
-.svc-band::after{content:"";position:absolute;inset:0;z-index:-1;
-  background:linear-gradient(90deg,rgba(3,2,43,.94) 0%,rgba(3,2,43,.78) 34%,rgba(18,6,84,.32) 72%,rgba(62,15,141,.2) 100%),
-    radial-gradient(42% 70% at 88% 92%,rgba(255,87,34,.24),transparent 70%),
-    linear-gradient(180deg,rgba(62,15,141,.62) 0%,rgba(36,12,118,.42) 52%,rgba(3,2,43,.6) 100%);
-  -webkit-mask-image:linear-gradient(#000 60%,transparent 100%);mask-image:linear-gradient(#000 60%,transparent 100%)} /* it fades into the page below: no edge */
+/* the title band: a picture of the walk under one flat veil of ink (no fading mask, no vignette), closed by a hairline; the words on the left */
+.svc-band{position:relative;isolation:isolate;overflow:hidden;display:grid;align-items:end;min-height:clamp(27rem,64vh,39rem);padding:clamp(7.5rem,18vh,10rem) var(--gutter) clamp(3rem,7vh,4.6rem);border-bottom:1px solid var(--svc-edge)}
+.svc-band::before{content:"";position:absolute;inset:0;z-index:-2;background:var(--svc-pic) 50% 45%/cover;filter:grayscale(1)}
+.svc-band::after{content:"";position:absolute;inset:0;z-index:-1;background:rgba(3,2,43,.78)}
 .svc-band-falls{--svc-pic:url(img/cave.webp)}
 .svc-band-forest{--svc-pic:url(img/forest.webp)}
 .svc-band .svc-wrap{display:flex;flex-direction:column;align-items:flex-start;width:100%}
 .svc-band .svc-wrap>*{max-width:100%}
 .svc-band-eye{margin-top:.4rem}
-.svc-band h1{max-width:18ch;margin:.5rem 0 0;font:400 clamp(2.9rem,6.6vw,5.4rem)/1.04 var(--rp-font-serif);letter-spacing:-.005em;color:#fff;text-wrap:balance;overflow-wrap:anywhere;text-shadow:0 2px 30px rgba(3,2,43,.7)}
-.svc-band-lead{max-width:40rem;margin-top:1rem;font-size:clamp(1.08rem,1.45vw,1.24rem);line-height:1.62;color:rgba(255,248,240,.88);text-wrap:pretty}
+.svc-band h1{max-width:20ch;margin:.6rem 0 0;font:400 clamp(2.6rem,5.4vw,4.4rem)/1.08 var(--rp-font-serif);letter-spacing:.06em;text-transform:uppercase;color:var(--rp-text);text-wrap:balance;overflow-wrap:break-word}
+.svc-band h1::after{content:"";display:block;width:220px;max-width:70%;height:20px;margin-top:1rem;background:var(--rp-orn) 0 50%/contain no-repeat}
+.svc-band-lead{max-width:40rem;margin-top:1rem;font-size:clamp(1.08rem,1.45vw,1.24rem);line-height:1.62;color:var(--rp-text-soft);text-wrap:pretty}
 .svc-band .svc-acts{margin-top:1.8rem}
-.svc-crumbs{display:flex;flex-wrap:wrap;align-items:center;margin-bottom:1.1rem;font:500 .88rem/1.3 var(--rp-font-body);color:var(--rp-text-dim)}
+.svc-crumbs{display:flex;flex-wrap:wrap;align-items:center;column-gap:.8rem;margin-bottom:.9rem;font:600 .74rem/1.3 var(--rp-font-display);letter-spacing:.14em;text-transform:uppercase;color:var(--rp-text-dim)}
 .svc-crumbs a{display:inline-flex;align-items:center;min-height:44px;color:var(--rp-text-soft);text-decoration:none;transition:color .2s}
-.svc-crumbs a:hover{color:var(--rp-sun);text-decoration:underline;text-underline-offset:.35em}
-.svc-crumbs a::after{content:"";display:inline-block;width:6px;height:6px;margin:0 .75rem 0 .65rem;border:solid var(--rp-text-dim);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
-.svc-crumbs [aria-current]{color:var(--rp-text)}
+.svc-crumbs a:hover{color:var(--rp-saffron);text-decoration:underline;text-underline-offset:.4em}
+.svc-crumbs>*{display:inline-flex;align-items:center}
+.svc-crumbs>*+*::before{content:"";flex:none;width:5px;height:5px;margin-right:.75rem;border:1px solid var(--rp-saffron);transform:rotate(45deg)} /* the small diamond goes with the next step, so a trail that wraps never ends in one */
+.svc-crumbs [aria-current]{color:var(--rp-saffron)}
 /* the other five services: a lower band, a quieter picture */
 .svc-band-minor{min-height:clamp(19rem,44vh,26rem)}
-.svc-band-minor::before{filter:grayscale(1) contrast(1.1) brightness(.48)}
-.svc-band-minor h1{font-size:clamp(2.3rem,4.8vw,3.8rem)}
+.svc-band-minor::before{filter:grayscale(1) brightness(.7)}
+.svc-band-minor h1{font-size:clamp(2.1rem,4vw,3.2rem)}
 
 .svc-main{max-width:calc(72rem + 2 * var(--gutter));margin-inline:auto;padding:clamp(2.8rem,7vh,4.6rem) var(--gutter) clamp(2.5rem,7vh,4.5rem)}
 .svc-sec{margin-bottom:clamp(3.4rem,9vh,5.6rem)}
-.svc-sec-h{font:400 clamp(1.75rem,3vw,2.55rem)/1.18 var(--rp-font-serif);letter-spacing:.003em;color:#fff;text-wrap:balance}
-.svc-sec-h.svc-caps,.svc-call-h.svc-caps{font-size:clamp(1.4rem,2.3vw,1.95rem);letter-spacing:.055em;line-height:1.28}
+/* a section's title: engraved capitals with round 28's small diamond under them */
+.svc-sec-h{font:400 clamp(1.4rem,2.3vw,1.95rem)/1.28 var(--rp-font-serif);letter-spacing:.07em;text-transform:uppercase;color:var(--rp-text);text-wrap:balance}
+.svc-sec-h::after{content:"";display:block;width:220px;max-width:70%;height:20px;margin-top:.75rem;background:var(--rp-orn) 0 50%/contain no-repeat}
+.svc-call-h.svc-caps{font-size:clamp(1.3rem,2.2vw,1.8rem);letter-spacing:.06em;line-height:1.3}
 .svc-lead{max-width:44rem;margin:.85rem 0 1.9rem;font-size:1.05rem;line-height:1.7;color:var(--rp-text-soft);text-wrap:pretty}
 .svc-sec-head{margin-bottom:1.6rem}
 .svc-sec-head .svc-lead{margin-bottom:0}
-/* a page's own opening words: a quotation set large */
-.svc-text{position:relative;max-width:50rem;margin:0 0 clamp(2.4rem,6vh,3.4rem);padding-left:1.5rem;font:400 clamp(1.3rem,2.1vw,1.65rem)/1.55 var(--rp-font-serif);color:#fff;text-wrap:pretty}
-.svc-text::before{content:"";position:absolute;left:0;top:.25em;bottom:.25em;width:3px;border-radius:3px;background:var(--rp-cta)}
+/* a page's own opening words: a quotation set large, by a single saffron line */
+.svc-text{position:relative;max-width:50rem;margin:0 0 clamp(2.4rem,6vh,3.4rem);padding-left:1.5rem;font:400 clamp(1.3rem,2.1vw,1.65rem)/1.55 var(--rp-font-serif);color:var(--rp-text);text-wrap:pretty}
+.svc-text::before{content:"";position:absolute;left:0;top:.25em;bottom:.25em;width:1px;background:var(--rp-saffron)}
 .svc-about{margin-bottom:clamp(3rem,8vh,4.6rem)}
 .svc-about .svc-text{margin-bottom:1.4rem}
 .svc-about-p{max-width:46rem;padding-left:1.5rem;font-size:1.06rem;line-height:1.75;color:var(--rp-text-soft)}
@@ -164,22 +173,24 @@ html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was *
 /* the parts of the Pooja page, at its top */
 .svc-secnav ul{list-style:none;padding:0;margin:0 0 clamp(2.6rem,6vh,3.6rem);display:flex;flex-wrap:wrap;gap:.6rem}
 
-/* the price lists: each name runs to its price along a dotted leader; the numerals are saffron */
-.svc-sheet{list-style:none;margin:0;padding:.35rem clamp(1.1rem,2.6vw,2rem);background:var(--svc-card);border:1px solid var(--svc-edge);border-radius:var(--svc-r);box-shadow:var(--svc-shadow);color:var(--rp-text)}
-.svc-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:.5rem 1.4rem;padding:1.05rem .35rem;border-top:1px solid rgba(170,156,255,.12);border-radius:10px}
+/* the price lists, as in round 28: a framed list with engraved corners; each name runs to its price along a dotted saffron leader, then its outlined button; hairlines between the rows */
+.svc-sheet{position:relative;list-style:none;margin:0;padding:clamp(.6rem,1.4vw,1rem) clamp(1.3rem,3vw,2.4rem);background:var(--svc-corners),var(--svc-card);border:1px solid var(--svc-edge);border-radius:var(--svc-r);color:var(--rp-text)}
+.svc-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:.5rem 1.4rem;padding:1.1rem .35rem;border-top:1px solid var(--svc-edge)}
 .svc-row:first-child{border-top-color:transparent}
 .svc-what{min-width:0}
-.svc-name{display:flex;align-items:baseline;gap:.85rem;font:400 1.2rem/1.35 var(--rp-font-serif);color:#fff}
-.svc-name::after{content:"";flex:1 1 1.5rem;min-width:1.5rem;border-bottom:1px dotted rgba(255,158,32,.38);transform:translateY(-.3em)}
+.svc-name{display:flex;align-items:baseline;gap:.85rem;font:400 1.22rem/1.35 var(--rp-font-serif);color:var(--rp-text)}
+.svc-name::after{content:"";flex:1 1 1.5rem;min-width:1.5rem;border-bottom:1px dotted rgba(255,158,32,.45);transform:translateY(-.3em)}
 .svc-sub{margin-top:.15rem;font-size:.9rem;line-height:1.45;color:var(--rp-text-dim)}
-.svc-price{min-width:4.6ch;font:600 1.3rem/1.2 var(--rp-font-body);color:var(--rp-sun);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums lining-nums}
-.svc-cur{margin-right:.08em;font-weight:500;opacity:.85}
-.svc-row .svc-btn{min-height:44px;padding:.4rem 1rem;font-size:.86rem}
-.svc-flash{animation:svc-flash 2.4s ease-out 1}
-@keyframes svc-flash{0%,35%{background-color:rgba(255,158,32,.15);box-shadow:inset 0 0 0 1px rgba(255,158,32,.65)}100%{background-color:rgba(255,158,32,0);box-shadow:inset 0 0 0 1px rgba(255,158,32,0)}}
-/* the eleven consultations: one wide menu, in two columns on wide screens */
+.svc-price{min-width:4.6ch;font:500 1.42rem/1.2 var(--rp-font-display);letter-spacing:.02em;color:var(--rp-saffron);text-align:right;white-space:nowrap;font-variant-numeric:lining-nums}
+.svc-cur{margin-right:.1em;font:500 .8em/1 var(--rp-font-body)} /* Cinzel has no rupee sign */
+.svc-row .svc-btn{min-height:44px;padding:.4rem 1rem;font-size:.82rem}
+/* arriving at a part of a page: a flat saffron outline that fades */
+.svc-flash{outline:1px solid transparent;outline-offset:-1px;animation:svc-flash 2.4s ease-out 1}
+@keyframes svc-flash{0%,35%{outline-color:rgba(255,158,32,.9)}100%{outline-color:rgba(255,158,32,0)}}
+/* the eleven consultations: one wide menu, in two columns on wide screens, divided by a hairline */
 @media(min-width:1100px){
-  .svc-sheet-2{display:grid;grid-template-columns:1fr 1fr;column-gap:3rem;background:linear-gradient(rgba(170,156,255,.14),rgba(170,156,255,.14)) 50% 50%/1px calc(100% - 3rem) no-repeat,var(--svc-card)}
+  .svc-sheet-2{display:grid;grid-template-columns:1fr 1fr;column-gap:3rem}
+  .svc-sheet-2::before{content:"";position:absolute;left:50%;top:1.5rem;bottom:1.5rem;width:1px;background:var(--svc-edge)}
   .svc-sheet-2 .svc-row:nth-child(2){border-top-color:transparent}
   .svc-sheet-2 .svc-row{grid-template-columns:1fr auto;grid-template-areas:"what price" "what btn";row-gap:.55rem;align-items:start}
   .svc-sheet-2 .svc-what{grid-area:what;align-self:center}
@@ -188,8 +199,8 @@ html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was *
   .svc-sheet-2 .svc-name::after{display:none}
 }
 /* the daily puja items: tiles */
-.svc-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,14.5rem),1fr));gap:1rem;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
-.svc-tiles .svc-row{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:.55rem;padding:1.35rem 1.25rem 1.25rem;background:var(--svc-card);border:1px solid var(--svc-edge);border-radius:14px;box-shadow:var(--svc-shadow);transition:border-color .3s,box-shadow .3s,transform .3s var(--rp-ease)}
+.svc-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,14.5rem),1fr));gap:1rem;padding:0;background:none;border:0;border-radius:0}
+.svc-tiles .svc-row{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:.55rem;padding:1.35rem 1.25rem 1.25rem;background:var(--svc-card);border:1px solid var(--svc-edge);border-radius:var(--svc-r);transition:border-color .2s}
 .svc-tiles .svc-row:first-child{border-top-color:var(--svc-edge)}
 .svc-tiles .svc-name{display:block;font-size:1.14rem}
 .svc-tiles .svc-name::after{display:none}
@@ -201,17 +212,17 @@ html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was *
 /* the cards: services, guides, and the parts of a service */
 .svc-cards,.svc-dl,.svc-steps{list-style:none;padding:0;margin:0 0 clamp(3rem,8vh,4.5rem);display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1.1rem}
 .svc-dl{margin:0}
-.svc-card{position:relative;padding:1.6rem 1.6rem 1.5rem;color:var(--rp-text);background:var(--svc-card);border:1px solid var(--svc-edge);border-radius:var(--svc-r);box-shadow:var(--svc-shadow);transition:border-color .3s,box-shadow .3s,transform .3s var(--rp-ease)}
-@media(hover:hover){
-  .svc-card:hover,.svc-tiles .svc-row:hover{border-color:rgba(255,158,32,.45);box-shadow:0 30px 60px -32px rgba(255,87,34,.5),var(--svc-shadow);transform:translateY(-3px)}
+.svc-card{position:relative;padding:1.6rem 1.6rem 1.5rem;color:var(--rp-text);background:var(--svc-card);border:1px solid var(--svc-edge);border-radius:var(--svc-r);transition:border-color .2s}
+@media(hover:hover){ /* only what can be pressed answers the pointer */
+  :is(.svc-card,.svc-tiles .svc-row):has(a):hover{border-color:var(--rp-saffron)}
 }
-.svc-card .svc-t{margin-bottom:.5rem;font:400 1.38rem/1.3 var(--rp-font-serif);color:#fff;text-wrap:balance;transition:color .2s}
+.svc-card .svc-t{margin-bottom:.5rem;font:400 1.36rem/1.3 var(--rp-font-serif);color:var(--rp-text);text-wrap:balance;transition:color .2s}
 .svc-card p,.svc-card dd,.svc-steps li{font-size:1rem;line-height:1.68;color:var(--rp-text-soft)}
-.svc-card dt{margin-bottom:.45rem;font:400 1.26rem/1.3 var(--rp-font-serif);color:#fff;text-wrap:balance}
+.svc-card dt{margin-bottom:.45rem;font:400 1.24rem/1.3 var(--rp-font-serif);color:var(--rp-text);text-wrap:balance}
 .svc-card dd{margin:0}
 .svc-card>.svc-ico{margin-bottom:1.1rem}
 .svc-scard{padding-bottom:3rem}
-.svc-scard>.svc-i{position:absolute;right:1.4rem;bottom:1.3rem;width:18px;height:18px;color:var(--rp-saffron);transition:transform .3s}
+.svc-scard>.svc-i{position:absolute;right:1.4rem;bottom:1.3rem;width:18px;height:18px;color:var(--rp-saffron);transition:transform .2s}
 .svc-scard:hover>.svc-i{transform:translateX(4px)}
 .svc-cards-minor .svc-card{padding:1.4rem 1.4rem 2.8rem}
 .svc-cards-minor .svc-ico{width:46px;height:46px}
@@ -222,54 +233,51 @@ html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was *
 .svc-pdf{display:flex;flex-direction:column;align-items:flex-start}
 .svc-pdf .svc-acts{margin-top:auto;padding-top:1.2rem}
 .svc-cards-3{grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}
-/* numbered cards */
+/* numbered cards: saffron numerals in Cinzel, and a short hairline after them */
 .svc-num{counter-reset:svc-n}
 .svc-num>.svc-card{counter-increment:svc-n}
-.svc-num>.svc-card::before{content:counter(svc-n,decimal-leading-zero);display:flex;align-items:center;gap:.75rem;margin-bottom:.95rem;font:700 .86rem/1 var(--rp-font-body);letter-spacing:.12em;color:var(--rp-saffron)}
-.svc-num>.svc-card::after{content:"";position:absolute;left:3.75rem;top:2.03rem;width:2.4rem;height:1px;background:linear-gradient(90deg,var(--rp-saffron),transparent)}
+.svc-num>.svc-card::before{content:counter(svc-n,decimal-leading-zero);display:flex;align-items:center;gap:.75rem;margin-bottom:.95rem;font:600 .92rem/1 var(--rp-font-display);letter-spacing:.12em;color:var(--rp-saffron)}
+.svc-num>.svc-card::after{content:"";position:absolute;left:3.75rem;top:2.03rem;width:2.4rem;height:1px;background:rgba(255,158,32,.45)}
 @media(min-width:760px){.svc-two{grid-template-columns:1fr 1fr}}
 /* a ruled list with large numerals (Yoga & Meditation) */
 .svc-list{counter-reset:svc-n;grid-template-columns:repeat(auto-fit,minmax(min(100%,27rem),1fr));gap:0 3.5rem}
-.svc-list>.svc-card{counter-increment:svc-n;padding:1.6rem 0 1.6rem 4.4rem;background:none;border:0;border-top:1px solid rgba(170,156,255,.16);border-radius:0;box-shadow:none}
-.svc-list>.svc-card:hover{transform:none;box-shadow:none}
-.svc-list>.svc-card::before{content:counter(svc-n,decimal-leading-zero);position:absolute;left:0;top:1.45rem;font:400 2.2rem/1 var(--rp-font-serif);color:transparent;background:var(--svc-sun-text);-webkit-background-clip:text;background-clip:text}
-/* the seven chakras: a ladder along a line of light */
+.svc-list>.svc-card{counter-increment:svc-n;padding:1.6rem 0 1.6rem 4.4rem;background:none;border:0;border-top:1px solid var(--svc-edge);border-radius:0}
+.svc-list>.svc-card::before{content:counter(svc-n,decimal-leading-zero);position:absolute;left:0;top:1.5rem;font:400 2.1rem/1 var(--rp-font-display);color:var(--rp-saffron)}
+/* the seven chakras: a ladder along one saffron line, each step on it a small ring */
 .svc-ladder{position:relative;display:flex;flex-direction:column;gap:1.1rem;max-width:62rem;margin-inline:auto}
-.svc-ladder::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:linear-gradient(transparent,rgba(255,158,32,.7) 8%,rgba(255,87,34,.85) 50%,rgba(255,158,32,.7) 92%,transparent);box-shadow:0 0 14px rgba(255,120,40,.45)}
+.svc-ladder::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,158,32,.55)}
 .svc-ladder>.svc-card{width:calc(50% - 3rem)}
 .svc-ladder>.svc-card:nth-child(even){align-self:flex-end}
-.svc-ladder>.svc-card::after{content:"";position:absolute;top:50%;right:calc(-3rem - 7px);width:14px;height:14px;margin-top:-7px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff3dc,#ff9e20 55%,#c2410c);box-shadow:0 0 0 4px rgba(255,158,32,.14),0 0 18px rgba(255,120,40,.7)}
-.svc-ladder>.svc-card:nth-child(even)::after{right:auto;left:calc(-3rem - 7px)}
-.svc-ladder>.svc-card::before{content:"";position:absolute;top:50%;right:-3rem;width:3rem;height:1px;background:linear-gradient(90deg,rgba(255,158,32,.5),rgba(255,158,32,.15))}
-.svc-ladder>.svc-card:nth-child(even)::before{right:auto;left:-3rem;background:linear-gradient(270deg,rgba(255,158,32,.5),rgba(255,158,32,.15))}
-/* a flow of steps along one line (Marma Therapy, and the steps of a Reiki session) */
+.svc-ladder>.svc-card::after{content:"";position:absolute;top:50%;right:calc(-3rem - 6px);width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#03022b;border:1px solid var(--rp-saffron)}
+.svc-ladder>.svc-card:nth-child(even)::after{right:auto;left:calc(-3rem - 6px)}
+.svc-ladder>.svc-card::before{content:"";position:absolute;top:50%;right:-3rem;width:3rem;height:1px;background:var(--svc-edge)}
+.svc-ladder>.svc-card:nth-child(even)::before{right:auto;left:-3rem}
+/* a flow of steps along one line (Marma Therapy, and the steps of a Reiki session): numerals in thin saffron rings */
 .svc-flow,.svc-steps{counter-reset:svc-n;position:relative}
 .svc-flow>.svc-card,.svc-steps>li{counter-increment:svc-n;padding-top:1.7rem}
-.svc-flow>.svc-card::before,.svc-steps>li::before{content:counter(svc-n);display:grid;place-items:center;width:2.9rem;height:2.9rem;margin-bottom:1.05rem;border-radius:50%;font:700 1.1rem/1 var(--rp-font-body);color:var(--rp-cta-ink);
-  background:var(--rp-cta);box-shadow:0 0 0 4px rgba(4,2,46,.9),0 0 0 5px rgba(255,158,32,.35),0 0 22px -4px rgba(255,120,40,.7)}
-.svc-steps strong{display:block;margin-bottom:.45rem;font:400 1.3rem/1.3 var(--rp-font-serif);color:#fff}
+.svc-flow>.svc-card::before,.svc-steps>li::before{content:counter(svc-n);display:grid;place-items:center;width:2.9rem;height:2.9rem;margin-bottom:1.05rem;border-radius:50%;font:600 1.1rem/1 var(--rp-font-display);color:var(--rp-saffron);
+  background:transparent;border:1px solid var(--rp-saffron)}
+.svc-steps strong{display:block;margin-bottom:.45rem;font:400 1.3rem/1.3 var(--rp-font-serif);color:var(--rp-text)}
 @media(min-width:900px){
   .svc-flow,.svc-steps{grid-template-columns:repeat(4,1fr)}
-  .svc-flow::before,.svc-steps::before{content:"";position:absolute;left:12.5%;right:12.5%;top:3.15rem;height:1px;background:linear-gradient(90deg,rgba(255,158,32,.15),rgba(255,158,32,.6),rgba(255,158,32,.15))}
-  .svc-flow>.svc-card,.svc-steps>li{display:flex;flex-direction:column;align-items:center;text-align:center;background:none;border-color:transparent;box-shadow:none}
-  .svc-flow>.svc-card:hover,.svc-steps>li:hover{background:var(--svc-card);border-color:var(--svc-edge);transform:none}
+  .svc-flow::before,.svc-steps::before{content:"";position:absolute;left:12.5%;right:12.5%;top:3.15rem;height:1px;background:var(--svc-edge)}
+  .svc-flow>.svc-card,.svc-steps>li{display:flex;flex-direction:column;align-items:center;text-align:center;background:none;border-color:transparent}
+  .svc-flow>.svc-card::before,.svc-steps>li::before{background:#03022b} /* the line runs behind the rings, not through them */
 }
 /* a note set apart: Vastu's "practical remedies" */
-.svc-note{max-width:58rem;margin-inline:auto;padding:clamp(2.2rem,5vw,3.2rem) clamp(1.5rem,5vw,3.6rem);text-align:center;background:radial-gradient(70% 90% at 50% 0,rgba(62,15,141,.6),transparent 70%),var(--svc-card);border:1px solid var(--svc-edge);border-radius:20px}
-.svc-note .svc-lead{max-width:44rem;margin:1rem auto 0;font:400 clamp(1.12rem,1.6vw,1.3rem)/1.7 var(--rp-font-serif);color:#fff}
+.svc-note{max-width:58rem;margin-inline:auto;padding:clamp(2.2rem,5vw,3.2rem) clamp(1.5rem,5vw,3.6rem);text-align:center;background:var(--svc-corners),var(--svc-card);border:1px solid var(--svc-edge);border-radius:var(--svc-r)}
+.svc-note .svc-sec-h::after{margin-inline:auto;background-position:50% 50%}
+.svc-note .svc-lead{max-width:44rem;margin:1rem auto 0;font:400 clamp(1.12rem,1.6vw,1.3rem)/1.7 var(--rp-font-serif);color:var(--rp-text)}
 
-/* the call to book: violet, with a flame in its corner */
-.svc-call{position:relative;isolation:isolate;overflow:hidden;margin:0 0 clamp(3rem,8vh,4.5rem);padding:clamp(2.4rem,5.5vw,3.8rem) clamp(1.4rem,5vw,3.6rem);text-align:center;border-radius:22px;text-shadow:none;
-  background:radial-gradient(60% 95% at 100% 0,rgba(255,87,34,.3),transparent 62%),radial-gradient(50% 80% at 0 100%,rgba(255,158,32,.16),transparent 62%),linear-gradient(120deg,#3e0f8d 0%,#26108a 46%,#0b0672 100%);
-  border:1px solid rgba(255,158,32,.3);box-shadow:0 30px 70px -32px rgba(62,15,141,.95)}
-.svc-call::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--svc-grain);opacity:.07;pointer-events:none}
-.svc-call-h{max-width:30ch;margin:0 auto .85rem;font:400 clamp(1.55rem,3vw,2.35rem)/1.25 var(--rp-font-serif);color:#fff;text-wrap:balance}
-.svc-call-p{font-size:1.1rem;line-height:1.6;color:rgba(255,248,240,.9)}
+/* the call to book: the one violet panel of a place */
+.svc-call{position:relative;margin:0 0 clamp(3rem,8vh,4.5rem);padding:clamp(2.4rem,5.5vw,3.8rem) clamp(1.4rem,5vw,3.6rem);text-align:center;border-radius:var(--svc-r);text-shadow:none;
+  background:#3e0f8d;border:1px solid var(--svc-edge)}
+.svc-call:not(.svc-call-s){background:var(--svc-corners),#3e0f8d}
+.svc-call-h{max-width:30ch;margin:0 auto .85rem;font:400 clamp(1.4rem,2.5vw,2rem)/1.3 var(--rp-font-serif);letter-spacing:.05em;color:var(--rp-text);text-wrap:balance}
+.svc-call-p{font-size:1.1rem;line-height:1.6;color:var(--rp-text)}
 .svc-call .svc-acts{justify-content:center}
-.svc-call .svc-btn.svc-alt{color:#ffd29a;border-color:rgba(255,190,110,.6);background:rgba(3,2,43,.22)}
-.svc-call .svc-btn.svc-alt:hover{color:#fff;border-color:#ffc27a;background:rgba(3,2,43,.38)}
 .svc-call-s{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem 2rem;padding:clamp(1.5rem,3vw,2.1rem) clamp(1.5rem,3.5vw,2.6rem);text-align:left}
-.svc-call-s .svc-call-p{flex:1 1 15rem;font:400 1.32rem/1.45 var(--rp-font-serif);color:#fff}
+.svc-call-s .svc-call-p{flex:1 1 15rem;font:400 1.32rem/1.45 var(--rp-font-serif);color:var(--rp-text)}
 .svc-call-s .svc-acts{margin:0}
 /* Tantra Sadhana, above the call to begin it */
 .svc-sadhana-t{display:grid;grid-template-columns:auto 1fr;column-gap:1.3rem;align-items:center;margin-bottom:1.6rem}
@@ -277,19 +285,16 @@ html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was *
 .svc-sadhana-t .svc-ico svg{width:36px;height:36px}
 .svc-sadhana-t .svc-lead{margin:.5rem 0 0}
 
-/* the three main services as cards: the saffron edge marks them */
+/* the three main services as cards: a solid saffron frame marks them, and they stay larger than the other five */
 .svc-pgrid{list-style:none;padding:0;margin:0;display:grid;gap:1.1rem}
 .svc-pgrid-3{grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))}
 .svc-pgrid-s{grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))}
-.svc-pcard{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;padding:1.75rem 1.6rem 1.55rem;border-radius:20px;color:var(--rp-text);text-shadow:none;
-  background:radial-gradient(95% 75% at 100% 0,rgba(62,15,141,.9),transparent 70%),linear-gradient(180deg,rgba(24,11,108,.94),rgba(7,4,66,.95));border:1px solid rgba(170,156,255,.2);box-shadow:var(--svc-shadow);transition:border-color .3s,box-shadow .3s,transform .3s var(--rp-ease)}
-.svc-pcard::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--rp-cta)}
-.svc-pcard::after{content:"";position:absolute;z-index:-1;right:-6rem;bottom:-7rem;width:17rem;height:17rem;border-radius:50%;background:radial-gradient(circle,rgba(255,110,40,.2),transparent 66%);pointer-events:none}
-@media(hover:hover){.svc-pcard:hover{border-color:rgba(255,158,32,.42);box-shadow:0 34px 70px -34px rgba(255,87,34,.55),var(--svc-shadow)}}
+.svc-pcard{position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:1.75rem 1.6rem 1.55rem;border-radius:var(--svc-r);color:var(--rp-text);text-shadow:none;
+  background:var(--svc-card);border:1px solid var(--rp-saffron)}
 .svc-pcard>.svc-ico{margin-bottom:1.05rem}
-.svc-pcard .svc-t{margin:.3rem 0 .55rem;font:400 clamp(1.95rem,3vw,2.45rem)/1.08 var(--rp-font-serif);color:#fff;transition:color .2s}
+.svc-pcard .svc-t{margin:.3rem 0 .55rem;font:400 clamp(1.95rem,3vw,2.45rem)/1.08 var(--rp-font-serif);color:var(--rp-text);transition:color .2s}
 .svc-pcard .svc-t a{color:inherit;text-decoration:none}
-.svc-pcard .svc-t a:hover{color:var(--rp-sun)}
+.svc-pcard .svc-t a:hover{color:var(--rp-saffron)}
 .svc-pc-line{max-width:40rem;font-size:1.02rem;line-height:1.65;color:var(--rp-text-soft)}
 .svc-pcard .svc-tags{margin-top:1.1rem}
 .svc-pcard .svc-acts{margin-top:auto;padding-top:1.45rem}
@@ -298,44 +303,42 @@ html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was *
 .svc-pcard-s>.svc-ico svg{width:26px;height:26px}
 .svc-pcard-s .svc-t{font-size:1.65rem}
 .svc-pcard-s .svc-pc-line{font-size:.95rem}
-.svc-pcard-s>.svc-i{position:absolute;right:1.35rem;bottom:1.25rem;width:18px;height:18px;color:var(--rp-saffron);transition:transform .3s}
+.svc-pcard-s>.svc-i{position:absolute;right:1.35rem;bottom:1.25rem;width:18px;height:18px;color:var(--rp-saffron);transition:transform .2s}
 .svc-pcard-s:hover>.svc-i{transform:translateX(4px)}
 
 /* the way on, and home */
-.svc-onward{margin:0 0 1.5rem;padding-top:clamp(2.3rem,6vh,3.3rem);border-top:1px solid rgba(170,156,255,.15)}
-.svc-onward .svc-sec-h{margin-bottom:1.3rem;font-size:clamp(1.4rem,2.2vw,1.8rem)}
-.svc-onward .svc-sec-h.svc-caps{font-size:clamp(1.1rem,1.6vw,1.3rem)}
+.svc-onward{margin:0 0 1.5rem;padding-top:clamp(2.3rem,6vh,3.3rem);border-top:1px solid var(--svc-edge)}
+.svc-onward .svc-sec-h{margin-bottom:1.3rem;font-size:clamp(1.15rem,1.7vw,1.4rem)}
 .svc-onward-minor{border-top:0;padding-top:.6rem}
+.svc-onward-minor .svc-sec-h::after{display:none}
 .svc-back{display:flex;justify-content:center;margin-top:2.2rem}
 .svc-dock{display:none}
 /* the foot of every page, and the three main services in the foot of the home page */
-.svc-foot{position:relative;z-index:1;padding:1.8rem var(--gutter) 2rem;border-top:1px solid rgba(170,156,255,.14);background:rgba(2,1,31,.6)}
+.svc-foot{position:relative;z-index:1;padding:1.8rem var(--gutter) 2rem;border-top:1px solid var(--svc-edge);background:#03022b}
 .svc-foot .svc-wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem 2rem}
 .svc-foot-name{font:600 .82rem/1.5 var(--rp-font-display);letter-spacing:.16em;color:var(--rp-saffron)}
 .svc-foot-nav{display:flex;flex-wrap:wrap;gap:0 1.4rem}
-:is(.svc-foot,.svc-foot-nav) a{display:inline-flex;align-items:center;min-height:44px;color:var(--rp-text-soft);text-decoration:none;font-size:.98rem;transition:color .25s}
-:is(.svc-foot,.svc-foot-nav) a:hover{color:var(--rp-sun);text-decoration:underline;text-underline-offset:.3em}
+:is(.svc-foot,.svc-foot-nav) a{display:inline-flex;align-items:center;min-height:44px;color:var(--rp-text-soft);text-decoration:none;font-size:.98rem;transition:color .2s}
+:is(.svc-foot,.svc-foot-nav) a:hover{color:var(--rp-saffron);text-decoration:underline;text-underline-offset:.3em}
 
 /* ---- the overview on the home page, after the walk ---- */
 .services{position:relative;padding:clamp(3.5rem,10vh,6rem) var(--gutter) clamp(3rem,10vh,6rem)}
-:root:not(.deep) .services{background:radial-gradient(70% 45% at 85% 0,rgba(62,15,141,.55),transparent 70%),linear-gradient(180deg,var(--night),#05034a 18%,#03022b 82%,var(--night))} /* without the cave: the owner's indigo */
+:root:not(.deep) .services{background:#03022b} /* without the cave: the plain ink ground */
 .deep .services{padding-top:clamp(5rem,26vh,15rem)} /* after the walk the open bundle is seen alone for a moment */
 .services .svc-home{max-width:66rem;container-type:inline-size}
 @media(min-width:761px) and (min-aspect-ratio:1/1){
   .deep .services{padding-top:clamp(6rem,62vh,44rem)} /* the camera first takes the open bundle aside, to the right; only then the first panel comes up */
   .deep .services .svc-home{max-width:calc(52vw - var(--gutter))} /* beside the open bundle, whose leftmost leaf begins at about 52% of the width */
 }
-.services .svc-panel{position:relative;background:linear-gradient(180deg,rgba(14,8,94,.9),rgba(5,3,56,.92));border:1px solid rgba(170,156,255,.18);border-radius:22px;box-shadow:var(--svc-shadow);text-shadow:none} /* the cave is seen a little through them */
-.services .svc-title{overflow:hidden;padding:clamp(2.1rem,4.2vw,3rem) clamp(1.6rem,4vw,2.8rem)}
-.services .svc-title::before{content:"";position:absolute;right:-8rem;top:-10rem;width:27rem;height:27rem;border-radius:50%;background:radial-gradient(circle,rgba(62,15,141,.95),transparent 68%);pointer-events:none}
-.services .svc-title::after{content:"";position:absolute;left:-7rem;bottom:-11rem;width:23rem;height:23rem;border-radius:50%;background:radial-gradient(circle,rgba(255,87,34,.17),transparent 68%);pointer-events:none}
-.services .svc-title>*{position:relative}
-.services .svc-title h2{margin:.55rem 0 .95rem;font:500 clamp(2.5rem,5vw,4.2rem)/1.05 var(--rp-font-display);letter-spacing:.06em;background:var(--svc-sun-text);background-size:100% 1lh;-webkit-background-clip:text;background-clip:text;color:transparent}
-.services .svc-motto{margin:0 0 1rem;font:400 clamp(1.3rem,2vw,1.62rem)/1.5 var(--rp-font-serif);color:#fff;text-wrap:balance}
+.services .svc-panel{position:relative;background:var(--svc-card);border:1px solid var(--svc-edge);border-radius:var(--svc-r);text-shadow:none} /* solid: nothing of the cave shows through */
+.services .svc-title{padding:clamp(2.1rem,4.2vw,3rem) clamp(1.6rem,4vw,2.8rem);background:var(--svc-corners),var(--svc-card)}
+.services .svc-title h2{margin:.55rem 0 .95rem;font:500 clamp(2.5rem,5vw,4.2rem)/1.05 var(--rp-font-display);letter-spacing:.06em;color:var(--rp-saffron)} /* the name, in plain saffron */
+.services .svc-title h2::after{content:"";display:block;width:220px;max-width:70%;height:20px;margin-top:.9rem;background:var(--rp-orn) 0 50%/contain no-repeat}
+.services .svc-motto{margin:0 0 1rem;font:400 clamp(1.3rem,2vw,1.62rem)/1.5 var(--rp-font-serif);color:var(--rp-text);text-wrap:balance}
 .services .svc-intro{max-width:44rem;color:var(--rp-text-soft);line-height:1.75}
 .services .svc-title .svc-acts{margin-top:1.7rem}
-.services .svc-home-h{margin:clamp(2.6rem,7vh,4rem) 0 1.2rem;font:400 clamp(1.6rem,2.6vw,2.15rem)/1.25 var(--rp-font-serif);color:#fff}
-.deep .services .svc-home-h{text-shadow:0 0 1.2rem rgba(3,2,30,.95),0 1px .3rem rgba(3,2,30,.9)}
+.services .svc-home-h{margin:clamp(2.6rem,7vh,4rem) 0 1.2rem;font:400 clamp(1.4rem,2.3vw,1.95rem)/1.25 var(--rp-font-serif);letter-spacing:.07em;text-transform:uppercase;color:var(--rp-text)}
+.deep .services .svc-home-h{text-shadow:0 0 1.2rem rgba(3,2,30,.95),0 1px .3rem rgba(3,2,30,.9)} /* over the cave: a dark shade under the words, as over the walk */
 .services .svc-pgrid-home{grid-template-columns:1fr}
 @container (min-width:36rem){
   .services .svc-pgrid-home .svc-pcard{display:grid;grid-template-columns:auto 1fr;column-gap:1.4rem;align-items:start;padding:1.9rem 1.9rem 1.7rem}
@@ -345,9 +348,9 @@ html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was *
 }
 .services .svc-others{margin-top:1.1rem;padding:1.5rem 1.6rem 1.6rem}
 .services .svc-others-p{margin:.45rem 0 1rem;font-size:.98rem;line-height:1.6;color:var(--rp-text-soft)}
-.services .svc-call{margin:1.1rem 0 0}
+.services .svc-call{margin:1.1rem 0 0;background:#3e0f8d}
 /* before the bundle has opened nothing of the overview shows, not even its frames or its heading: the cave and the bundle are seen alone (empty frames read as something broken).
-   Then each panel rises gently into view as the visitor comes to it, and its words follow a moment after its frame; the great title catches the light once */
+   Then each panel rises gently into view as the visitor comes to it, and its words follow a moment after its frame */
 .svc-js .services .svc-reveal{opacity:0;transform:translateY(16px);transition:opacity 1s ease,transform 1s var(--rp-ease)}
 .svc-js .services .svc-reveal.svc-shown{opacity:1;transform:none}
 .svc-js .services .svc-reveal>*{opacity:0;transform:translateY(8px);transition:opacity .85s ease .22s,transform .85s var(--rp-ease) .22s}
@@ -355,8 +358,6 @@ html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was *
 .svc-js .services .svc-reveal.svc-shown>:nth-child(2){transition-delay:.3s}
 .svc-js .services .svc-reveal.svc-shown>:nth-child(3){transition-delay:.38s}
 .svc-js .services .svc-reveal.svc-shown>:nth-child(n+4){transition-delay:.46s}
-.svc-js .services .svc-title.svc-shown h2{background:linear-gradient(100deg,transparent 42%,rgba(255,250,236,.95) 50%,transparent 58%),var(--svc-sun-text);background-size:300% 100%,100% 1lh;background-position:100% 0,0 0;-webkit-background-clip:text;background-clip:text;animation:rp-sheen 3.4s ease-in-out .8s 1 both}
-@keyframes rp-sheen{from{background-position:100% 0,0 0}to{background-position:0 0,0 0}}
 
 /* ---- tablets and small laptops: the menu in three columns, the other five below ---- */
 @media(max-width:1099px){
@@ -365,51 +366,53 @@ html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was *
 /* ---- phones ---- */
 @media(max-width:760px){
   .services .svc-title h2{font-size:clamp(1.7rem,8.4vw,2.6rem);letter-spacing:.035em}
+  .svc-btn{padding-inline:1rem;font-size:.84rem;letter-spacing:.08em;text-wrap:balance} /* the capitals a little closer, so most buttons keep to one line */
   .top .svc-nav{margin-left:.4rem}
   .svc-on .svc-homelink{display:none}
   .svc-menu{width:46px;height:46px;padding:0;justify-content:center}
-  .svc-menu .svc-burger{display:block;color:var(--rp-sun)}
+  .svc-menu .svc-burger{display:block;color:var(--rp-saffron)}
   .svc-menu .svc-chev{display:none}
   .svc-menu-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .svc-drop{left:0;right:0;top:100%;max-width:none;max-height:calc(100vh - 5rem);max-height:calc(100svh - 5rem);overflow-y:auto;padding:.7rem var(--gutter) 1.2rem;border-width:1px 0;border-radius:0 0 18px 18px;
-    box-shadow:0 0 0 100vmax rgba(1,0,22,.66);clip-path:inset(0 -100vmax -100vmax -100vmax)} /* the page below the open panel is dimmed (a tap there closes it); the header above stays bright */
+  .svc-drop{left:0;right:0;top:100%;max-width:none;max-height:calc(100vh - 5rem);max-height:calc(100svh - 5rem);overflow-y:auto;padding:.7rem var(--gutter) 1.2rem;border-width:1px 0;border-radius:0 0 6px 6px}
+  .svc-menu-on body::before{content:"";position:fixed;inset:0;z-index:6;background:rgba(3,2,43,.7);pointer-events:none} /* a flat dark veil over the page below the open panel (a tap there closes it); the header and its panel (z-index 7) stay bright */
   .svc-on .svc-drop-home{display:block;margin-bottom:.4rem}
-  .svc-drop-home a{display:flex;align-items:center;min-height:46px;padding:0 .3rem;color:var(--rp-text);font:600 1rem/1.3 var(--rp-font-body);text-decoration:none}
-  .svc-mega{grid-template-columns:1fr;gap:.6rem}
-  .svc-mp{padding:.75rem .9rem .35rem}
+  .svc-drop-home a{display:flex;align-items:center;min-height:46px;padding:0 .3rem;color:var(--rp-text);font:600 .82rem/1.3 var(--rp-font-display);letter-spacing:.12em;text-transform:uppercase;text-decoration:none}
+  .svc-mega{grid-template-columns:1fr;gap:0}
+  .svc-mp{padding:.75rem .2rem .45rem}
+  .svc-mp+.svc-mp{border-left:0;border-top:1px solid var(--svc-edge)}
   .svc-mp-p{display:none}
   .svc-mp ul{display:grid;grid-template-columns:1fr 1fr;column-gap:.9rem;margin-top:.55rem}
   .svc-mp li a{font-size:.92rem;min-height:44px}
-  .svc-mo{display:block;padding:.4rem .3rem 0}
+  .svc-mo{display:block;padding:.4rem .2rem 0}
   .svc-mo ul{display:grid;grid-template-columns:1fr 1fr;column-gap:.9rem}
   .svc-mo li a{min-height:44px}
   .svc-band{min-height:0;padding-top:6.2rem;padding-bottom:2.6rem}
-  .svc-band::after{background:linear-gradient(180deg,rgba(62,15,141,.66) 0%,rgba(30,10,108,.6) 45%,rgba(3,2,43,.7) 100%),radial-gradient(60% 50% at 90% 95%,rgba(255,87,34,.22),transparent 70%)}
-  .svc-band h1{font-size:clamp(2.4rem,11vw,3.2rem)}
-  .svc-band-minor h1{font-size:clamp(2rem,8.6vw,2.6rem)}
+  .svc-band h1{font-size:clamp(2rem,9vw,2.7rem);letter-spacing:.045em}
+  .svc-band-minor h1{font-size:clamp(1.7rem,7.4vw,2.2rem)}
   .svc-band .svc-acts{width:100%}
   .svc-band .svc-acts .svc-btn{flex:1 1 12rem}
-  .svc-crumbs{margin-bottom:.6rem}
+  .svc-crumbs{column-gap:.55rem;margin-bottom:.5rem;font-size:.7rem;letter-spacing:.08em}
+  .svc-crumbs>*+*::before{margin-right:.55rem}
   .svc-row{grid-template-columns:1fr auto;grid-template-areas:"what price" "btn btn";row-gap:.7rem;column-gap:.8rem}
-  .svc-what{grid-area:what}.svc-price{grid-area:price;font-size:1.22rem}
+  .svc-what{grid-area:what}.svc-price{grid-area:price;font-size:1.3rem}
   .svc-name{font-size:1.1rem}
   .svc-row .svc-btn{grid-area:btn;justify-self:start}
   .svc-tiles{grid-template-columns:1fr 1fr;gap:.75rem}
   .svc-tiles .svc-row{padding:1.1rem .95rem 1rem;gap:.5rem}
   .svc-tiles .svc-name{font-size:1.02rem}
-  .svc-tiles .svc-price{font-size:1.22rem}
-  .svc-tiles .svc-btn{align-self:stretch;padding-inline:.6rem;font-size:.82rem}
+  .svc-tiles .svc-price{font-size:1.25rem}
+  .svc-tiles .svc-btn{align-self:stretch;padding-inline:.5rem;font-size:.76rem;letter-spacing:.08em}
   .svc-call-s{flex-direction:column;align-items:flex-start}
   .svc-call-s .svc-call-p{flex:none;font-size:1.2rem}
   .svc-card{padding:1.45rem 1.3rem 1.35rem}
   .svc-scard,.svc-cards-minor .svc-card{padding-bottom:2.8rem} /* room for its arrow */
   .svc-num>.svc-card::after{left:3.45rem;top:1.88rem}
   .svc-list>.svc-card{padding-left:3.5rem}
-  .svc-list>.svc-card::before{font-size:1.85rem}
+  .svc-list>.svc-card::before{font-size:1.8rem}
   .svc-ladder::before{left:1rem}
   .svc-ladder>.svc-card,.svc-ladder>.svc-card:nth-child(even){width:auto;align-self:stretch;margin-left:2.6rem}
-  .svc-ladder>.svc-card::after,.svc-ladder>.svc-card:nth-child(even)::after{right:auto;left:calc(-1.6rem - 7px)}
-  .svc-ladder>.svc-card::before,.svc-ladder>.svc-card:nth-child(even)::before{right:auto;left:-1.6rem;width:1.6rem;background:linear-gradient(270deg,rgba(255,158,32,.5),rgba(255,158,32,.15))}
+  .svc-ladder>.svc-card::after,.svc-ladder>.svc-card:nth-child(even)::after{right:auto;left:calc(-1.6rem - 6px)}
+  .svc-ladder>.svc-card::before,.svc-ladder>.svc-card:nth-child(even)::before{right:auto;left:-1.6rem;width:1.6rem}
   .svc-flow>.svc-card::before,.svc-steps>li::before{float:left;width:2.6rem;height:2.6rem;margin:0 .9rem .2rem 0;font-size:1rem} /* the number beside its title, not above it */
   .svc-steps strong{display:flex;align-items:center;min-height:2.6rem;margin-bottom:.5rem}
   .svc-flow>.svc-card dt{display:flex;align-items:center;min-height:2.6rem}
@@ -423,19 +426,20 @@ html.svc-on{overflow:hidden} /* the walk underneath stays exactly where it was *
   .services .svc-others{padding:1.3rem 1.2rem 1.4rem}
   /* on the three main pages the way to book stays at the foot of the screen (not while the assistant is open: its own box is there) */
   .svc-dock{position:sticky;bottom:0;z-index:4;display:flex;gap:.6rem;margin:0;padding:.65rem var(--gutter) calc(.65rem + env(safe-area-inset-bottom,0px));
-    background:rgba(4,2,44,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid rgba(255,158,32,.28);box-shadow:0 -14px 30px -18px rgba(0,0,0,.9)}
-  .svc-dock .svc-btn{flex:1 1 0;min-width:0;min-height:48px;padding-inline:.6rem;font-size:.88rem;white-space:nowrap}
+    background:#03022b;border-top:1px solid var(--svc-edge)}
+  .svc-dock .svc-btn{flex:1 1 0;min-width:0;min-height:48px;padding-inline:.5rem;font-size:.8rem;letter-spacing:.08em;white-space:nowrap}
   .svc-dock .svc-out{display:none}
   .svc-view:has(.rpc-panel:not([hidden])) .svc-dock{display:none}
   /* it comes once the page's own buttons under its title have gone up out of view (services.js), so it never repeats them on the first screen */
-  .svc-dock{transition:opacity .3s ease,transform .35s var(--rp-ease),visibility 0s linear 0s}
-  .svc-dockjs .svc-page:not(.svc-dock-on) .svc-dock{visibility:hidden;opacity:0;transform:translateY(100%);transition:opacity .25s ease,transform .3s ease,visibility 0s linear .3s}
+  .svc-dock{transition:opacity .2s ease,transform .2s ease,visibility 0s linear 0s}
+  .svc-dockjs .svc-page:not(.svc-dock-on) .svc-dock{visibility:hidden;opacity:0;transform:translateY(100%);transition:opacity .2s ease,transform .2s ease,visibility 0s linear .2s}
   .svc-foot .svc-wrap{flex-direction:column;align-items:flex-start}
   .svc-foot-nav{column-gap:1.05rem}
   :is(.svc-foot,.svc-foot-nav) a{font-size:.94rem}
 }
 @media(max-width:360px){
-  .svc-dock .svc-btn{font-size:.84rem;padding-inline:.5rem;gap:.35rem}
+  .svc-btn{padding-inline:.75rem;font-size:.78rem;letter-spacing:.06em}
+  .svc-dock .svc-btn{font-size:.74rem;letter-spacing:.05em;padding-inline:.4rem;gap:.35rem}
   .svc-tiles{grid-template-columns:1fr}
 }
-@media(prefers-reduced-motion:reduce){.svc-view,.svc-page,.svc-drop{animation:none}.svc-js .services .svc-title.svc-shown h2{animation:none}.svc-flash{animation:none;box-shadow:inset 0 0 0 1px rgba(255,158,32,.6)}}
+@media(prefers-reduced-motion:reduce){.svc-view,.svc-page,.svc-drop{animation:none}.svc-flash{animation:none;outline:1px solid rgba(255,158,32,.6)}}

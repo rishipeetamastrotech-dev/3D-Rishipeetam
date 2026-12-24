@@ -49,14 +49,14 @@
     if (paused) return;
     if (cave && cave.lost) endCave();
     if (!cave) return;
-    const p = progress(), c = Math.min(1, p * 9), dt = Math.min(.1, (t - (lastT || t)) / 1000); lastT = t;
+    const p = progress(), c = Math.min(1, p * 9.4), dt = Math.min(.1, (t - (lastT || t)) / 1000); lastT = t;
     if (intro < 1 && warm < 8 && t - (born || (born = t)) < 2500) warm = dt > 0 && dt < .04 ? warm + 1 : 0; // it sets out once the pictures have reached the graphics card and frames come evenly
     else if (intro < 1) intro = Math.min(1, intro + dt / INTRO); // nothing hurries it: the page holds still until the camera has reached the falls
-    const fade = Math.max(0, 1 - p * 13) * (intro < 1 ? Math.max(1 - smooth(intro * INTRO / 1.6), smooth((intro - .74) / .24)) : 1); // the words of the loading page fade as the walk sets out, and return at the falls
+    const fade = Math.max(0, 1 - p * 13.6) * (intro < 1 ? Math.max(1 - smooth(intro * INTRO / 1.6), smooth((intro - .74) / .24)) : 1); // the words of the loading page fade as the walk sets out, and return at the falls
     hero.style.opacity = shade.style.opacity = fade;
     hero.style.transform = fade < 1 ? `translateY(${-(1 - fade) * 40}px)` : "";
     hero.style.visibility = fade === 0 ? "hidden" : "";
-    down.classList.toggle("away", intro < 1 || p > .004);
+    down.classList.toggle("away", intro < 1 || p > .0038);
     if (!unveiled && cave.now && cave.now.opened >= .999) reveal();
     if (leaves && leaves.lost) endLeaves(); else if (leaves) leaves.draw(t);
     ask();

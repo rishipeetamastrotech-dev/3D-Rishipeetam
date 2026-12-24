@@ -48,24 +48,24 @@ window.makeCaveSound = () => {
   return {
     on() { ac.resume(); near(master.gain, .7, .5); },
     off() { near(master.gain, 0, .12); setTimeout(() => { if (master.gain.value < .02) ac.suspend(); }, 900); },
-    update({ z, step, soaked, phase = 0, change = 0, thuds = 0, strikes = 0 }) {
-      if (ac.state !== "running") return; const now = ac.currentTime, dt = Math.min(.1, now - last); last = now; const dep = -z;
-      const big = 1 / (1 + Math.pow((z - 2) / (z > 2 ? 9 : 4.2), 2)), inner = FALLS.reduce((k, [d, v]) => Math.max(k, v / (1 + Math.pow((dep - d) / 3.4, 2))), 0);
+    update({ z, step, soaked, phase = 0, change = 0, thuds = 0, strikes = 0, IN = 0, fires = [] }) { // IN: the metres of passage before the first rishi (cave3d.js); everything past the mouth lies that much deeper than in the lists above
+      if (ac.state !== "running") return; const now = ac.currentTime, dt = Math.min(.1, now - last); last = now; const dep = -z, at = (d) => d > 5 ? d + IN : d;
+      const big = 1 / (1 + Math.pow((z - 2) / (z > 2 ? 9 : 4.2), 2)), inner = FALLS.reduce((k, [d, v]) => Math.max(k, v / (1 + Math.pow((dep - at(d)) / 3.4, 2))), 0);
       near(roarOut.gain, big * .42 + inner * .018 + soaked * .16); near(roar.frequency, 800 + 1900 * big - 1500 * Math.max(0, soaked - .5), .12);
       near(sprayOut.gain, big * .05 + soaked * .06); near(brookOut.gain, (.035 + .05 * inner) * Math.min(1, Math.max(.25, (dep + 2) / 6)));
       near(echoOut.gain, .06 + .34 * Math.min(1, Math.max(0, dep / 10)));
-      const fire = TORCH.reduce((k, d) => Math.max(k, 1 / (1 + Math.pow((dep - d) / 1.7, 2))), 0) * (z < 4 ? 1 : 0); near(fireOut.gain, fire * .07);
+      const fire = TORCH.map(at).concat(fires).reduce((k, d) => Math.max(k, 1 / (1 + Math.pow((dep - d) / 1.7, 2))), 0) * (z < 4 ? 1 : 0); near(fireOut.gain, fire * .07);
       if (r() < fire * 9 * dt) puff("bandpass", 1500 + r() * 3500, 1.2, .012 + r() * .03, .05 + r() * .22, r() * 1.4 - .7, .2);
       if (r() < (2 + 13 * inner) * dt) { const f = 420 + r() * 900; tone(f, f * (1.2 + r() * .4), .04 + r() * .07, .004 + r() * (.007 + .012 * inner), r() * 1.2 - .8, .1); }
       if (dep > 2 && now > drip) { drip = now + .7 + r() * 3.2; const f = 900 + r() * 1300; tone(f * 1.5, f, .09, .04 + r() * .05, r() * 1.6 - .8, .9); }
-      const close = 1 / (1 + Math.pow(Math.max(0, z + 77.5) / 4.5, 2)), up = Math.min(1, Math.max(0, (change - 1.2) / 2.2)), down = Math.min(1, Math.max(0, (change - 4.2) / 1.2)), between = change > 1.2 && change < 5.5, breath = change > 1.7 ? 0 : change > 0 ? 1.2 : flow(phase);
+      const close = 1 / (1 + Math.pow(Math.max(0, z + 77.5 + IN) / 4.5, 2)), up = Math.min(1, Math.max(0, (change - 1.2) / 2.2)), down = Math.min(1, Math.max(0, (change - 4.2) / 1.2)), between = change > 1.2 && change < 5.5, breath = change > 1.7 ? 0 : change > 0 ? 1.2 : flow(phase);
       near(airOut.gain, close * Math.abs(breath) * (breath > 0 ? .05 : .07), .18); near(air.frequency, breath > 0 ? 760 : 430, .25); near(humOut.gain, close * (change > 3.4 && change < 5.4 ? .012 : change > 5.4 ? .05 : .075 + .02 * flow(phase)), .5);
       near(swellOut.gain, between ? .07 * (up < 1 ? up * up : .35 + down * .5) : 0, .2); near(swell.frequency, 500 + 2300 * up - 1700 * down, .2);
       if (between && r() < (up < 1 ? 26 : down > 0 ? 22 : 3) * dt) { const f = (up < 1 ? 900 + 2600 * up : 3300 - 2300 * down) * (1 + r() * .35); tone(f, f * 1.004, .5 + r() * .7, .006 + r() * .012, r() * 1.6 - .8, .9); }
       if (struck !== null && thuds > struck) thud(); struck = thuds;
-      const coil = Math.abs(dep - DEN + 2.5); if (coil < 2.6 && now > hiss) { hiss = now + 6 + r() * 6; const s = ac.createBufferSource(), g = ac.createGain(), len = 1.1 + r() * .6; s.buffer = hard; s.loop = true; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(.028, now + .25); g.gain.exponentialRampToValueAtTime(.0005, now + len); g.connect(pan(.45, master)); g.connect(gain(.35, echo)); s.connect(filter("bandpass", 5200, .8, g)); s.start(now); s.stop(now + len); } // the cobra breathes out
+      const coil = Math.abs(dep - at(DEN) + 2.5); if (coil < 2.6 && now > hiss) { hiss = now + 6 + r() * 6; const s = ac.createBufferSource(), g = ac.createGain(), len = 1.1 + r() * .6; s.buffer = hard; s.loop = true; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(.028, now + .25); g.gain.exponentialRampToValueAtTime(.0005, now + len); g.connect(pan(.45, master)); g.connect(gain(.35, echo)); s.connect(filter("bandpass", 5200, .8, g)); s.start(now); s.stop(now + len); } // the cobra breathes out
       if (strikes > lunged) { lunged = strikes; hiss = Math.max(hiss, now + 4); const s = ac.createBufferSource(), g = ac.createGain(), len = .75; s.buffer = hard; s.loop = true; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(.07, now + .04); g.gain.exponentialRampToValueAtTime(.0005, now + len); g.connect(pan(.45, master)); g.connect(gain(.3, echo)); s.connect(filter("bandpass", 4200, .7, g)); s.start(now); s.stop(now + len); } // and hisses as it strikes
-      const in2 = dep > 11.5 && dep < 19; if (in2 && !flew) for (let i = 0; i < 26; i++) { const f = 4200 + r() * 3200; tone(f, f * (.7 + r() * .5), .03 + r() * .04, .012 + r() * .02, r() * 1.8 - .9, .5, now + .2 + r() * 2.8); } flew = in2;
+      const in2 = dep > 11.5 + IN && dep < 19 + IN; if (in2 && !flew) for (let i = 0; i < 26; i++) { const f = 4200 + r() * 3200; tone(f, f * (.7 + r() * .5), .03 + r() * .04, .012 + r() * .02, r() * 1.8 - .9, .5, now + .2 + r() * 2.8); } flew = in2;
       const s = Math.floor(step / Math.PI); if (s !== foot) { foot = s; const x = s % 2 ? .18 : -.18; puff("lowpass", 330 + r() * 160, .6, .11, .5, x, .25); puff("bandpass", 1700 + r() * 900, .7, .07, .09, x, .2); if (z < 3 && r() > .5) puff("bandpass", 900, .9, .16, .12, x, .2); }
     },
     stop() { ac.close(); },
