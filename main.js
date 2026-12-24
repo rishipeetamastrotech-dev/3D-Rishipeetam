@@ -79,7 +79,22 @@
   addEventListener("touchmove", hold, { passive: false });
   addEventListener("keydown", (e) => { if (holding() && [" ", "PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) && !(e.key === " " && e.target.closest && e.target.closest("a,button,input,textarea,select"))) e.preventDefault(); });
   addEventListener("scroll", () => { moved = performance.now(); if (holding() && scrollY > 0) scrollTo({ top: 0, behavior: "instant" }); }, { passive: true });
-  document.querySelector(".skip").addEventListener("click", () => { if (cave) intro = 1; holdTill = 0; });
+  document.querySelector(".skip").addEventListener("click", () => { if (cave) intro = 1; holdTill = 0; free = true; });
+
+  // ---- Round 31: nobody passes the services by before the palm-leaf bundle has opened (the owner: "How can somebody accidentally scroll the services even
+  // before the animation of the Thaalapathraas get completed??"). Until it has, the visitor's own scrolling stops where the walk ends, over the bundle; then the
+  // services come up, and a button under them says that the way goes on down. A link into the page (the skip link, a page of services) is never held ----
+  // and a scroll still going on when the bundle opens (a trackpad's glide, a fling) is held too, until the hand pauses: only a new scroll goes on down
+  let input = 0, free = false, held = -1e9;
+  const end = () => walk.offsetTop + walk.offsetHeight - innerHeight; // where the walk ends: the bundle before the eye
+  const gated = () => !!cave && !paused && !free && root.classList.contains("path") && (!unveiled || performance.now() - held < 650);
+  for (const e of ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"]) addEventListener(e, () => { input = performance.now(); }, { passive: true, capture: true });
+  addEventListener("wheel", (e) => { if (gated() && e.deltaY > 0 && scrollY >= end() - 1 && e.cancelable) { e.preventDefault(); held = performance.now(); } }, { passive: false });
+  let touchY = 0;
+  addEventListener("touchstart", (e) => { touchY = e.touches[0] ? e.touches[0].clientY : 0; }, { passive: true });
+  addEventListener("touchmove", (e) => { const y = e.touches[0] ? e.touches[0].clientY : touchY, up = y < touchY; touchY = y; if (gated() && up && scrollY >= end() - 1 && e.cancelable) { e.preventDefault(); held = performance.now(); } }, { passive: false });
+  addEventListener("keydown", (e) => { if (gated() && [" ", "PageDown", "ArrowDown", "End"].includes(e.key) && scrollY >= end() - 1 && !(e.target.closest && e.target.closest("a,button,input,textarea,select"))) { e.preventDefault(); held = performance.now(); } });
+  addEventListener("scroll", () => { if (gated() && scrollY > end() + 1 && performance.now() - input < 1800) { scrollTo({ top: end(), behavior: "instant" }); held = performance.now(); } }, { passive: true }); // a fling or a key that went on past it
   still.addEventListener("change", () => { if (still.matches) { endCave(); setPath(false); } else beginCave(); });
   if (matchMedia("(hover:hover) and (pointer:fine)").matches) addEventListener("pointermove", (e) => { if (cave) cave.point(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
 
@@ -99,6 +114,13 @@
     requestAnimationFrame(step);
   });
   cue();
+  // the button under the services, once they have come: the same words as the button at the falls
+  const onward = down.cloneNode(true); onward.className = "down onward away"; onward.hidden = true; onward.removeAttribute("id"); document.body.append(onward);
+  const onwardCue = () => { if (!cave || !unveiled) return; const e = end(); onward.hidden = false; onward.classList.toggle("away", paused || scrollY < e - innerHeight * .5 || scrollY > e + innerHeight * .12); root.classList.toggle("onward-on", !onward.classList.contains("away")); }; // while it shows, the assistant's button steps aside
+  document.addEventListener("rishipeetam:open", () => setTimeout(onwardCue, 1200));
+  addEventListener("scroll", onwardCue, { passive: true });
+  for (const e of ["rishipeetam:pause", "rishipeetam:resume"]) document.addEventListener(e, () => setTimeout(onwardCue));
+  onward.addEventListener("click", () => { held = -1e9; const box = offer || parts[0]; const top = box.getBoundingClientRect().top + scrollY - Math.min(innerHeight * .12, 90); scrollTo({ top, behavior: still.matches ? "instant" : "smooth" }); });
 
   // ---- Sound of the cave: silent until the visitor asks for it ----
   const soundBtn = document.querySelector(".sound");

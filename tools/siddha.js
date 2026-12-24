@@ -637,7 +637,25 @@ const colourReal = async (S, Q) => {
 // the painting's; his body, arms, hands and cloth are coloured as a living man's (colourReal). S.paint says how much of each place is the painting's, softly across the border; shrine3d.js shows those places
 // in the painting's colours, as round 29 did. HYBRID = false gives round 30's first pass (all of him coloured as a living man)
 const HYBRID = true;
+// Round 31 (the owner, about round 30's Swamy: "more realistic & intact ... Check the face & lower part of body, like beard, sitting posture ... He should be slightly
+// levitating in air ... Where's the White glowing aura"): all of him in the painting's own colours again, as in round 29 (colourLike): his face, beard and locks, the
+// striped cloth over his lap and the lock coiled on his shins, as painted. Below his head the fine grain of a photographed skin (MakeHuman, CC0) lies over the painted
+// skin, lightly (GRAIN), so that close to he reads as skin and not as paint; his colours and the painter's light and shade stay. S.paint is 1 everywhere: shrine3d.js shows
+// all of him in the painting's colours. PAINTED = false gives round 30 (HYBRID)
+const PAINTED = true, GRAIN = .5;
+const colourPainted = async (S, Q) => {
+  const C = await colourLike(S, Q), { W, H, n, px, z, uv, fig } = S, k = S.F().s, fr = S.F();
+  const T1 = await photo("anatomy/skins/old_darkskinned_male_diffuse.png"), TQ = { w: T1.w, h: T1.h }, TL = new Float32Array(T1.w * T1.h);
+  for (let o = 0; o < TL.length; o++) TL[o] = lin(T1.d[o * 4]) * .3 + lin(T1.d[o * 4 + 1]) * .59 + lin(T1.d[o * 4 + 2]) * .11 + 1e-4;
+  const one = new Uint8Array(TL.length).fill(1), TB = boxIn(T1.w, T1.h, boxIn(T1.w, T1.h, TL, one, 12), one, 12);
+  const grain = (u, v) => { const x = clamp(u * T1.w - .5, 0, T1.w - 1.01), y = clamp((1 - v) * T1.h - .5, 0, T1.h - 1.01); return pick(TQ, TL, x, y) / pick(TQ, TB, x, y); }; // each place against the skin round it: pores, creases, veins, not its light
+  const gloss = new Float32Array(n), thin = new Float32Array(n), fx = new Float32Array(n), fy = new Float32Array(n).fill(-1);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = i + j * W; if (z[o] < -5 || fig[o] !== SKIN) continue; const y = ((j + .5) / px - fr.y) / k, w = 1 - smooth((y - 5.05) / .35); gloss[o] = .16;
+    if (w <= 0 || !(uv[0][o] || uv[1][o])) continue; const g = Math.pow(clamp(grain(uv[0][o], uv[1][o]), .6, 1.6), GRAIN * w); for (let e = 0; e < 3; e++) C[o * 3 + e] *= g; }
+  S.gloss = gloss; S.thin = thin; S.fx = fx; S.fy = fy; S.paint = new Float32Array(n).fill(1); return C;
+};
 const colourHybrid = async (S, Q) => {
+  if (PAINTED) return colourPainted(S, Q);
   if (!HYBRID) return colourReal(S, Q);
   const P = await colourLike(S, Q); S.hybrid = true; const C = await colourReal(S, Q), { W, H, n, px, z, fig, own } = S, k = S.F().s, fr = S.F(), pm = new Float32Array(n), all = new Uint8Array(n);
   const mQ = Q.w * Q.h, one = new Uint8Array(mQ).fill(1), d1 = boxIn(Q.w, Q.h, S.regP, one, 4); for (let o = 0; o < mQ; o++) d1[o] = d1[o] > .05 ? 1 : 0; const lk = boxIn(Q.w, Q.h, d1, one, 4); for (let o = 0; o < mQ; o++) lk[o] = lk[o] > .95 ? 1 : 0; /* the painted locks with the dark between them, closed */

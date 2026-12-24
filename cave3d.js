@@ -558,12 +558,12 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     });
     g.setAttribute("w", new T.Float32BufferAttribute(A, 4));
     on(new T.Mesh(g, new T.ShaderMaterial({
-      uniforms: { t: calmT, tG: grab, tR: mirror, res, tW: { value: rippleTex }, ...lightU, fl: { value: landings } },
+      uniforms: { t: calmT, tG: grab, tR: mirror, res, tW: { value: rippleTex }, ...lightU, fl: { value: landings }, soul },
       transparent: true, depthWrite: false, side: T.DoubleSide,
       vertexShader: `attribute vec4 w; varying vec3 vW; varying vec4 vI; uniform float t; uniform vec2 fl[3]; ${AIR} ${ALONG} float stir(vec3 w){ float q=w.z-2.45, k=exp(-abs(q)*.62)*smoothstep(6.,4.,abs(w.x)); for(int i=0;i<3;i++){ vec2 e=w.xz-fl[i]; k=max(k,exp(-dot(e,e)*.75)); } return k; }
         void main(){ vW=position; vI=w; float k=stir(position); vec2 s=vec2(w.z,along(position.z)); float a=cf(vec2(s.x*.3,s.y*.21-t*.2)).x-.45, b=cf(vec2(s.x*.62+.4,s.y*.5-t*.55)).x-.45;
           vW.y+=((a*.13+b*.07)*(.3+2.4*k+w.w*.7)+w.y*.02)*smoothstep(0.,.22,w.x); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-      fragmentShader: `uniform float t; uniform sampler2D tG,tR,tW; uniform vec2 res,fl[3]; varying vec3 vW; varying vec4 vI; ${N2} ${AIR} ${ALONG} float stir(vec3 w){ float q=w.z-2.45, k=exp(-abs(q)*.62)*smoothstep(6.,4.,abs(w.x)); for(int i=0;i<3;i++){ vec2 e=w.xz-fl[i]; k=max(k,exp(-dot(e,e)*.75)); } return k; }
+      fragmentShader: `uniform float t; uniform sampler2D tG,tR,tW; uniform vec2 res,fl[3]; varying vec3 vW; varying vec4 vI; ${N2} ${AIR} ${ALONG} ${SOUL} float stir(vec3 w){ float q=w.z-2.45, k=exp(-abs(q)*.62)*smoothstep(6.,4.,abs(w.x)); for(int i=0;i<3;i++){ vec2 e=w.xz-fl[i]; k=max(k,exp(-dot(e,e)*.75)); } return k; }
         vec3 wv(vec2 p){ return texture2D(tW,p).xyz*2.-1.; }
         void main(){
           float d=vI.x; if(d<-.04) discard;
@@ -595,7 +595,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
           vec3 silt=mix(vec3(.72,1.,.94),vec3(1.),smoothstep(-9.,0.,vW.z)); under+=silt*mix(vec3(.012,.05,.052),vec3(.03,.12,.125),smoothstep(.25,.75,hh))*L*(1.-exp(-thick*1.3))*mix(.2,1.,open); under=mix(under,silt*L*vec3(.2,.34,.36),air2*.5*smoothstep(.02,.2,d)*mix(.2,1.,open));
           // above: the cave upside down
           vec2 ru=vec2(1.-uv.x,uv.y)+vec2(-g.x,-abs(g.y)*1.3)*.13; vec3 refl=texture2D(tR,clamp(ru,.001,.999)).rgb;
-          float F=.025+.975*pow(1.-nv,4.2); refl=mix(refl*vec3(.62,.8,.82)/(1.+3.*max(refl.g,refl.b)),refl,max(open,smoothstep(.5,2.,refl.r-refl.b))); vec3 col=mix(under*mix(.62,1.,open),refl,clamp(F*mix(.95,1.25,open),0.,1.)); // flames stay bright in it
+          vec3 aura=soulOn(vW,vec3(0.,1.,0.)); float F=.025+.975*pow(1.-nv,4.2), mine=clamp(dot(aura,vec3(.33))*1.6,0.,1.); refl=mix(refl*vec3(.62,.8,.82)/(1.+3.*max(refl.g,refl.b)),refl,max(max(open,smoothstep(.5,2.,refl.r-refl.b)),mine)); under+=aura*.22*mix(.3,1.,smoothstep(.02,.3,d)); /* round 31: before the Siddha the still water keeps his white light, and gives it back, never a black hole */ vec3 col=mix(under*mix(.62,1.,open),refl,clamp(F*mix(.95,1.25,open),0.,1.)); // flames stay bright in it
           col+=vec3(.5,.62,.68)*smoothstep(-3.,4.,vW.z)*pow(1.-nv,3.)*(.25+.75*smoothstep(-.1,.5,g.y+b.z*.5))*.35; // open sky behind the visitor
           float fl2=pow(dot(normalize(n+vec3(l3.r-l2.r,0.,l3.b-.35)*1.1),normalize(vec3(-.42,.66,.62)))*.5+.5,2.); col=mix(col,L*mix(vec3(.62,.73,.77),vec3(.97,1.,1.),l3.b)*(.3+.75*fl2)*(.62+.5*l3.g+.25*l2.b)*mix(.2,1.,smoothstep(-9.,0.,vW.z)),foam*(.72+.24*air2));
           // tiny glints where a ripple catches the light of the sky

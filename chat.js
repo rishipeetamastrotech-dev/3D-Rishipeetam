@@ -1,6 +1,7 @@
-// Rishipeetam: the "More" questions assistant (round 28; round 29 offers the owner's three main services as first questions).
-// Below the questions on the home page, and at the end of every service page, an option "More" opens a small conversation with Rishipeetam's AI assistant.
-// The same panel (and the same conversation) moves to wherever "More" was chosen. It keeps the last few questions and answers, in memory only.
+// Rishipeetam: the questions assistant (round 28; round 29 offers the owner's three main services as first questions).
+// Round 31 (the owner: "a Chatbot right bottom ... as a modern 2027 style of screen"): it lives at the bottom right of every screen, a round button that opens
+// a chat window above it (on a phone, the whole screen). "More", below the questions on the home page and at the end of every service page, opens the same window.
+// There is one conversation, wherever it is opened from. It keeps the last few questions and answers, in memory only.
 // How it reaches an answer, chosen as the page runs:
 //   1. on rishipeetam.in: POST /api/ask on the same site, answered as a stream of server-sent events by server/rishipeetam_chat.py (window.RP_CHAT_API may name another path, for tests);
 //   2. in the private preview on claude.ai: the page's "sample" capability (window.claude.use("sample")), sent the rules below and the public knowledge, chat-knowledge.md;
@@ -68,6 +69,7 @@ What you never do
     return e;
   };
   const icon = (d, cls) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("width", "18"); s.setAttribute("height", "18"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", cls || "rpc-i"); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", "1.8"); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round"); s.append(p); return s; };
+  const I_MARK = "M12 3.2l1.9 5.4 5.4 1.9-5.4 1.9-1.9 5.4-1.9-5.4-5.4-1.9 5.4-1.9zM18.6 15.4l.75 1.95 1.95.75-1.95.75-.75 1.95-.75-1.95-1.95-.75 1.95-.75z", I_DOWN = "M6 9l6 6 6-6"; /* a spark of light: the assistant */
   const I_CHEV = "M9 6l6 6-6 6", I_X = "M6 6l12 12M18 6 6 18", I_SEND = "M4 12h14M13 6l6 6-6 6", I_STOP = "M7 7h10v10H7z", I_WA = "M5 19l1.2-3.6A7.5 7.5 0 1 1 9 18.6z", I_TEL = "M6.5 4h3l1.5 4-2 1.3a10 10 0 0 0 5.7 5.7L16 13l4 1.5v3A2 2 0 0 1 18 19.5 15.5 15.5 0 0 1 4.5 6 2 2 0 0 1 6.5 4z", I_BOOK = "M7 4h10v16l-5-3.5L7 20z";
   const langOf = (s) => { const te = (s.match(/[\u0C00-\u0C7F]/g) || []).length, en = (s.match(/[A-Za-z]/g) || []).length; return te && te >= en * .5 ? "te-IN" : "en-IN"; };
   // the name of a page or of a part of one (#/pooja/pdfs), and of an old address, as the site itself shows it
@@ -161,6 +163,7 @@ What you never do
   const title = h("h3", { id: "rpc-title", class: "rpc-title", tabindex: "-1" }, "Rishipeetam’s assistant");
   const panel = h("section", { id: "rpc-panel", class: "rpc-panel", lang: "en-IN", "aria-labelledby": "rpc-title", hidden: true },
     h("div", { class: "rpc-head" },
+      h("span", { class: "rpc-av", "aria-hidden": "true" }, icon(I_MARK, "rpc-i rpc-mark")),
       h("div", { class: "rpc-head-t" }, title, h("p", { class: "rpc-tag" }, h("span", { class: "rpc-ai" }, "AI"), "Answers from Rishipeetam’s pages, and the web")),
       h("div", { class: "rpc-tools" }, newBtn, closeBtn)),
     log, say, offNote, form,
@@ -193,22 +196,33 @@ What you never do
   }
   const homeMore = moreBlock("home");
   home.after(homeMore);
-  homeMore.after(panel); // in the page from the start (hidden), so the buttons' aria-controls names an element that exists; open() moves it under the block used
+  // ---- Round 31: the dock at the bottom right: the window, and the round button that opens and closes it ----
+  const fab = h("button", { class: "rpc-fab", type: "button", "aria-expanded": "false", "aria-controls": "rpc-panel", "aria-label": "Ask Rishipeetam’s AI assistant" },
+    h("span", { class: "rpc-fab-o", "aria-hidden": "true" }, icon(I_MARK, "rpc-i rpc-fab-mark"), icon(I_DOWN, "rpc-i rpc-fab-down")), h("span", { class: "rpc-fab-t", "aria-hidden": "true" }, "Ask Rishipeetam AI"));
+  const dock = h("div", { class: "rpc-dock" + (preview ? " rpc-in-preview" : ""), lang: "en-IN" }, panel, fab); /* in the preview, claude.ai keeps a button of its own in that corner: ours sits above it */
+  document.body.append(dock);
+  const viaFab = { sec: null, btn: fab, kind: "fab" };
+  fab.addEventListener("click", () => (panel.hidden ? open(viaFab) : close(true)));
+  // the button shows once the visitor is past the opening (not over the forest walk or its words), and always over the pages of services and where there is no walk
+  const fabOn = () => { const on = !root.classList.contains("path") || root.classList.contains("opened") || root.classList.contains("svc-on") || scrollY > innerHeight * .5 || !panel.hidden; root.classList.toggle("rpc-fab-on", on); };
+  // on a phone the button keeps out of the way while the visitor reads on down, and comes back when the page is still or goes back up
+  const narrow = matchMedia("(max-width:760px)"); let lastY = scrollY, tuckT = 0;
+  addEventListener("scroll", () => { const d = scrollY - lastY; lastY = scrollY; if (!narrow.matches || !panel.hidden) return root.classList.remove("rpc-tuck");
+    if (d > 6) { root.classList.add("rpc-tuck"); clearTimeout(tuckT); tuckT = setTimeout(() => root.classList.remove("rpc-tuck"), 1300); } else if (d < -6) root.classList.remove("rpc-tuck"); }, { passive: true });
+  addEventListener("scroll", fabOn, { passive: true }); new MutationObserver(fabOn).observe(root, { attributes: true, attributeFilter: ["class"] }); fabOn();
   ensure();
   addEventListener("hashchange", ensure);
   document.addEventListener("rishipeetam:pause", ensure);
 
-  const isOpenAt = (t) => !panel.hidden && panel.previousElementSibling === t.sec;
-  const mark = () => triggers.forEach((t) => { const on = isOpenAt(t); t.btn.setAttribute("aria-expanded", String(on)); t.sec.classList.toggle("rpc-on", on); });
   let current = null;
+  const isOpenAt = (t) => !panel.hidden && current === t;
+  const mark = () => { triggers.forEach((t) => { const on = isOpenAt(t); t.btn.setAttribute("aria-expanded", String(on)); t.sec.classList.toggle("rpc-on", on); }); fab.setAttribute("aria-expanded", String(!panel.hidden)); fab.setAttribute("aria-label", panel.hidden ? "Ask Rishipeetam’s AI assistant" : "Close the assistant"); root.classList.toggle("rpc-open-now", !panel.hidden); fabOn(); };
   function open(t) {
     current = t;
     panel.querySelectorAll("a.rpc-book").forEach((a) => a.setAttribute("href", bookHref()));
-    t.sec.after(panel);
-    panel.classList.toggle("rpc-in-svc", t.kind === "svc");
-    panel.hidden = false; mark();
+    panel.hidden = false; mark(); fit();
     if (!still.matches) { panel.classList.remove("rpc-rise"); void panel.offsetWidth; panel.classList.add("rpc-rise"); }
-    panel.scrollIntoView({ block: "nearest", behavior: still.matches ? "auto" : "smooth" });
+    log.scrollTop = log.scrollHeight;
     setTimeout(() => (panel.classList.contains("rpc-is-off") || coarse.matches ? title : input).focus({ preventScroll: true }), still.matches ? 0 : 120);
     if (mode === "none") setOff();
     else if (mode === "server") ready();
@@ -218,8 +232,10 @@ What you never do
     panel.hidden = true; mark();
     if (back && current) current.btn.focus({ preventScroll: true });
   }
+  // a booking or page link inside the window leads on, and the window steps aside for it
+  panel.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest('a[href^="#/"]'); if (a && matchMedia("(max-width:760px)").matches) close(false); });
   closeBtn.addEventListener("click", () => close(true));
-  panel.addEventListener("keydown", (e) => { if (e.key === "Escape" && !busy && !input.value) { e.preventDefault(); close(true); } });
+  panel.addEventListener("keydown", (e) => { if (e.key === "Escape" && !busy && (!input.value || panel.classList.contains("rpc-is-off"))) { e.preventDefault(); close(true); } });
 
   function setOff() {
     mode = "none";
@@ -343,7 +359,7 @@ What you never do
     const item = h("div", { class: "rpc-msg rpc-assistant rpc-streaming", role: "listitem", "aria-busy": "true" }, h("span", { class: "rpc-hide" }, "Assistant: "), status, body);
     log.append(item);
     let raf = 0, latest = "";
-    const paint = () => { raf = 0; body.lang = langOf(latest); render(body, latest); };
+    const paint = () => { const low = log.scrollHeight - log.scrollTop - log.clientHeight < 90; raf = 0; body.lang = langOf(latest); render(body, latest); if (low) log.scrollTop = log.scrollHeight; };
     return {
       item,
       status: (s) => { status.querySelector(".rpc-status-t").textContent = s === "searching" ? "Searching the web…" : "Thinking…"; },
@@ -384,7 +400,7 @@ What you never do
     starts.hidden = true;
     const asked = userItem(q), a = answerItem();
     input.value = ""; grow(); counter();
-    asked.scrollIntoView({ block: "nearest", behavior: still.matches ? "auto" : "smooth" });
+    log.scrollTo({ top: log.scrollHeight, behavior: still.matches ? "auto" : "smooth" });
     if (coarse.matches) input.blur(); /* on a phone the keyboard goes down so that the answer can be read */
     announce("Your question was sent. The assistant is writing.");
     const ctrl = new AbortController(), me = (busy = { ctrl, stopped: false, late: false });
@@ -401,7 +417,7 @@ What you never do
       const res = await (mode === "preview" ? viaPreview(trimmed(), onText, onStatus, ctrl.signal) : viaServer(trimmed(), onText, onStatus, ctrl.signal));
       text = res.text || text;
       if (!text.trim()) throw { code: "unavailable" };
-      a.show(text, true); a.end(); a.sources(res.sources);
+      a.show(text, true); a.end(); a.sources(res.sources); if (log.scrollHeight - log.scrollTop - log.clientHeight < 240) log.scrollTop = log.scrollHeight;
       if (res.truncated) a.note("The answer was cut short.");
       convo.push({ role: "assistant", content: text });
       announce("Answer: " + text);
@@ -454,17 +470,9 @@ What you never do
     (coarse.matches ? title : input).focus({ preventScroll: true });
   });
 
-  // ---- Phones: the on-screen keyboard must not cover the question box ----
-  const keep = () => {
-    if (document.activeElement !== input || panel.hidden) return;
-    const vv = window.visualViewport, top = vv ? vv.offsetTop : 0, bottom = vv ? vv.offsetTop + vv.height : innerHeight;
-    const r = form.getBoundingClientRect(), by = r.bottom + 12 > bottom ? r.bottom + 12 - bottom : r.top - 12 < top ? r.top - 12 - top : 0;
-    if (!by) return;
-    const box = panel.closest(".svc-view");
-    if (box) box.scrollTop += by; else scrollBy({ top: by, behavior: "instant" });
-  };
-  input.addEventListener("focus", () => setTimeout(keep, 320));
-  if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(keep, 80));
+  // ---- Phones: the window fills the visible screen, so the on-screen keyboard never covers the question box ----
+  function fit() { const vv = window.visualViewport; if (!vv || panel.hidden) return; dock.style.setProperty("--rpc-vh", Math.round(vv.height) + "px"); dock.style.setProperty("--rpc-vt", Math.round(vv.offsetTop) + "px"); }
+  if (window.visualViewport) { visualViewport.addEventListener("resize", fit); visualViewport.addEventListener("scroll", fit); }
 
   if (mode === "preview") sampler(); /* the namespace resolves later, never in this first run; asking early costs nothing and asks nobody */
 })();

@@ -3,7 +3,7 @@
    An indigo panel with a saffron hairline; rectangular buttons in spaced capitals, the one that asks or books filled saffron with dark text, the others outlined; no gradient, glow or pill. */
 /* All of it is marked lang="en-IN", so it shows in both languages of the page; answers carry te-IN or en-IN by their own script. */
 
-.rpc-more,.rpc-panel{
+.rpc-more,.rpc-panel,.rpc-dock{
   --rpc-gold:var(--rp-saffron,#ff9e20);--rpc-text:var(--rp-text,#fff8f0);--rpc-soft:var(--rp-text-soft,#dad5f2);--rpc-dim:var(--rp-text-dim,#aaa4d8);
   --rpc-line:var(--rp-edge,rgba(255,158,32,.28));--rpc-edge:var(--rp-edge,rgba(255,158,32,.28));
   --rpc-fill:#ff9e20;--rpc-ink:#030164;--rpc-flame:#ff5722;--rpc-flame-ink:#1b0637;
@@ -13,7 +13,7 @@
   --rpc-orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='18' viewBox='0 0 140 18'%3E%3Cg fill='none' stroke='%23ff9e20' stroke-width='1'%3E%3Cpath d='M4 9h48M88 9h48'/%3E%3Cpath d='M70 1.5l7.5 7.5-7.5 7.5-7.5-7.5z'/%3E%3Cpath d='M70 5.5l3.5 3.5-3.5 3.5-3.5-3.5z'/%3E%3Cpath d='M52 9c3-4.5 6-4.5 8 0M88 9c-3-4.5-6-4.5-8 0'/%3E%3C/g%3E%3Cg fill='%23ff9e20'%3E%3Ccircle cx='70' cy='9' r='1.2'/%3E%3Ccircle cx='2.5' cy='9' r='1.5'/%3E%3Ccircle cx='137.5' cy='9' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
   box-sizing:border-box;position:relative;color:var(--rpc-text);font-family:var(--rpc-body);font-size:1rem;line-height:1.6;text-shadow:none;text-align:left
 }
-.rpc-more *,.rpc-panel *{box-sizing:border-box}
+.rpc-more *,.rpc-panel *,.rpc-dock *{box-sizing:border-box}
 .rpc-hide,.rpc-sr{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .rpc-i{flex:none;display:block}
 
@@ -138,7 +138,7 @@
 
 /* where the cave is drawn beside the words (wide screens), the home column keeps clear of the open bundle on the right */
 @media (min-width:761px) and (min-aspect-ratio:1/1){
-  .deep .rpc-home,.deep .rpc-panel:not(.rpc-in-svc){width:min(40rem,max(26rem,calc(50vw - var(--gutter,1.25rem))))}
+  .deep .rpc-home{width:min(40rem,max(26rem,calc(50vw - var(--gutter,1.25rem))))}
 }
 @media (max-width:600px){
   .rpc-more{gap:.45rem}
@@ -163,7 +163,119 @@
 }
 @media (max-width:360px){.rpc-panel .rpc-act{padding-inline:.35rem;letter-spacing:.04em}}
 @media (prefers-reduced-motion:reduce){
+  .rpc-fab-o::after{animation:none;opacity:0}
+  .rpc-fab,.rpc-fab-o svg{transition:none}
   .rpc-rise,.rpc-dots i,.rpc-streaming .rpc-body>:last-child::after{animation:none}
   .rpc-dots i{opacity:.7}
   .rpc-open .rpc-chev,.rpc-open,.rpc-send,.rpc-panel .rpc-act,.rpc-x,.rpc-start{transition:none}
 }
+
+/* ---- Round 31: the assistant at the bottom right of every screen (the owner: "a Chatbot right bottom ... as a modern 2027 style of screen") ----
+   A round saffron mark on an indigo button opens a chat window above it; on a phone the window is the whole screen. Solid colours only, as everywhere after the bundle. */
+.rpc-dock{--rpc-b:max(1.25rem,calc(env(safe-area-inset-bottom,0px) + .75rem));--rpc-r:max(1.25rem,env(safe-area-inset-right,0px));position:relative;z-index:10;line-height:1.5}
+.rpc-in-preview{--rpc-b:4.9rem} /* in the preview, claude.ai keeps a button of its own in this corner */
+.rpc-fab{position:fixed;right:var(--rpc-r);bottom:var(--rpc-b);z-index:10;display:flex;align-items:center;gap:.75rem;height:60px;margin:0;padding:0 1.35rem 0 6px;
+  font:600 .78rem/1 var(--rpc-caps);letter-spacing:.13em;text-transform:uppercase;color:var(--rpc-text);background:#030164;border:1px solid rgba(255,158,32,.55);border-radius:999px;
+  box-shadow:0 16px 38px rgba(1,0,22,.6),0 3px 10px rgba(1,0,22,.45);cursor:pointer;-webkit-tap-highlight-color:transparent;
+  opacity:0;visibility:hidden;transform:translateY(16px) scale(.94);transition:opacity .4s ease,transform .45s cubic-bezier(.2,.85,.25,1.1),visibility 0s linear .45s,background-color .2s,border-color .2s}
+.rpc-fab-on .rpc-fab{opacity:1;visibility:visible;transform:none;transition:opacity .4s ease,transform .45s cubic-bezier(.2,.85,.25,1.1),visibility 0s,background-color .2s,border-color .2s}
+.rpc-fab:hover{background:#0b0980;border-color:var(--rpc-gold)}
+.rpc-fab:active{transform:scale(.97)}
+.rpc-fab:focus-visible{outline:2px solid var(--rpc-gold);outline-offset:3px}
+.rpc-fab-o{position:relative;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;color:var(--rpc-ink);background:var(--rpc-fill)}
+.rpc-fab-o svg{grid-area:1/1;width:24px;height:24px;transition:opacity .2s ease,transform .3s cubic-bezier(.2,.85,.25,1.1)}
+.rpc-fab-down{opacity:0;transform:rotate(-90deg) scale(.6)}
+.rpc-fab[aria-expanded=true] .rpc-fab-mark{opacity:0;transform:rotate(90deg) scale(.6)}
+.rpc-fab[aria-expanded=true] .rpc-fab-down{opacity:1;transform:none}
+.rpc-fab[aria-expanded=true]{padding-right:5px}
+.rpc-fab[aria-expanded=true] .rpc-fab-t{display:none}
+/* a thin saffron ring that widens and fades, now and then: it is awake */
+.rpc-fab-o::after{content:"";position:absolute;inset:-5px;border:1px solid var(--rpc-gold);border-radius:50%;opacity:0;animation:rpc-halo 3.6s ease-out 1.5s infinite;pointer-events:none}
+@keyframes rpc-halo{0%{opacity:.75;transform:scale(.92)}75%,100%{opacity:0;transform:scale(1.5)}}
+.rpc-fab[aria-expanded=true] .rpc-fab-o::after{animation:none}
+.svc-menu-on .rpc-fab{opacity:0;visibility:hidden} /* the menu of services has the screen */
+.rpc-fab-on.onward-on .rpc-fab:not([aria-expanded=true]){opacity:0;visibility:hidden;transform:translateY(12px)} /* the way on down, under the open bundle, has the bottom of the screen */
+/* during the walk through the cave it is only a quiet orb in the corner; the words come once the palm-leaf bundle has opened */
+.rpc-fab-on.path:not(.opened):not(.svc-on) .rpc-fab:not([aria-expanded=true]){width:auto;aspect-ratio:1;padding:0;justify-content:center;opacity:.78}
+.rpc-fab-on.path:not(.opened):not(.svc-on) .rpc-fab:not([aria-expanded=true]):hover{opacity:1}
+.path:not(.opened):not(.svc-on) .rpc-fab:not([aria-expanded=true]) .rpc-fab-t{display:none}
+.path:not(.opened):not(.svc-on) .rpc-fab-o::after{animation:none}
+.rpc-fab-on .sound.adrift[aria-pressed=true]{right:auto;left:1rem} /* the sound button, once the page has scrolled under it, keeps to the other corner */
+
+/* the window */
+.rpc-dock .rpc-panel{position:fixed;right:var(--rpc-r);bottom:calc(var(--rpc-b) + 72px);z-index:10;display:flex;flex-direction:column;width:min(26rem,calc(100vw - 2.5rem));height:min(43rem,calc(100vh - var(--rpc-b) - 6.5rem));height:min(43rem,calc(100dvh - var(--rpc-b) - 6.5rem));
+  margin:0;padding:0;background:#03022b;border:1px solid rgba(255,158,32,.32);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.62),0 6px 18px rgba(0,0,0,.4);overflow:hidden;transform-origin:calc(100% - 30px) calc(100% + 40px)}
+.rpc-dock .rpc-panel[hidden]{display:none}
+.rpc-dock .rpc-rise{animation:rpc-pop .32s cubic-bezier(.2,.9,.25,1.06)}
+@keyframes rpc-pop{from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:none}}
+.rpc-dock .rpc-head{flex:none;display:flex;align-items:center;gap:.75rem;padding:.8rem .6rem .8rem .95rem;background:#030164;border-bottom:1px solid rgba(255,158,32,.22)}
+.rpc-av{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;color:var(--rpc-ink);background:var(--rpc-fill)}
+.rpc-av svg{width:22px;height:22px}
+.rpc-dock .rpc-head-t{display:block;flex:1;min-width:0}
+.rpc-dock .rpc-title{font:400 1.2rem/1.2 var(--rpc-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rpc-dock .rpc-tag{display:flex;flex-wrap:wrap;margin:.2rem 0 0;gap:.15rem .4rem;font-size:.78rem;line-height:1.3}
+.rpc-dock .rpc-ai{flex:none;padding:0 .35rem;font-size:.62rem;border-color:rgba(255,158,32,.55)}
+.rpc-dock .rpc-tools{display:flex;gap:.1rem}
+.rpc-dock .rpc-new{min-height:38px;margin:0;padding:.3rem .55rem;font-size:.8rem;border-radius:10px}
+.rpc-dock .rpc-x{width:40px;height:40px;border-radius:50%}
+/* the conversation scrolls inside the window */
+.rpc-dock .rpc-log{flex:1 1 auto;min-height:0;margin:0;padding:1.1rem .95rem 1rem;gap:.9rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,158,32,.35) transparent}
+.rpc-dock .rpc-body{font-size:.97rem;line-height:1.65}
+.rpc-dock .rpc-body[lang=te-IN]{line-height:1.8}
+.rpc-dock .rpc-user{max-width:86%;padding:.55rem .85rem;background:#3e0f8d;border:0;border-radius:18px 18px 5px 18px;animation:rpc-in .25s ease-out}
+.rpc-dock .rpc-assistant{align-self:flex-start;max-width:95%;padding:.7rem .9rem;background:#030164;border:1px solid rgba(255,158,32,.18);border-radius:18px 18px 18px 5px;animation:rpc-in .25s ease-out}
+@keyframes rpc-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.rpc-dock .rpc-welcome{padding:0;background:transparent;border:0;animation:none}
+.rpc-dock .rpc-welcome .rpc-body{font-size:.95rem}
+.rpc-dock .rpc-starts{flex-direction:column;align-items:stretch;gap:.45rem;margin-top:.8rem}
+.rpc-dock .rpc-start{justify-content:flex-start;min-height:44px;padding:.5rem .9rem;font-size:.92rem;text-align:left;border-color:rgba(255,158,32,.4);border-radius:14px}
+.rpc-dock .rpc-start::after{content:"";flex:none;width:7px;height:7px;margin-left:auto;border:solid var(--rpc-gold);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+.rpc-dock .rpc-start:hover{background:#030164}
+.rpc-dock .rpc-src{font-size:.84rem}
+.rpc-dock .rpc-err{border-radius:12px}
+.rpc-dock .rpc-off{flex:none;margin:1rem .95rem;border-radius:12px}
+.rpc-dock .rpc-panel.rpc-is-off{height:auto} /* with no assistant to talk to, the window is only as tall as what it has to say */
+/* the question box: one rounded field with its send button inside */
+.rpc-dock .rpc-form{flex:none;padding:.65rem .75rem .35rem;background:#03022b;border-top:1px solid rgba(255,158,32,.18)}
+.rpc-dock .rpc-field{display:flex;flex-wrap:nowrap;align-items:flex-end;gap:.4rem;padding:4px 4px 4px 2px;background:#0b0a4d;border:1px solid rgba(255,158,32,.45);border-radius:26px;transition:border-color .2s}
+.rpc-dock .rpc-field:focus-within{border-color:var(--rpc-gold)}
+.rpc-dock .rpc-q{flex:1 1 auto;min-height:44px;max-height:140px;padding:.6rem .8rem;font-size:.97rem;line-height:1.5;background:transparent;border:0;border-radius:22px}
+.rpc-dock .rpc-q:focus,.rpc-dock .rpc-q:focus-visible{outline:none}
+.rpc-dock .rpc-q::placeholder{font-size:.9rem}
+.rpc-dock .rpc-send{position:relative;flex:none;width:44px;min-width:0;height:44px;min-height:44px;margin:0;padding:0;border-radius:50%}
+.rpc-dock .rpc-send svg{width:20px;height:20px}
+.rpc-dock .rpc-send-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.rpc-dock .rpc-count{margin:.25rem .3rem 0 0}
+.rpc-dock .rpc-notes{flex:none;margin:0;padding:.15rem 1rem .45rem;gap:0;font-size:.7rem;line-height:1.45}
+.rpc-dock .rpc-notes li{padding-left:.85rem}
+.rpc-dock .rpc-notes li::before{top:.58em;width:4px;height:4px}
+/* the ways to ask in person: booking, and WhatsApp and Call as round buttons beside it */
+.rpc-dock .rpc-consult{flex:none;margin:0;padding:.55rem .75rem .75rem;border-top:1px solid rgba(255,158,32,.18)}
+.rpc-dock .rpc-consult-t{margin:0 0 .4rem;font-size:.78rem;color:var(--rpc-dim)}
+.rpc-dock .rpc-acts{display:flex;flex-wrap:nowrap;gap:.45rem}
+.rpc-dock .rpc-act{min-height:42px;padding:.4rem .9rem;font-size:.7rem;letter-spacing:.09em;border-radius:22px}
+.rpc-dock .rpc-book{flex:1;justify-content:center}
+.rpc-dock :is(.rpc-wa,.rpc-tel){flex:none;width:42px;padding:0;justify-content:center;font-size:0;letter-spacing:0;border-radius:50%}
+.rpc-dock :is(.rpc-wa,.rpc-tel) svg{width:19px;height:19px}
+.rpc-dock :focus-visible{outline:2px solid var(--rpc-gold);outline-offset:2px}
+.rpc-dock .rpc-title:focus-visible{outline:none} /* the window's name takes the focus when it opens; it is not a control, so no ring */
+
+/* phones: the round button alone, and the window takes the whole screen above the keyboard */
+@media (max-width:760px){
+  .rpc-dock{--rpc-b:max(1rem,calc(env(safe-area-inset-bottom,0px) + .6rem));--rpc-r:1rem}
+  .rpc-in-preview{--rpc-b:4.6rem}
+  .rpc-fab{width:58px;height:58px;padding:0;justify-content:center}
+  .rpc-fab-t{display:none}
+  .rpc-fab-o{width:48px;height:48px}
+  html:has(.svc-page:not([hidden]).svc-dock-on) .rpc-fab{bottom:calc(var(--rpc-b) + 4.6rem)} /* above the booking bar of the three main pages */
+  .rpc-dock .rpc-panel{inset:var(--rpc-vt,0px) 0 auto 0;width:100%;height:var(--rpc-vh,100vh);height:var(--rpc-vh,100dvh);border:0;border-radius:0;box-shadow:none;transform-origin:50% 100%}
+  .rpc-dock .rpc-head{padding-top:max(.8rem,env(safe-area-inset-top,0px))}
+  .rpc-dock .rpc-panel.rpc-is-off{inset:auto 0 0 0;height:auto;border-top:1px solid rgba(255,158,32,.32);border-radius:22px 22px 0 0;box-shadow:0 -20px 60px rgba(0,0,0,.6)}
+  .rpc-dock .rpc-panel.rpc-is-off .rpc-head{padding-top:.8rem;border-radius:22px 22px 0 0}
+  .rpc-open-now .rpc-fab{opacity:0;visibility:hidden}
+  .rpc-fab-on.rpc-tuck .rpc-fab:not([aria-expanded=true]){opacity:0;visibility:hidden;transform:translateY(calc(100% + 1.5rem));transition:opacity .25s,transform .3s ease-in,visibility 0s .3s}
+  html.rpc-open-now,.rpc-open-now body{overflow:hidden}
+  .rpc-dock .rpc-consult{padding-bottom:max(.75rem,env(safe-area-inset-bottom,0px))}
+  .rpc-dock .rpc-user{max-width:88%}
+}
+@media (prefers-reduced-motion:reduce){.rpc-fab-on.rpc-tuck .rpc-fab:not([aria-expanded=true]),.rpc-fab-on.onward-on .rpc-fab:not([aria-expanded=true]){transform:none;transition:none}}
