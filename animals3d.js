@@ -174,7 +174,7 @@ window.makeAnimals = async (C) => {
     const b = { rig, m, body, dark, scale, way: way.map((w) => [w[0], ...P(w[2], w[1])]), phase: herd.length * .31, neck: 0, nod: 0, turn: 0, run: 0, stir: 0, head: way[0][3] ?? 0, id: herd.length * 1.7, ...o }; b.yaw = b.head; herd.push(b); return b; };
   const placeOf = (w, t) => { if (t <= w[0][0]) return [w[0][1], w[0][2]]; const n = w.length - 1; if (t >= w[n][0]) return [w[n][1], w[n][2]]; let i = 0; while (t > w[i + 1][0]) i++; const a = w[Math.max(0, i - 1)], b = w[i], c = w[i + 1], d = w[Math.min(n, i + 2)], h = c[0] - b[0], u = (t - b[0]) / h, q = u * u, r = q * u, tan = (e, f, g, k) => { const l = g[0] - f[0], x = f[0] - e[0], y = l && (g[k] - f[k]) / l; return !x || !l ? 0 : (g[k] - e[k]) / (g[0] - e[0]) * (Math.hypot(f[1] - e[1], f[2] - e[2]) < .02 || Math.hypot(g[1] - f[1], g[2] - f[2]) < .02 ? 0 : 1); };
     return [1, 2].map((k) => { const m1 = tan(a, b, c, k) * h, m2 = i + 2 > n ? (c[k] - b[k]) : tan(b, c, d, k) * h; return (2 * r - 3 * q + 1) * b[k] + (r - 2 * q + u) * m1 + (3 * q - 2 * r) * c[k] + (r - q) * m2; }); };
-  const rest = () => new Promise((r) => setTimeout(r)), CLOCK = small ? 14 / 16 : 1; // the walk takes 14 seconds on a phone, 16 elsewhere: everyone keeps step with it
+  const rest = () => new Promise((r) => setTimeout(r)), CLOCK = matchMedia("(max-width:760px)").matches ? 14 / 16 : 1; // the walk takes 14 seconds on a phone, 16 elsewhere: everyone keeps step with it
   const stag = deerBody(true); await rest(); const doe = deerBody(false); await rest(); const hare = hareBody(); await rest();
   // the herd grazes in the glade; one looks up, then all look up, and they are gone
   beast(DEER, stag, deerSkin, 1, ANIMAL_WAYS[0], { graze: [-9, .4], alarm: 1.2 });

@@ -1,11 +1,13 @@
 // Rishipeetam: the cave (guha). Needs vendor/three.min.js (window.THREE) and cave-textures.js (window.CAVE_TEX) and fire.js (window.FIRE).
 // The visitor passes under a waterfall, walks a natural cave, and reaches the Siddha in a cavern.
 // main.js loads this after the page is showing. If anything fails, the drawn corridor stays.
-window.makeCave = async (canvas, small, built = () => {}) => { // built(k): how far the building has come, 0 to 1, for the loading line (main.js, loader.js)
+window.makeCave = async (canvas, small, built = () => {}, { q: level = small ? 1 : 0, strained = () => {} } = {}) => { // built(k): how far the building has come, 0 to 1, for the loading line (main.js, loader.js)
+  // small: the lighter build (phones, and computers with a weaker graphics chip); q (level): main.js's choice, 0 everything, 1 the lighter build, 2 lighter still; strained(): this device could not keep up even at the least sharpness
+  const lite = level >= 2, FLOOR = lite ? .5 : .6; // the least sharpness: a lighter build may go further down
   const T = THREE;
   const gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   gl.toneMapping = T.ACESFilmicToneMapping;
-  gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false;
+  gl.shadowMap.enabled = true; gl.shadowMap.type = lite ? T.PCFShadowMap : T.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false;
   // Many fires burn at once: light out of reach is skipped, and one loop serves them all so the shaders stay quick to prepare
   T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(/#pragma unroll_loop_start\s+for \( int i = 0; i < NUM_POINT_LIGHTS[\s\S]*?#pragma unroll_loop_end/, `
 #if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 1
@@ -463,7 +465,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   // ---- The forest before the cave (forest3d.js): the visitor comes through it to the falls ----
   const trail = (z) => Math.sin(z * .13 + .4) * 2.4 * smooth((z - 14) / 9); // the path winds between the trees, then runs straight to the falls
   const FZ = small ? 58 : 76, FZS = small ? 40 : 44, forestEye = (z) => { const x = trail(z); return [x, ground(x, z) + 1.4, z]; }; // the walk through it, from deep among the trees to where the scroll takes over
-  const woodland = FOREST ? await makeForest({ T, gl, scene, small, time, ground, brook, wall, noise, clamp, mix, smooth, many, grid, stretches, kitTex, kitGeo, KIT, N2, trail, FZ, floorTex: fc, floorNor: fn, animals: window.makeAnimals }) : null, wood = woodland ? woodland.wood : []; // everything of the forest, to be put away once it is behind him
+  const woodland = FOREST ? await makeForest({ T, gl, scene, small, lite, time, ground, brook, wall, noise, clamp, mix, smooth, many, grid, stretches, kitTex, kitGeo, KIT, N2, trail, FZ, floorTex: fc, floorNor: fn, animals: window.makeAnimals }) : null, wood = woodland ? woodland.wood : []; // everything of the forest, to be put away once it is behind him
 
   built(.32);
   // ---- Water ----
@@ -916,7 +918,7 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(N, 3)); g.setAttribute("color", new T.Float32BufferAttribute(C, 3)); return g;
   };
   const M = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => { dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz, "YXZ"); dummy.scale.set(sx, sy, sz); dummy.updateMatrix(); return dummy.matrix.clone(); };
-  const ball = () => new T.SphereGeometry(1, 14, 10), ear = () => new T.ConeGeometry(.012, .04, 6);
+  const ball = () => new T.SphereGeometry(1, 14, 10), ear = () => new T.ConeGeometry(.012, .04, 6), stud = () => small ? new T.SphereGeometry(1, 8, 6) : ball(); // stud: the torches' small round heads, a third of the faces in the lighter builds
   // ---- Flambeaus: burning torches held to the walls by iron brackets ----
   const slant2 = .34, rod = (r0, r1, h, n = 8) => new T.CylinderGeometry(r0, r1, h, n), hoop = (r, w) => new T.TorusGeometry(r, w, 8, 28), METAL = 0x57432c, DARK = 0x2e2620;
   const along = (h, up = 0) => [.24 + Math.sin(slant2) * h, Math.cos(slant2) * h + up]; // a point on the leaning shaft: [out from the wall, up]
@@ -925,10 +927,10 @@ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geome
   const torchGeo = merge([
     part(reshape(forged([[.001, -.84], [.014, -.825], [.03, -.78], [.014, -.735], [.026, -.715], [.023, -.69], [.026, -.42], [.043, -.405], [.047, -.38], [.043, -.355], [.028, -.34], [.032, -.09], [.05, -.075], [.056, -.045], [.05, -.015], [.036, 0], [.035, .12], [.054, .135], [.06, .16], [.052, .185], [.04, .2], [.046, .23], [.072, .275], [.098, .33], [.112, .39], [.11, .41], [.1, .42], [.1, .435], [.116, .45], [.128, .5], [.146, .53], [.15, .55], [.146, .572], [.132, .575], [.12, .54], [.1, .46], [.001, .44]]), flute(16, .09, .235, .4)), METAL, 0),
     part(lump(small ? 3 : 5, .5, .8, 33), 0x120a06, .52, .1),
-    ...Array.from({ length: 16 }, (_, i) => { const a = i / 16 * 6.283, m = new T.Matrix4().multiplyMatrices(M(0, along(.552)[1], along(.552)[0], 1, 1, 1, slant2), M(Math.sin(a) * .15, 0, Math.cos(a) * .15, .011)); return [ball(), METAL, m]; }),
+    ...Array.from({ length: 16 }, (_, i) => { const a = i / 16 * 6.283, m = new T.Matrix4().multiplyMatrices(M(0, along(.552)[1], along(.552)[0], 1, 1, 1, slant2), M(Math.sin(a) * .15, 0, Math.cos(a) * .15, .011)); return [stud(), METAL, m]; }),
     // the bracket: two arms, the rings that hold the shaft, and a studded plate let into the rock
-    ...[[-.045, .019], [-.38, .015]].flatMap(([h, w]) => { const [z, y] = along(h); const b = h > -.1 ? .35 : .02; return [[rod(w, w * 1.25, z + b, 10), DARK, M(0, y, (z - b) / 2, 1, 1, 1, Math.PI / 2)], [hoop(.055, .014), DARK, M(0, y, z, 1, 1, 1, slant2 + Math.PI / 2)], [ball(), DARK, M(0, y, .09, w * 2.1, w * 2.1, w * 1.1)], [ball(), METAL, M(0, y, .13, w * 1.5, w * 1.5, w * .8)]]; }),
-    [new T.BoxGeometry(.13, .62, .05, 2, 8, 1), DARK, M(0, -.2, .03)], ...[-.47, .07].flatMap((y) => [-.04, .04].map((x) => [ball(), METAL, M(x, y, .056, .013)])),
+    ...[[-.045, .019], [-.38, .015]].flatMap(([h, w]) => { const [z, y] = along(h); const b = h > -.1 ? .35 : .02; return [[rod(w, w * 1.25, z + b, 10), DARK, M(0, y, (z - b) / 2, 1, 1, 1, Math.PI / 2)], [hoop(.055, .014), DARK, M(0, y, z, 1, 1, 1, slant2 + Math.PI / 2)], [stud(), DARK, M(0, y, .09, w * 2.1, w * 2.1, w * 1.1)], [stud(), METAL, M(0, y, .13, w * 1.5, w * 1.5, w * .8)]]; }),
+    [new T.BoxGeometry(.13, .62, .05, 2, 8, 1), DARK, M(0, -.2, .03)], ...[-.47, .07].flatMap((y) => [-.04, .04].map((x) => [stud(), METAL, M(x, y, .056, .013)])),
   ]);
   const clear = (l) => { for (let i = 0; i < 12; i++) { const c = bend(-l.lz), X = l.lx - c, Y = l.ly - CY, R = Math.hypot(X, Y); let room = 9; for (const e of [-.5, 0, .5]) for (const q of [-.3, 0, .3]) { const v = wall(-l.lz + e, Math.atan2(Y, X) + q); room = Math.min(room, Math.hypot(v.x - c, v.y - CY) - R); } if (room > .8) break; l.lx -= X / R * .14; l.ly -= Y / R * .14; } return l; };
   // where a torch's light stands: a little out from its flame, and at a shrine drawn towards the face it is there to show (the same two places tools/rishis.js casts its shadows from)
@@ -961,7 +963,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=clamp(roughness+(.5-wear)*.5+soot*.35,.2,1.);")
       .replace("#include <normal_fragment_maps>", "{ vec2 e=vec2(vn(vO.xy*60.+vO.z*47.),vn(vO.zy*60.+vO.x*47.))-.5, k=vec2(vn(vO.yz*23.),vn(vO.yx*23.+5.))-.5; normal=normalize(normal+vec3(e*.28+k*.34,0.)); }")
       .replace("#include <emissivemap_fragment>", "float lick=.75+.5*vn(vec2(t*7.,vI*3.7)); totalEmissiveRadiance+=vec3(1.,.36,.07)*lick*(smoothstep(.47,.6,up)*.3*wear+step(dot(diffuseColor.rgb,vec3(1.)),.1)*smoothstep(.45,.6,up)*pow(wear,3.)*3.);"); };
-  many(torchGeo, bronze, torches).receiveShadow = false;
+  const torchBody = many(torchGeo, bronze, torches); torchBody.receiveShadow = false; // in the order of the way in: only those up to where the cave is drawn are drawn
   {
     const quad = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry(); g.index = quad.index; g.attributes.position = quad.attributes.position;
     g.setAttribute("at", new T.InstancedBufferAttribute(new Float32Array(torches.flatMap((o) => [o.fx, o.fy, o.fz, o.i * 3.7])), 4)); g.instanceCount = torches.length;
@@ -1363,7 +1365,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
 
   // ---- Lens: glow, vignette and fine grain ----
   const rt = (s = 0) => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: s, depthBuffer: s > 0 });
-  const full = rt(small ? 2 : 4), seen = rt(), flipped = rt(), b1 = rt(), b2 = rt(), c1 = rt(), c2 = rt(), r1 = rt(), r2 = rt(), field = rt(); sea.value = field.texture; solid.value = full.texture;
+  const full = lite ? new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: true }) : rt(small ? 2 : 4), seen = rt(), flipped = rt(), b1 = rt(), b2 = rt(), c1 = rt(), c2 = rt(), r1 = rt(), r2 = rt(), field = rt(); sea.value = field.texture; solid.value = full.texture;
   flipped.depthBuffer = true; grab.value = seen.texture; mirror.value = flipped.texture;
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), card = new T.Mesh(new T.PlaneGeometry(2, 2)), lens = new T.Scene(); card.frustumCulled = false; lens.add(card);
   const pass = (u, f) => new T.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: "varying vec2 u; void main(){u=uv; gl_Position=vec4(position.xy,0.,1.);}", fragmentShader: "varying vec2 u;" + f });
@@ -1428,7 +1430,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
   const VIEW = [[3.86, 1.49], [4.26, 1.775], [3.84, 1.53], [4.12, 1.73], [3.8, 1.46], [3.86, 1.54], [4.1, 1.6]];
   const framing = (i) => tall ? { D: 3.6, y: 1.72, ly: 1.78, lift: .8 } : { D: VIEW[i][0], y: VIEW[i][1], ly: VIEW[i][1], lift: 1 };
   const sights = [...FALLS.map((f) => [-f.z, f.x, 1.75, f.z + .2, .3]), [DEN + .5, snake.x, denY + .5, snake.z, .56]]; let seeing = 0, pace = 0, lastZ = null;
-  let change = 0, dwell = 0, drawn = 0, openK = 0, jump = false, bookOnly = false, round = null, spinning = 0, tick = 0, packed = true, W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, sharp = 0;
+  let change = 0, dwell = 0, drawn = 0, openK = 0, jump = false, bookOnly = false, round = null, spinning = 0, tick = 0, packed = true, W = 1, H = 1, tall = false, start = 11, q = null, last = 0, dpr = 1, slow = 0, strain = 0, frames = 0, sx = 0, sy = 0, mx = 0, my = 0, startled = -99, wasNear = false, sharp = 0;
   // Before the Siddha he comes to a halt. When the Siddha has become the book, he goes up to it. Metres from the middle of the rock, height of the eye, height he looks at
   // After the change he goes up to the palm leaves and looks down on them (b in shrineAt)
   const CHANGE = .823, HOLDS = .85, QUICK = 2.2, BEFORE = () => tall ? 5.5 : 4.5, shrineAt = (q) => { const k = smooth((q - HOLDS - .004) / .1), a = tall ? [5.5, 1.62, 2.45 - shrine.DROP] : [4.5, 1.6, 2.3 - shrine.DROP], b = tall ? [.5, 2.45, .82] : [.32, 1.8, .82]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]; }; // he changes the moment the visitor moves on towards him, and QUICK times faster than RITE is written: a Siddha does not stay to be looked at
@@ -1481,7 +1483,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
     inMirror.value = 1; gl.setRenderTarget(flipped); gl.render(scene, under); inMirror.value = 0;
   };
   const sizeAll = () => {
-    gl.setPixelRatio(dpr); gl.setSize(W, H, false); const w = Math.round(W * dpr), h = Math.round(H * dpr); full.setSize(w, h); res.value.set(w, h); field.setSize(w, h); seen.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); { const k = small ? .4 : .6; flipped.setSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))); }
+    gl.setPixelRatio(dpr); gl.setSize(W, H, false); const w = Math.round(W * dpr), h = Math.round(H * dpr); full.setSize(w, h); res.value.set(w, h); field.setSize(w, h); seen.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); { const k = lite ? .28 : small ? .4 : .6; flipped.setSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))); }
     [b1, b2].forEach((r) => r.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2))); [c1, c2].forEach((r) => r.setSize(Math.max(1, w >> 4), Math.max(1, h >> 4))); if (woodland) { [r1, r2].forEach((r) => r.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2))); mistDepth.setSize(w, h); mist.material.uniforms.ip.value.set(1 / w, 1 / h); } px.value = h * .03;
   };
   const eyeAt = (z) => { let s = 0; for (let k = -2; k <= 2; k++) { const zz = z + k * .5; s += ground(zz < 0 ? bend(-zz) : 0, zz); } return Math.max(.05, s / 5); };
@@ -1496,14 +1498,14 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       try { while (small && !api.lost && -(api.now ? api.now.z : 0) < 42 + IN) await new Promise((ok) => setTimeout(ok, 300)); if (!api.lost) await upload(await shrine.load(await siddha(), pictureOf)); } catch (e) { bookOnly = true; console.info("siddha", e && e.message); }
     },
     resize(w, h, stacked) {
-      W = w; H = h; tall = stacked; if (frames < 1) dpr = Math.min(devicePixelRatio || 1, small ? 1.25 : 1.5);
+      W = w; H = h; tall = stacked; if (frames < 1) dpr = Math.min(devicePixelRatio || 1, lite ? 1 : small ? 1.25 : 1.5);
       cam.aspect = W / H; const f = tall ? Math.max(W * 1.2, H * .62) : Math.min(H, W * .62);
       cam.fov = 2 * Math.atan(H / 2 / f) * 180 / Math.PI; start = tall ? 13 : 11; sizeAll();
     },
     point(x, y) { mx = x; my = y; },
     firstStop,
     render(p, t, ease, rooms, rest, intro = 1) { // intro: how far the walk through the forest has come, before any scrolling // rooms: how far the visitor has come into the questions, the palm leaves and the farewell
-      const dt = Math.min(.1, (t - last) / 1000) || 0; last = t; const s = t / 1000; time.value = s % 4000; fallT.value = time.value * PACE.falls; calmT.value = time.value * PACE.stream; dripT.value = time.value * PACE.drips;
+      const took = last ? (t - last) / 1000 : 0, dt = Math.min(.1, took) || 0; last = t; const s = t / 1000; time.value = s % 4000; fallT.value = time.value * PACE.falls; calmT.value = time.value * PACE.stream; dripT.value = time.value * PACE.drips; /* took: the true time since the last frame, however long */
       if (q === null && p > .97) { change = 60; jump = true; } // whoever opens the page further down finds the book already there, and open
       const wait = change < RITE.land + .35; q = stride(wait ? Math.min(p, CAVE + (HOLDS - .82) * (1 - CAVE) / .18) : p, dt); // a body has weight: it takes a moment to start and to stop. While the Siddha turns to light, the visitor stands still
       dwell = q > .812 ? dwell + dt : 0; if (q > CHANGE && (shrine.ready() || bookOnly)) change = Math.min(60, bookOnly && !change ? 60 : change + dt * QUICK * (rooms && rooms[0] > .25 && wait ? 1.6 : 1)); else if (q < CHANGE - .006 && change > 0 && !bookOnly) change = Math.max(0, Math.min(change, RITE.land + .2) - dt * 2.4); // going back, he returns out of the light
@@ -1600,6 +1602,7 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       const back = Math.max(z, cam.position.z) + mix(9, 48, on2), among = cam.position.z > 19, ahead = among ? -7 : Math.min(z, cam.position.z) - (z > 2 ? 50 : SIGHT); // in the walk through the forest the eye is far ahead of the scroll
       for (const q of strips) { let a = 0, b = q.zs.length - 1; while (a < b && q.zs[a] > back) a++; while (b > a && q.zs[b] < ahead) b--; a = Math.max(0, a - 1); b = Math.min(q.zs.length - 1, b + 1); q.g.setDrawRange(a * q.row, (b - a) * q.row); }
       for (const [o, lo, hi] of stretches) o.visible = lo < back && hi > ahead;
+      { let n = torches.length; while (n > 1 && torches[n - 1].z + 2 < ahead) n--; torchBody.count = n; } // seen from the forest, the torches deep inside are not there to be seen
       if (intro < 1) sharp = sharp || dpr; else if (sharp > dpr) { dpr = Math.min(sharp, dpr / .8); slow = 0; sharp = 0; sizeAll(); } else sharp = 0; // the woods are heavier than the cave: a device that had to lower its sharpness there may try again
       if (intro >= 1) for (const o of wood) o.visible = false; else if (packed) for (const o of wood) if (!stretched.has(o)) o.visible = true; packed = intro >= 1;
       const tri = () => { triangles += gl.info.render.triangles; calls += gl.info.render.calls; }; let triangles = 0, calls = 0;
@@ -1614,8 +1617,12 @@ const n = w.z > o.z ? 1 : 0, [lx, ly, lz] = lampsOf(o)[n]; return { lx, ly, lz, 
       api.stats = { triangles, calls, dpr }; api.now = { z, step, soaked: wet.level(), here, breath: at.breath, phase: at.phase, change, thuds: at.thuds, strikes, opened: at.done || 0, IN, fires: passDeps };
       shrink(full, b1, 1); soften(b1, b2); shrink(b1, c1, 0); soften(c1, c2); soften(c1, c2); run(finish, null);
 
-      // Keep it smooth: lower the sharpness if this device cannot keep up.
-      if (dt > 0 && dt < .1 && !rest && ++frames > 30) { slow += ((dt > .024 ? 1 : 0) - slow) * .04; if (slow > .6 && dpr > .6) { dpr = Math.max(.6, dpr * .8); slow = 0; sizeAll(); } }
+      // Keep it smooth: lower the sharpness if this device cannot keep up. Measured in time, not in frames, so a very slow device is helped as soon as a quick one (round 33: frames slower than a tenth of a second used to be left out, so the slowest devices were never helped)
+      if (took > 0 && took < .5 && !rest && ++frames > 12) {
+        slow += ((took > .024 ? 1 : 0) - slow) * (1 - Math.exp(-took / .7));
+        if (slow > .6 && dpr > FLOOR) { dpr = Math.max(FLOOR, dpr * (took > .05 ? .7 : .8)); slow = 0; sizeAll(); }
+        else if (dpr <= FLOOR && !api.strained && (strain = slow > .9 ? strain + took : Math.max(0, strain - took)) > 6) { api.strained = true; strained(); } // even at the least sharpness it cannot keep up, for six seconds and more: its next visit is built lighter
+      }
     },
     stop() { gl.dispose(); },
   };

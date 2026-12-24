@@ -20,7 +20,25 @@
   // Phones and upright tablets: words above, picture below. Keep in step with style.css.
   const stacked = matchMedia("(max-width:760px),(max-aspect-ratio:1/1)");
   const able = () => !still.matches && !navigator.connection?.saveData && !!window.WebGL2RenderingContext;
-  let intro = 1, lastT = 0, warm = 0, born = 0, holdTill = 0; // the walk through the forest: 0 to 1, played by itself when the cave first appears
+  // ---- How much the walk asks of the device (round 33) ----
+  // Each visitor's own device draws the walk, many times a second; no server can do that for it. So the walk is built to suit the device:
+  // 0, everything (a strong graphics card); 1, the lighter build phones have always had (fewer trees and plants, lighter files, no torch shadows); 2, lighter still.
+  // A computer starts at 0 and a phone at 1. A graphics chip of a kind that is usually weak starts lower: a computer's built-in Intel HD or UHD chip, or a phone's older chip, at 2;
+  // most other chips built into a processor, and little memory, at 1. A device that could not keep up on an earlier visit starts where it ended (kept for 30 days as "rp-quality");
+  // one too slow even for 2 is shown the photograph instead of the walk (3, kept for 7 days). ?quality=0, 1, 2 or 3 in the address chooses it outright.
+  const QKEY = "rp-quality", asked = /[?&]quality=([0-3])\b/.exec(location.search);
+  const chip = () => { try { const g = document.createElement("canvas").getContext("webgl2"); if (!g) return ""; const d = g.getExtension("WEBGL_debug_renderer_info"), n = String(g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ""); const l = g.getExtension("WEBGL_lose_context"); if (l) l.loseContext(); return n; } catch { return ""; } };
+  const WEAKEST = /Intel.*\b(U?HD|GMA)\b|Radeon\(TM\) (R[2-5]|Vega [36])\b|Mali|Adreno|PowerVR|Basic Render|SwiftShader|llvmpipe/i, WEAK = /Intel(?!.*\bArc)|Radeon\(TM\) (Graphics|R[2-7]|Vega)|Radeon (R[2-7]|HD [2-8])|GeForce (GT |MX|[0-9]{3}M\b)|Apple (M[1-3]|GPU)(?! (Pro|Max|Ultra))/i;
+  const PHONE_WEAK = /Mali-(T|G[0-9]{2}\b)|Adreno \(TM\) ([1-5][0-9]{2}|6[01][0-9])\b|PowerVR/i;
+  const learnt = () => { try { const was = JSON.parse(localStorage.getItem(QKEY) || "null"); return was && Date.now() - was.t < (was.q > 2 ? 7 : 30) * 864e5 ? was.q : 0; } catch { return 0; } };
+  const quality = (phone) => {
+    if (asked) return +asked[1];
+    const name = chip(), little = (navigator.deviceMemory || 8) <= (phone ? 3 : 4);
+    const q = phone ? (PHONE_WEAK.test(name) || little ? 2 : 1) : WEAKEST.test(name) ? 2 : WEAK.test(name) || little ? 1 : 0;
+    return Math.max(q, learnt());
+  };
+  const learn = (q) => { if (asked || q <= learnt()) return; try { localStorage.setItem(QKEY, JSON.stringify({ q: Math.min(3, q), t: Date.now() })); } catch {} };
+  let intro = 1, lastT = 0, warm = 0, born = 0, holdTill = 0, firsts = []; // the walk through the forest: 0 to 1, played by itself when the cave first appears; firsts: how long its first frames took
   const INTRO = matchMedia("(max-width:760px)").matches ? 10.5 : 12, smooth = (v) => (v = Math.min(1, Math.max(0, v)), v * v * (3 - 2 * v));
   let cave = null, shade = null, leaves = null, sound = null, soundOn = false, queued = false, moved = 0, skip = false, unveiled = false;
   // The services may show once the palm-leaf bundle has fully opened, or at once where there is no walk: the page gets the class "opened" and the event "rishipeetam:open"
@@ -50,7 +68,10 @@
     if (cave && cave.lost) endCave();
     if (!cave) return;
     const p = progress(), c = Math.min(1, p * 9.4), dt = Math.min(.1, (t - (lastT || t)) / 1000); lastT = t;
-    if (intro < 1 && warm < 8 && t - (born || (born = t)) < 2500) warm = dt > 0 && dt < .04 ? warm + 1 : 0; // it sets out once the pictures have reached the graphics card and frames come evenly
+    if (intro < 1 && warm < 8 && t - (born || (born = t)) < 2500) { // it sets out once the pictures have reached the graphics card and frames come evenly
+      warm = dt > 0 && dt < .04 ? warm + 1 : 0; if (dt > 0) firsts.push(dt);
+      if (!asked && t - born > 1800 && firsts.length > 4) { const e = firsts.slice(2).sort((a, b) => a - b), m = e[e.length >> 1]; if (cave.q < 2 && m > .07) return lighter(); const d = cave.stats ? cave.stats.dpr : 1, f = Math.min(1, .5 / d); if (cave.q > 1 && m * (.35 + .65 * f * f) > .1) { learn(3); return endCave(); } } // under 14 frames a second: built lighter; at the lightest, under 10 even once its sharpness is at the least: the photograph
+    }
     else if (intro < 1) intro = Math.min(1, intro + dt / INTRO); // nothing hurries it: the page holds still until the camera has reached the falls
     const fade = Math.max(0, 1 - p * 13.6) * (intro < 1 ? Math.max(1 - smooth(intro * INTRO / 1.6), smooth((intro - .74) / .24)) : 1); // the words of the loading page fade as the walk sets out, and return at the falls
     hero.style.opacity = shade.style.opacity = fade;
@@ -60,7 +81,7 @@
     if (!unveiled && cave.now && cave.now.opened >= .999) reveal();
     if (leaves && leaves.lost) endLeaves(); else if (leaves) leaves.draw(t);
     ask();
-    const rest = cave.phone && p === 1 && t - moved > 500; // a phone being read, not scrolled, draws the cave half as often and stays cool
+    const rest = (cave.phone || cave.q > 0) && p === 1 && t - moved > 500; // a phone (or a lighter device) being read, not scrolled, draws the cave half as often and stays cool
     if (rest && (skip = !skip)) return;
     cave.render(p, t, c * c * (3 - 2 * c), rooms(), rest, intro);
     if (told < 2) { if (!told) { told = 1; tell("first"); } if (intro > 0) { told = 2; tell("ready"); } } // the first picture is drawn (behind the photograph); then the walk sets out, and the photograph gives way to it
@@ -166,18 +187,23 @@
     soundOn = false; soundBtn.setAttribute("aria-pressed", false); soundBtn.hidden = true; endLeaves();
     cave.stop(); cave.canvas.remove(); shade.remove(); cave = null; root.classList.remove("deep"); hero.removeAttribute("style"); hush(); setPath(false); cue(); reveal();
   }
+  // The first frames, drawn while the photograph still covers the walk, came far too slowly for this build: it is taken down unseen and built lighter, and the device keeps that for its next visits
+  function lighter() {
+    const q = cave.q + 1, old = cave; learn(q); cave = null; old.stop(); old.canvas.remove(); if (shade) { shade.remove(); shade = null; } root.classList.remove("deep");
+    holdTill = performance.now() + 8000; const again = () => loading ? setTimeout(again, 100) : beginCave(q); again(); // the first build may still be making the palm leaves
+  }
   function endLeaves() { if (leaves) { leaves.stop(); leaves = null; root.classList.remove("leaves"); } }
-  async function beginCave() {
+  async function beginCave(q) {
     if (cave || loading) return;
     if (!able()) { tell("none"); setPath(false); reveal(); return cue(); }
     loading = true; if (scrollY < 2 && !location.hash) holdTill = performance.now() + 8000; setPath(true); // only a visitor who starts at the top is held while it loads: a link into the page, or a reload further down, is left where it is
     const c = document.createElement("canvas"); c.className = "deep-view"; c.setAttribute("aria-hidden", "true");
     let view = null;
     try {
-      const phone = matchMedia("(max-width:1024px),(pointer:coarse)").matches;
+      const phone = matchMedia("(max-width:1024px),(pointer:coarse)").matches; if (typeof q !== "number") q = quality(phone); if (q > 2) throw new Error("this device was too slow for the walk"); const small = q > 0; // small: the lighter build and its lighter files (called by the page's load event, q is that event, and the quality is chosen here)
       // [needed, file, may fail]: without the water on the lens, the animals or the palm leaves the page does well enough; without the forest it opens at the falls
-      const need = [[!window.THREE, "vendor/three.min.js"], [!window.CAVE_TEX, "cave-textures.js"], [!window.FIRE, phone ? "fire-s.js" : "fire.js"], [!window.makeShrine, "shrine3d.js"], [!window.makeLensWater, "lens-water.js", 1], [!window.makeCave, "cave3d.js"],
-        [!window.FOREST_KIT, phone ? "forest-kit-s.js" : "forest-kit.js", 1], [!window.makeForest, "forest3d.js", 1], [!window.makeAnimals, "animals3d.js", 1], [!window.makeLeaves, "leaves3d.js", 1]].filter((f) => f[0]);
+      const need = [[!window.THREE, "vendor/three.min.js"], [!window.CAVE_TEX, "cave-textures.js"], [!window.FIRE, small ? "fire-s.js" : "fire.js"], [!window.makeShrine, "shrine3d.js"], [!window.makeLensWater, "lens-water.js", 1], [!window.makeCave, "cave3d.js"],
+        [!window.FOREST_KIT, small ? "forest-kit-s.js" : "forest-kit.js", 1], [!window.makeForest, "forest3d.js", 1], [!window.makeAnimals, "animals3d.js", 1], [!window.makeLeaves, "leaves3d.js", 1]].filter((f) => f[0]);
       tell("fetch", 0);
       const shown = new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok)); setTimeout(ok, 300); }).then(() => paused && new Promise((ok) => setTimeout(ok, 800))); // the page and its loading line are painted once before the long work begins; a page of the site opened by a link is first given the time to appear
       const runs = fetchAll(need.map((f) => f[1]), shown);
@@ -194,18 +220,18 @@
       };
       const r = parts[1].getBoundingClientRect(), early = (r.top > innerHeight * 1.5 || r.bottom < -innerHeight * .5) && leafing(); // made before the building, while the graphics card is idle, only where the visitor is not looking at them: they leave their flat drawing at once
       tell("build", 0);
-      view = await makeCave(c, phone, (k) => tell("build", k));
+      view = await makeCave(c, small, (k) => tell("build", k), { q, strained: () => learn(q + 1) }); // a device that cannot keep up even at the least sharpness is built lighter at its next visit
       if (still.matches) { endLeaves(); view.stop(); loading = false; return tell("none"); }
-      view.canvas = c; view.phone = phone;
+      view.canvas = c; view.phone = phone; view.q = q;
       // While the graphics card prepares the shaders (view.ready), the carvings and the Siddha get under way, so that little is left to do once the walk sets out
-      view.carve(async (k) => { if (!window.CARVINGS || !CARVINGS[k]) await script(`carvings/${k + 1}${phone ? "s" : ""}.js`); return CARVINGS[k]; }); // the seven carvings arrive one by one, ahead of the visitor
-      view.enshrine(async () => { if (!window.SIDDHA) await script(`carvings/siddha${phone ? "-s" : ""}.js`); return SIDDHA; }, async () => { if (!window.BOOK_PICTURE) await script("book-picture.js"); return BOOK_PICTURE; }); // the Siddha at the end of the walk, and the picture on the book
+      view.carve(async (k) => { if (!window.CARVINGS || !CARVINGS[k]) await script(`carvings/${k + 1}${small ? "s" : ""}.js`); return CARVINGS[k]; }); // the seven carvings arrive one by one, ahead of the visitor
+      view.enshrine(async () => { if (!window.SIDDHA) await script(`carvings/siddha${small ? "-s" : ""}.js`); return SIDDHA; }, async () => { if (!window.BOOK_PICTURE) await script("book-picture.js"); return BOOK_PICTURE; }); // the Siddha at the end of the walk, and the picture on the book
       tell("shaders");
       await view.ready;
       if (still.matches || view.lost) { endLeaves(); view.stop(); loading = false; if (!still.matches) { setPath(false); cue(); reveal(); } return tell("none"); }
       shade = document.createElement("div"); shade.className = "shade"; hero.before(shade);
       document.body.prepend(c); // the cave stays behind the whole page, from the mouth to the last line
-      cave = view; resize(); root.classList.add("deep"); if (view.forest && scrollY < innerHeight * .25) { intro = 0; lastT = warm = born = 0; if (!paused) scrollTo({ top: 0, behavior: "instant" }); } // under a page of the site that is open, the walk is not moved
+      cave = view; resize(); root.classList.add("deep"); if (view.forest && scrollY < innerHeight * .25) { intro = 0; lastT = warm = born = 0; firsts = []; if (!paused) scrollTo({ top: 0, behavior: "instant" }); } // under a page of the site that is open, the walk is not moved
       soundBtn.hidden = !(window.AudioContext || window.webkitAudioContext); ask();
       await (early || leafing());
     } catch (e) { endLeaves(); if (view && !cave) view.stop(); c.remove(); cave = null; tell("none"); setPath(false); cue(); reveal(); console.info("3D cave not available; its photograph stays.", e && e.message); }
