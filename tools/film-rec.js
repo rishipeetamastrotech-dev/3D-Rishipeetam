@@ -1,6 +1,6 @@
 // film-rec.js: put into the page by tools/film.py before any of the site's own scripts, only while the film of the walk is being recorded. Never served to visitors.
 // It gives the page a clock of its own: the walk is drawn only when __filmStep is called, never by the browser's own frames, so every frame of the film is
-// exactly 1/30 of a second after the last, however long it took to draw and to read back.
+// exactly one frame (1/60 of a second) after the last, however long it took to draw and to read back.
 (() => {
   window.__film = true; // main.js and cave3d.js, as patched by tools/film.py, look for this: no frames of their own, the full sharpness, no ladder
   // Chance in the page (drops on the lens, the cobra's strikes) follows a seed, so that the same take gives the same film every time. What is drawn in a frame

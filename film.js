@@ -7,6 +7,9 @@
 // to stop k+1; change (the Siddha turns to light, the bundle lands and opens); round (the eye goes round the bundle, moved by the page below the walk, never played).
 // Each clip is fetched whole and played from memory; only the clips near the visitor are kept. A walk ends exactly where its stop's loop begins, so that join is cut
 // without a crossfade; leaving a stop, going back, and a jump of the page are crossfades, in which only the light of the fires changes.
+// Round 35: the film comes in two sharpnesses from the same recording (manifest v2: "hd" and "sd", frame for frame alike, so a clip of one may follow a clip of the other).
+// Each clip is fetched in the tier chosen when it is asked for: the sharper one, unless the visitor saves data, the line is too slow for it, the device would not play it
+// smoothly, or the screen is too small to show the difference. And the lens grain of the 3D view, which the film is recorded without, is laid back over the pictures.
 window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built = () => {} } = {}) => {
   const TALL = "(max-width:760px),(max-aspect-ratio:1/1)"; // phones and upright tablets get the tall film; keep in step with main.js's stacked
   const LEAVE = .35, BACK = .5, ON = .25, SWAP = .25; // crossfades, in seconds: out of a stop's loop; back, or after a jump; from a walk into the next one asked for; between the wide and the tall film
@@ -15,6 +18,8 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   const SEQ = ["intro", "stop0"]; for (let k = 0; k < 8; k++) SEQ.push(`walk${k}`, `stop${k + 1}`); SEQ.push("change", "stop9", "round"); // the clips in the order of the walk
   const RVFC = "requestVideoFrameCallback" in HTMLVideoElement.prototype; // tells when each frame reaches the screen, so a clip is followed exactly at its last frame
   const UNLOCK = ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown", "wheel"]; // where playing was refused, the visitor's first touch of any kind starts it
+  const GRAIN = 512; // the grain's tile, in device pixels
+  const SLOW = /^(slow-2g|2g|3g)$/; // lines too slow for the sharper tier, as the browser names them
   const smooth = (v) => (v = Math.min(1, Math.max(0, v)), v * v * (3 - 2 * v));
   const kindOf = (id) => id === "intro" ? "intro" : id === "change" ? "change" : id === "round" ? "scrub" : id[0] === "s" ? "loop" : "walk";
   const stopOf = (id) => id === "intro" ? 0 : id === "change" ? 8 : id === "round" ? 9 : +id.slice(4); // the stop a clip stands at, or sets out from
@@ -27,10 +32,11 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   let stopped = false, hidden = document.hidden, idle = false, blocked = false, armed = false, started = false, isReady = false, lastRender = 0;
   let top = null, under = [], cur = null, pend = null, queue = 0, wantOn = 0, jumpTo, opened = false, atEnd = false, sent = null, sent2 = null, Z = 1, busy = 0;
   let lastIn = 0, tookIn = 0, inDir = 0;
+  let save = false, guess = false, slow = false, px = { w: 0, h: 0 }, rate = 0, rates = [], need = 0, chosen = { tier: "", why: [] }, walkDrops = null; const weak = { wide: false, tall: false }; // why the lower tier: the visitor saves data; the browser's guess of the line, until it is measured; the line, measured too slow for what was asked; the device (per film); the screen's size in device pixels
   const store = new Map(), layers = [], seen = { dropped: 0, total: 0 }; // store: the clips fetched ("wide/walk3" → its object URL and frame data); layers: the video elements
   const fail = (e) => { // a clip that cannot be fetched or played even the second time: main.js then shows the photograph
     if (view.lost || stopped) return;
-    view.lost = true; for (const L of layers) L.v.pause();
+    view.lost = true; for (const L of layers) L.v.pause(); grainOn();
     console.info("The filmed walk is not available.", e && e.message); // main.js says what shows instead
     if (!isReady) no(e || new Error("film"));
   };
@@ -38,27 +44,74 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   // ---- Fetching: each clip whole (its video and its frame data), kept as an object URL while it is near the visitor ----
   const has = (id) => { const s = store.get(fmt + "/" + id); return !!(s && s.ok); };
   const entry = (k) => Math.round((F.clips[`stop${k}`].entry || 0) * fps) / fps; // where a stop's loop starts: just after the frames that the walk into it ends with
-  const usable = (f) => !!(man && man.formats && man.formats[f] && man.formats[f].clips && man.formats[f].stops && man.formats[f].stops.length >= 10 && SEQ.every((id) => man.formats[f].clips[id] && man.formats[f].clips[id].file && man.formats[f].clips[id].data));
+  const tierList = (f) => { const T = man.formats[f].tiers; return T ? Object.keys(T) : [""]; }; // in the order of preference; a v1 manifest has one tier, ""
+  const tierInfo = (f, t) => (man.formats[f].tiers || {})[t] || {};
+  const lowOf = (f) => { const L = tierList(f); return L[L.length - 1]; };
+  const kbpsOf = (f, t) => tierInfo(f, t).kbps || 0;
+  const fileOf = (c, t) => c.files && c.files[t] ? c.files[t] : { file: c.file, bytes: c.bytes };
+  const codecOf = (t, i) => i.codec || (t === "hd" ? "avc1.64002A" : "avc1.640028"); // H.264 High: level 4.2 for 1080p at 60 frames a second, 4.0 for the smaller tier
+  const small = (f) => { const L = tierList(f), lo = tierInfo(f, lowOf(f)); return L.length > 1 && px.w > 0 && px.w <= (lo.w || 0) * 1.1 && px.h <= (lo.h || 0) * 1.1; }; // the screen shows no more than the lower tier holds
+  const needOf = (f, id, t) => { const c = man.formats[f].clips[id], b = fileOf(c, t).bytes || 0; return c.frames > 0 && b > 0 ? b * 8 * fps / c.frames / 1000 : kbpsOf(f, t); }; // the kbit/s a clip takes to come as fast as it plays (the forest's clips take far more than the cave's)
+  const pick = (f, id) => { // the tier for this clip, and why not the sharper: [tier, why]
+    const L = tierList(f), hi = L[0], lo = L[L.length - 1]; if (L.length < 2) return [hi, []];
+    const why = [save && "save-data", guess && "guess", weak[f] && "device", small(f) && "screen"].filter(Boolean); if (why.length) return [lo, why];
+    if (!rates.length) return [hi, []]; // nothing measured yet
+    const n = needOf(f, id, hi), r = rates[rates.length - 1];
+    if (slow) return rates.length === 2 && rates[0] > 3 * n && rates[1] > 3 * n ? [hi, []] : [lo, ["line"]]; // after a slow line, the sharper tier again only when the line is plainly fast enough for it, twice running
+    return r >= 1.3 * n ? [hi, []] : [lo, ["line"]];
+  };
+  const sizeUp = (w, h) => { const d = devicePixelRatio || 1; if (w > 0 && h > 0) px = { w: Math.round(w * d), h: Math.round(h * d) }; };
+  const usable = (f) => {
+    const M = man && man.formats && man.formats[f]; if (!M || !M.clips || !M.stops || M.stops.length < 10) return false;
+    const L = M.tiers ? Object.keys(M.tiers) : [""]; return SEQ.every((id) => { const c = M.clips[id]; return !!(c && c.data && L.every((t) => fileOf(c, t).file)); });
+  };
+  // ---- How fast the clips come: all the fetches together (two run at once), leaving out what the browser already had in its cache. Each clip asked for comes in the sharper tier
+  // when the last measurement is 1.3 times what that clip itself takes (its bytes over its seconds). Once the line has been too slow for a clip asked for, the sharper tier comes
+  // again only when it is 3 times what the clip takes, twice running. The browser's own word that the line is slow (2g, 3g) counts only until the line is measured ----
+  const meter = { n: 0, t: 0, bytes: 0, ms: 0, win: 0 };
+  const run = (t) => { if (meter.n > 0) meter.ms += t - meter.t; meter.t = t; };
+  const judge = (k) => { // need: what the clip asked for last takes, in the tier it was asked in
+    rate = Math.round(k); rates = [...rates, rate].slice(-2); guess = false; // measured: the browser's guess no longer counts
+    if (need && k < 1.3 * need) slow = true;
+  };
+  const measure = (end) => { // a measurement once enough has come: every two seconds of fetching, or at the end of a burst of fetches (one that came in a moment says the line is fast); a little is too little to tell
+    if (meter.bytes >= 262144 && (meter.ms >= 2000 || end)) judge(meter.bytes * 8 / Math.max(50, meter.ms));
+    else if (!end) return;
+    meter.bytes = meter.ms = 0; meter.win++;
+  };
   const whole = async (url, s) => {
     const r = await fetch(url, { signal: s.ctl.signal });
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
     const n = +r.headers.get("content-length"); if (n > 0 && !r.headers.get("content-encoding")) s.size = n;
     if (!r.body || !r.body.getReader) return r.blob();
-    const parts = [], read = r.body.getReader();
-    for (;;) { const { done, value } = await read.read(); if (done) break; parts.push(value); s.got += value.length; if (s.count) s.count(); }
+    const parts = [], read = r.body.getReader(), t0 = performance.now(); let mine = 0, wb = 0, win = meter.win; // wb: what this fetch has added to the measurement under way
+    run(t0); meter.n++;
+    try {
+      for (;;) {
+        const { done, value } = await read.read(); if (done) break;
+        parts.push(value); s.got += value.length; if (s.count) s.count();
+        run(performance.now()); if (win !== meter.win) { win = meter.win; wb = 0; }
+        meter.bytes += value.length; wb += value.length; mine += value.length; measure(false);
+      }
+    } finally { run(performance.now()); meter.n--; }
+    const e = performance.getEntriesByName && performance.getEntriesByName(new URL(url, location.href).href).pop(), ms = performance.now() - t0;
+    if (e ? e.transferSize === 0 && e.decodedBodySize > 0 : mine > 65536 && mine * 8 / Math.max(1, ms) > 4e5) { if (win === meter.win) meter.bytes = Math.max(0, meter.bytes - wb); } // the browser had it already: that says nothing of the line
+    if (!meter.n) measure(true);
     return new Blob(parts, { type: "video/mp4" });
   };
   const rowsOf = (d, c) => { const fields = d.fields || [], rows = d.rows || []; return { fields, rows, n: Math.max(1, Math.min(rows.length, c.frames || rows.length)), U: fields.indexOf("u"), IN: d.IN || 0, fires: d.fires || [], fired: fields.includes("fires") }; };
-  const load = (f, id) => {
+  const load = (f, id, want) => { // want: the tier, if it is not to be chosen
     const key = f + "/" + id; let s = store.get(key); if (s) return s;
-    const c = man.formats[f].clips[id];
-    s = { key, f, id, c, url: "", d: null, ok: false, got: 0, size: c.bytes || 0, ctl: new AbortController(), count: null, again: false, gone: false };
+    const c = man.formats[f].clips[id], [tier, why] = want ? [want, ["line"]] : pick(f, id), file = fileOf(c, tier); // the tier is chosen now, for this clip; clips fetched before keep theirs
+    if (slow && tier === tierList(f)[0]) slow = false; // the line is fast again
+    need = needOf(f, id, tier); chosen = { tier, why };
+    s = { key, f, id, c, tier, file: file.file, url: "", d: null, ok: false, got: 0, size: file.bytes || 0, ctl: new AbortController(), count: null, again: false, gone: false };
     store.set(key, s); busy++;
     s.p = (async () => {
       for (let tries = 0; ; tries++) {
         try {
           const json = fetch(base + c.data, { signal: s.ctl.signal }).then((r) => { if (!r.ok) throw new Error(`${c.data}: ${r.status}`); return r.json(); });
-          const [blob, d] = await Promise.all([whole(base + c.file, s), json]);
+          const [blob, d] = await Promise.all([whole(base + s.file, s), json]);
           if (s.gone) return;
           s.url = URL.createObjectURL(blob); s.d = rowsOf(d, c); s.ok = true; return;
         } catch (e) {
@@ -67,7 +120,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
           s.got = 0; await new Promise((r) => setTimeout(r, 800));
         }
       }
-    })().finally(() => { busy--; if (!s.gone && !stopped) { tend(); kick(); } });
+    })().finally(() => { busy--; if (!stopped && (!s.gone || isReady)) { tend(); kick(); } }); // a fetch let go frees its place too: else a jump while two clips were coming would leave the clip asked for never fetched
     s.p.catch(fail);
     return s;
   };
@@ -86,6 +139,34 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     for (const id of need) { if (busy >= 2) break; if (!store.has(fmt + "/" + id)) load(fmt, id); } // two at a time, the nearest first
   };
 
+  // ---- The lens grain. The 3D view lays a fine grain over its picture, a new one every frame; the film is recorded without it (grain costs a film its sharpness), so it is laid back
+  // on here: a tile of noise, one value for each device pixel around mid-grey, blended over the videos by "overlay", which moves mid-tones by about 1% and leaves black black.
+  // An animation that the compositor runs by itself puts the tile somewhere else every sixtieth of a second, so it costs the page nothing per frame; where motion is reduced it stays still ----
+  const reel = document.createElement("div"), grain = document.createElement("div"); reel.className = "reel"; grain.className = "grain"; el.append(reel, grain); // reel: the videos
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let grainUrl = "", grainDpr = 0, shake = null;
+  const tile = () => {
+    const c = document.createElement("canvas"); c.width = c.height = GRAIN; const g = c.getContext("2d"); if (!g || !c.toBlob) return;
+    const d = g.createImageData(GRAIN, GRAIN), a = d.data;
+    const P = [.03, .18, .38, .5, .62, .82, .97, 1]; // how often each value from 124 to 131 comes: even about 127.5, so nothing is lightened or darkened, and as strong on the screen as the 3D view's grain
+    for (let i = 0; i < a.length; i += 4) { const r = Math.random(); let v = 124; while (r >= P[v - 124]) v++; a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; }
+    g.putImageData(d, 0, 0);
+    c.toBlob((b) => { if (stopped || !b) return; grainUrl = URL.createObjectURL(b); grain.style.backgroundImage = `url(${grainUrl})`; lay(); }, "image/png");
+  };
+  const lay = () => { // sized for this screen's device pixels, and set moving
+    if (!grainUrl || stopped) return;
+    const d = devicePixelRatio || 1;
+    if (d !== grainDpr) { grainDpr = d; const g = GRAIN / d; Object.assign(grain.style, { width: `calc(100% + ${g}px)`, height: `calc(100% + ${g}px)`, backgroundSize: `${g}px ${g}px` }); if (shake) { shake.cancel(); shake = null; } }
+    if (calm.matches) { if (shake) { shake.cancel(); shake = null; } }
+    else if (!shake && grain.animate) { // 600 places, a sixtieth of a second each, whole device pixels apart, so the tile is never smeared
+      const k = []; for (let i = 0; i < 600; i++) k.push({ transform: `translate3d(${-Math.floor(Math.random() * GRAIN) / d}px,${-Math.floor(Math.random() * GRAIN) / d}px,0)`, easing: "step-end" });
+      k.push({ transform: k[0].transform }); shake = grain.animate(k, { duration: 10000, iterations: Infinity });
+    }
+    grainOn();
+  };
+  const grainOn = () => { const on = started && !stopped && !view.lost; el.classList.toggle("grainy", on); if (shake) { if (on && !idle && !hidden) shake.play(); else shake.pause(); } }; // shown with the film; still while the film rests
+  if (calm.addEventListener) calm.addEventListener("change", lay);
+
   // ---- The pictures: a few video elements, stacked. On top the clip shown; under it, while a crossfade lasts, the one it leaves; unseen, the next one made ready ----
   const make = () => {
     const v = document.createElement("video"), L = { v, s: null, at: 0, to: 0, ok: false, go: false, loop: false, scrub: false, alpha: 0, f0: 0, fl: 0, mt: 0, want: -1, shown: 0, done: false, ending: false, near: false };
@@ -97,7 +178,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     v.addEventListener("ended", () => { L.go = false; if (L === top && L.s && !L.scrub) (L.loop ? wrap(L) : end(L)); }); // an ended clip holds its last frame: playing it again would rewind it
     v.addEventListener("error", () => broke(L));
     if (RVFC) { const cb = (t, m) => { if (stopped) return; shownAt(L, m); v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
-    el.append(v); layers.push(L); return L;
+    reel.append(v); layers.push(L); return L;
   };
   const free = (L) => { // the element is emptied, which also lets its decoder go
     const v = L.v, q = v.getVideoPlaybackQuality && v.getVideoPlaybackQuality(); if (q && L.s) { seen.dropped += q.droppedVideoFrames; seen.total += q.totalVideoFrames; }
@@ -133,7 +214,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   };
   const broke = (L) => { // a clip that will not play is fetched again once; the second time the film is lost
     const s = L.s; if (!s || stopped || view.lost) return;
-    if (s.again) return fail(new Error(`${s.c.file} cannot be played`));
+    if (s.again) return fail(new Error(`${s.file} cannot be played`));
     s.again = true; L.ok = false; const v = L.v; v.removeAttribute("src"); v.load(); v.src = s.url;
   };
   const play = (L) => { const r = L.v.play(); if (r && r.then) r.then(() => { if (!blocked) disarm(); }, (e) => { if (e && e.name === "NotAllowedError") { blocked = true; arm(); } }); };
@@ -143,9 +224,9 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   const unlock = () => { blocked = false; syncPlay(); }; // inside the visitor's own gesture, where playing is allowed
   const arm = () => { if (armed || stopped) return; armed = true; for (const e of UNLOCK) addEventListener(e, unlock, { capture: true, passive: true }); };
   const disarm = () => { if (!armed) return; armed = false; for (const e of UNLOCK) removeEventListener(e, unlock, { capture: true }); };
-  const vis = () => { hidden = document.hidden; syncPlay(); };
+  const vis = () => { hidden = document.hidden; syncPlay(); grainOn(); };
   document.addEventListener("visibilitychange", vis);
-  const watch = setInterval(() => { if (started && !idle && !stopped && performance.now() - lastRender > 800) { idle = true; syncPlay(); } }, 400); // main.js has stopped drawing: the film rests
+  const watch = setInterval(() => { if (started && !idle && !stopped && performance.now() - lastRender > 800) { idle = true; syncPlay(); grainOn(); } }, 400); // main.js has stopped drawing: the film rests
 
   // ---- What plays: the clip shown (cur), and the one asked for (pend), which shows once it is fetched and its first frame is ready ----
   const aimId = () => pend ? pend.id : cur ? cur.id : "";
@@ -169,6 +250,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     if (under.length > 2) { for (const l of under.splice(0, under.length - 2)) free(l); } // many changes at once: only the last two stay under it
     top = L; L.v.style.zIndex = ++Z; L.f0 = performance.now(); L.fl = P.fade * 1000; L.alpha = P.fade > 0 ? 0 : 1; L.v.style.opacity = L.alpha;
     cur = { id: L.s.id, kind: kindOf(L.s.id), k: stopOf(L.s.id) };
+    L.q0 = null; if (cur.kind === "walk" && tierList(fmt).length > 1 && L.s.tier === tierList(fmt)[0] && L.v.getVideoPlaybackQuality) { const q = L.v.getVideoPlaybackQuality(); L.q0 = [q.droppedVideoFrames, q.totalVideoFrames]; } // a walk in the sharper tier: are its frames kept up with?
     L.scrub = cur.kind === "scrub"; L.go = !L.scrub; queue = P.q || 0;
     if (cur.kind !== "change") opened = cur.k === 9; // the open bundle is open; elsewhere the frames say
     if (cur.k !== 9) atEnd = false;
@@ -206,6 +288,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   };
   const end = (L) => { // a clip that leads on has shown its last frame
     if (L.done || L !== top) return; L.done = true; L.go = false;
+    if (L.q0) { const q = L.v.getVideoPlaybackQuality(), d = q.droppedVideoFrames - L.q0[0], n = q.totalVideoFrames - L.q0[1]; walkDrops = [L.s.id, d, n]; L.q0 = null; if (n >= 30 && d > n * .05) weak.wide = weak.tall = true; } // the device could not keep up: further clips come in the lower tier
     if (pend) return; // something else was asked meanwhile; this clip holds its last frame until that shows
     const [id, at, fade, q] = next();
     if (cur.kind === "intro") view.introAt = 1;
@@ -248,8 +331,8 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   Object.assign(view, {
     render(p, t, ease, rooms, rest, intro = 1) { // only state, the frame's data and the opacity of a crossfade: no layout is read and nothing is drawn
       if (stopped || view.lost || !isReady) return;
-      lastRender = performance.now(); if (idle) { idle = false; syncPlay(); }
-      if (!started) { started = true; if (wantFmt && wantFmt !== fmt) swap(wantFmt); if (p > NEAR || intro >= 1) begin(p); syncPlay(); }
+      lastRender = performance.now(); if (idle) { idle = false; syncPlay(); grainOn(); }
+      if (!started) { started = true; grainOn(); if (wantFmt && wantFmt !== fmt) swap(wantFmt); if (p > NEAR || intro >= 1) begin(p); syncPlay(); }
       const S = F.stops, a = aimId();
       if (a === "stop9" || a === "round") { // the page is free: the round goes with the page below the walk, and the walk takes over again when the page goes back up into it
         if (p >= 1 - NEAR) atEnd = true;
@@ -291,6 +374,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
       }
     },
     resize(w, h, stacked) {
+      sizeUp(w, h); lay(); // the grain follows the device pixels (a zoom changes them)
       const f = stacked ? "tall" : "wide"; sent = sent2 = null; // a new size moves the page under the film (the walk's height is in screens): that is no move of the visitor's, and main.js puts the page back at drive
       if (!man) { fmt = f; return; }
       if (!usable(f)) return;
@@ -306,12 +390,31 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
       for (const s of [...store.values()]) drop(s);
       for (const L of layers) { L.v.pause(); L.v.removeAttribute("src"); L.v.load(); L.v.remove(); }
       layers.length = 0; top = pend = cur = null; under = [];
+      if (shake) shake.cancel(); shake = null; if (grainUrl) URL.revokeObjectURL(grainUrl); grainUrl = ""; if (calm.removeEventListener) calm.removeEventListener("change", lay); el.classList.remove("grainy"); reel.remove(); grain.remove();
     },
-    debug: () => ({ fmt, cur: cur && cur.id, pend: pend && pend.id, queue, wantOn, jumpTo, opened, blocked, idle, hidden, started, drive: view.drive, frame: view.frame,
-      layers: layers.map((L) => ({ id: L.s ? L.s.id : null, f: L.s ? L.s.f : null, role: L === top ? "top" : under.includes(L) ? "under" : L.s ? "ready" : "free", alpha: L.alpha, z: +L.v.style.zIndex || 0, paused: L.v.paused, ok: L.ok, time: L.v.currentTime, dropped: L.s && L.v.getVideoPlaybackQuality ? L.v.getVideoPlaybackQuality().droppedVideoFrames : 0 })),
+    debug: () => ({ fmt, tier: chosen.tier, why: chosen.why, slow, guess, rate, rates, need: Math.round(need), px, walkDrops,
+      tiers: Object.fromEntries([...store.values()].map((s) => [s.key, s.tier])), grain: { on: el.classList.contains("grainy"), moving: shake ? shake.playState : "none", dpr: grainDpr, tile: !!grainUrl },
+      cur: cur && cur.id, pend: pend && pend.id, queue, wantOn, jumpTo, opened, blocked, idle, hidden, started, drive: view.drive, frame: view.frame,
+      layers: layers.map((L) => ({ id: L.s ? L.s.id : null, f: L.s ? L.s.f : null, tier: L.s ? L.s.tier : null, role: L === top ? "top" : under.includes(L) ? "under" : L.s ? "ready" : "free", alpha: L.alpha, z: +L.v.style.zIndex || 0, paused: L.v.paused, ok: L.ok, time: L.v.currentTime, dropped: L.s && L.v.getVideoPlaybackQuality ? L.v.getVideoPlaybackQuality().droppedVideoFrames : 0 })),
       urls: [...store.values()].filter((s) => s.url).length, fetching: busy, videos: layers.length, inPage: el.querySelectorAll("video").length, kept: [...store.keys()],
       quality: layers.reduce((q, L) => { const g = L.s && L.v.getVideoPlaybackQuality && L.v.getVideoPlaybackQuality(); if (g) { q.dropped += g.droppedVideoFrames; q.total += g.totalVideoFrames; } return q; }, { dropped: seen.dropped, total: seen.total }) }),
   });
+
+  // The tier to set out in: the sharper, unless the visitor saves data, the browser knows the line to be slow, or this device says it would not decode it smoothly (or at all)
+  const choose = async () => {
+    const c = navigator.connection;
+    if (c) { save = !!c.saveData; if (SLOW.test(c.effectiveType || "")) guess = true; } // only the browser's plain word that the line is slow: its figure for the speed is often far too low on a fast line, and the intro's own fetch tells within 1.5 s
+    await Promise.all(["wide", "tall"].filter(usable).map(async (f) => {
+      const L = tierList(f); if (L.length < 2) return;
+      const t = tierInfo(f, L[0]), type = `video/mp4; codecs="${codecOf(L[0], t)}"`;
+      if (!document.createElement("video").canPlayType(type)) { weak[f] = true; return; }
+      const mc = navigator.mediaCapabilities; if (!mc || !mc.decodingInfo || !t.w || !t.h) return;
+      try {
+        const r = await Promise.race([mc.decodingInfo({ type: "file", video: { contentType: type, width: t.w, height: t.h, bitrate: Math.round((t.kbps || 8000) * 1000), framerate: fps } }), new Promise((ok) => setTimeout(ok, 1000, null))]);
+        if (r && (!r.supported || !r.smooth)) weak[f] = true;
+      } catch (e) { weak[f] = false; } // no answer: as if it could
+    }));
+  };
 
   // ---- Setting out: the list of clips, then the intro, whole; then its first frame. The falls' loop comes while the intro plays (it holds its last frame if that loop is late) ----
   try {
@@ -321,10 +424,16 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     if (!usable(fmt)) fmt = fmt === "tall" ? "wide" : "tall";
     if (!usable(fmt)) throw new Error("the film is incomplete");
     F = man.formats[fmt];
-    const first = [load(fmt, "intro")]; let last = 0;
-    const count = () => { const t = performance.now(); if (t - last < 100) return; last = t; built(Math.min(.99, first.reduce((n, s) => n + s.got, 0) / Math.max(1, first.reduce((n, s) => n + (s.size || 2e6), 0)))); };
+    sizeUp(el.clientWidth || innerWidth, el.clientHeight || innerHeight); await choose(); tile();
+    let first = [load(fmt, "intro")], last = 0, shown = 0; const t0 = performance.now();
+    const count = () => { const t = performance.now(); if (t - last < 100) return; last = t; shown = Math.max(shown, Math.min(.99, first.reduce((n, s) => n + s.got, 0) / Math.max(1, first.reduce((n, s) => n + (s.size || 2e6), 0)))); built(shown); };
     for (const s of first) s.count = count;
-    await Promise.all(first.map((s) => s.p));
+    const all = () => Promise.all(first.map((s) => s.p));
+    if (!(await Promise.race([all().then(() => true, () => true), new Promise((ok) => setTimeout(ok, 1500, false))])) && !view.lost && first[0].tier !== lowOf(fmt)) {
+      const s = first[0], spent = performance.now() - t0;
+      if (!s.ok && (s.got <= 0 || spent * (s.size || 4e6) / s.got > 6000)) { drop(s); first = [load(fmt, "intro", lowOf(fmt))]; for (const x of first) x.count = count; } // too slow for the walk to set out soon: the intro in the lower tier (what follows, as the line is measured)
+    }
+    await all();
     if (view.lost) return view;
     built(1);
     go("intro", 0, 0);

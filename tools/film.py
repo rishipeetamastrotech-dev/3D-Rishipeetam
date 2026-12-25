@@ -1,16 +1,21 @@
 # film.py: records the film of the walk (round 34), the full-quality walk that weaker devices are shown instead of drawing the 3D themselves.
 #
-#   python -I -X utf8 tools/film.py                                   both formats, every clip, into film/ (about 5 minutes each on an RTX 4060)
+#   python -I -X utf8 tools/film.py                                   both formats, every clip, into film/ (about 10 minutes each on an RTX 4060, and as long again to make the films)
 #   python -I -X utf8 tools/film.py --formats tall --clips walk3,stop4  only those clips of that format; the others stay as they are in film/manifest.json
-#   options: --crf 30 (lower is sharper and larger: 30 keeps each format near 35 MB), --crf-round (the scrubbed round: by default crf + 2, as its many keyframes cost
-#            much), --out <folder> (default: film/ in the project), --work <folder> for the temporary files,
-#            --keep (keep the reference frames and the log of every frame in the work folder, for tools/film_check.py)
+#   python -I -X utf8 tools/film.py --encode-only                     the films again from the masters kept by an earlier --keep-masters (new quality settings, no new take)
+#   options: --crf-hd 26 --crf-sd 27 (lower is sharper and larger), --max-hd 30000 / --max-sd 5000 (a ceiling in kbit/s for the busiest moments, 0: none;
+#            30000 keeps every hd file under the preview's 32 MiB, and the falls as sharp as their master; sd is for slow lines),
+#            --out <folder> (default: film/ in the project), --work <folder> for the temporary files and masters, --keep-masters (keep each clip's master),
+#            --keep (keep the reference frames, the log of every frame and the masters in the work folder, for tools/film_check.py)
+# Round 35: 60 frames a second, as smooth as the live walk; every clip is first kept as a master (the size drawn, lossless after the conversion to YUV), and each tier of
+# the film is made from it: hd (the full size) and sd (smaller, for slow lines; film.js chooses). The tiers have the same frames, so the player may mix them.
+# The 3D's lens grain (new on every pixel in every frame) is left out of the take: a film cannot keep it, and spent its bits on it; film.js lays a grain of its own over the film.
 #   to compare two takes: RP_FILM_HASH=1 puts a fingerprint of every filmed frame into <work>/<format>/<format>-frames.jsonl ("h"); RP_FILM_DUMP=38,260 saves those frames
 #   (numbered from the first frame of the take) as drawn, full size, as raw-<n>.png in the same folder
 #
 # It needs Chrome (with a graphics card: it uses the default one) and ffmpeg with libx264 on the PATH. Python only, no packages.
 # How it works: the site is served from this folder with patches applied as the files are served (the files on disk are never changed; see PATCHES).
-# The page gets a clock of its own (tools/film-rec.js): the browser's own frames draw nothing, and every frame is drawn when this script asks for it, 1/30 s after
+# The page gets a clock of its own (tools/film-rec.js): the browser's own frames draw nothing, and every frame is drawn when this script asks for it, 1/60 s after
 # the last. Each frame is read back from the 3D view's canvas and posted to the local server, which pipes it into ffmpeg. One take per format, in this order:
 #   intro, stop0, walk0, stop1, ... walk7, stop8, change, stop9, round
 # (stops 1 to 7 are the rishis, 8 the Siddha, 9 the open bundle; walk k leads from stop k to stop k+1; the change from the Siddha to the open bundle;
@@ -26,16 +31,17 @@ sys.path.insert(0, HERE)
 from film_cdp import Site, Browser
 
 ROOT = os.path.dirname(HERE)
-FPS = 30
-X = 15                    # the crossfade at the seam of a loop, and the plain frames of a stop added to the end of the clip before it: 0.5 s
-LOOP = 180                # a stop's loop: 6 s
+FPS = 60                  # frames a second: as smooth as the live walk on a usual screen
+X = FPS // 2              # the crossfade at the seam of a loop, and the plain frames of a stop added to the end of the clip before it: 0.5 s
+LOOP = 6 * FPS            # a stop's loop: 6 s
 BREATHS = 4               # the Siddha's loop: four of his breaths (6.4 s each, though no breath is quite as long as the last)
-RAMP = 30                 # the camera's idle sway ramps out over the last second of a walk, and in over the first second of the next
+RAMP = FPS                # the camera's idle sway ramps out over the last second of a walk, and in over the first second of the next
 T0 = 1000.0               # the clock of the take starts here (ms)
-FORMATS = {               # CSS size, device scale, phone, size of the film
-    "wide": dict(css=(1920, 1080), scale=1, mobile=False, out=(1280, 720)),
-    "tall": dict(css=(400, 800), scale=2.7, mobile=True, out=(720, 1440)),
+FORMATS = {               # CSS size, device scale, phone; the size of each tier of the film (hd first, the one wanted)
+    "wide": dict(css=(1920, 1080), scale=1, mobile=False, tiers={"hd": (1920, 1080), "sd": (1280, 720)}),
+    "tall": dict(css=(400, 800), scale=2.7, mobile=True, tiers={"hd": (960, 1920), "sd": (720, 1440)}),  # drawn at 1080 x 2160; 960 x 1920 stays within H.264 level 4.2, which phones decode
 }
+LEVEL = {"hd": "4.2", "sd": "4.0"}
 FIELDS = ["p", "u", "z", "step", "soaked", "here", "breath", "phase", "change", "thuds", "strikes", "opened"]
 CLIPS = ["intro"] + [c for k in range(9) for c in (f"stop{k}", f"walk{k}" if k < 8 else "change")] + ["stop9", "round"]
 
@@ -71,6 +77,7 @@ PATCHES = {
         ("let lo = 0, hi = PACES; while (hi - lo > 1)", "window.__at = at; window.__speed = speed; let lo = 0, hi = PACES; while (hi - lo > 1)"),
         ("opened: at.done || 0, IN, fires: passDeps };", "opened: at.done || 0, IN, fires: passDeps }; window.__f = { now: api.now, q, at: window.__at, goal: window.__goal, speed: window.__speed, seeing, drawn, pace, dwell, change, here, openK, round, spinning, after: after.slice(), exposure: gl.toneMappingExposure, pos: cam.position.toArray(), quat: cam.quaternion.toArray(), zoom: cam.zoom, ox, oy, ready: shrine.ready(), bookOnly, size: [W, H, dpr], tall };"),
         ("if (picture) picture().then(", "if (picture) window.__pictured = picture().then("),
+        ("*43758.5453)-.5)*.02; }", "*43758.5453)-.5)*0.; }"),  # no lens grain in the film (see the top)
         ("const api = {", "window.__walk = { stops: () => line ? visits.map((v) => (1 - Math.pow(Math.max(0, 1 - v / line.total), 1 / 1.1)) * CAVE) : null, spentAt: (p) => effort ? spent(share(p)) : null, CAVE, HOLDS }; const api = {"),
     ],
     "lens-water.js": [
@@ -100,21 +107,26 @@ def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 # ---- Encoding ----
 # The canvas is sRGB: the film says so (BT.709 colours and matrix, sRGB tone curve), so that a browser that heeds it shows it as the canvas was. Chrome shows it the same either way
-TOYUV = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=colorspace=bt709:color_primaries=bt709:color_trc=iec61966-2-1:range=tv"
-def x264(crf, gop, scrub=False, keys=None):
-    a = ["-c:v", "libx264", "-preset", "slow", "-crf", str(crf), "-aq-mode", "3", "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", str(gop), "-forced-idr", "1"]
+TAGS = "setparams=colorspace=bt709:color_primaries=bt709:color_trc=iec61966-2-1:range=tv"
+TOYUV = "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p," + TAGS
+MASTER = ["-c:v", "libx264", "-preset", "veryfast", "-qp", "0", "-bf", "0", "-pix_fmt", "yuv420p", "-g", str(FPS), "-an"]  # lossless (after the conversion to YUV)
+def fit(size, cap):  # from a master (YUV, the size drawn) to a tier's size
+    return TAGS if tuple(size) == tuple(cap) else f"scale={size[0]}:{size[1]}:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p," + TAGS
+def x264(q, gop, scrub=False, keys=None):
+    """q: the tier's crf, level and ceiling (kbit/s, or 0); the scrubbed round, all keyframes and no ceiling, is given crf + 2"""
+    a = ["-c:v", "libx264", "-preset", "slower", "-crf", str(q["crf"] + (2 if scrub else 0)), "-aq-mode", "3", "-profile:v", "high", "-level:v", q["level"], "-pix_fmt", "yuv420p", "-g", str(gop), "-forced-idr", "1"]
+    if q.get("max") and not scrub: a += ["-maxrate", f"{q['max']}k", "-bufsize", f"{2 * q['max']}k"]
     if scrub: a += ["-bf", "0", "-keyint_min", "1", "-sc_threshold", "0"]
     if keys: a += ["-force_key_frames", "expr:" + "+".join(f"eq(n,{k})" for k in keys)]
     return a + ["-movflags", "+faststart", "-an"]
 
 class Sink:
-    """ffmpeg reading the raw frames as they are posted (RGBA, bottom row first, as WebGL reads them), scaling them to the film's size"""
-    def __init__(self, path, cap, out, args, logf):
+    """ffmpeg reading the raw frames as they are posted (RGBA, bottom row first, as WebGL reads them) into the clip's master, at the size drawn"""
+    def __init__(self, path, cap, logf):
         self.path, self.n = path, 0
         self.err = open(logf, "wb")
-        vf = f"vflip,scale={out[0]}:{out[1]}:flags=lanczos+accurate_rnd+full_chroma_int,format=gbrp"
         self.p = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb0", "-s", f"{cap[0]}x{cap[1]}", "-r", str(FPS), "-i", "-",
-                                   "-vf", vf + ("," + TOYUV if args[1] == "libx264" else ""), *args, path], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=self.err)
+                                   "-vf", "vflip," + TOYUV, *MASTER, path], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=self.err)
     def write(self, b):
         self.p.stdin.write(b); self.n += 1
     def close(self):
@@ -126,15 +138,35 @@ def run(cmd, what, stdin=None):
     if r.returncode: raise RuntimeError(f"ffmpeg failed for {what}: " + r.stderr.decode("utf8", "replace")[-1200:])
     return r
 
-def loop_encode(inter, out, L, crf):
-    """the seamless loop from the stop's L + X frames (lossless, already at the film's size): F'[i] = mix(F[L+i], F[i], i/X) for i < X, then F[X..L)"""
+def loop_encode(inter, out, L, vf, args):
+    """the seamless loop from the stop's L + X frames (its master): F'[i] = mix(F[L+i], F[i], i/X) for i < X, then F[X..L); vf brings it to the tier's size"""
     # every branch is given the times of its frames afresh (N/30 s), so that the blend pairs F[L+i] with F[i] exactly: the times read back from the file are rounded
     # to the millisecond, and two branches rounded differently would make the blend add frames of its own
     n = f"settb=1/{FPS},setpts=N"
     g = (f"[0:v]trim=end_frame={X},{n}[t];[1:v]trim=end_frame={X},{n}[h];"
-         f"[t][h]blend=all_expr='A+(B-A)*N/{X}+0.5'[m];[2:v]trim=end_frame={L - X},{n}[r];[m][r]concat=n=2:v=1:a=0,{n}[c];[c]{TOYUV}[o]")
+         f"[t][h]blend=all_expr='A+(B-A)*N/{X}+0.5'[m];[2:v]trim=end_frame={L - X},{n}[r];[m][r]concat=n=2:v=1:a=0,{n}[c];[c]{vf}[o]")
     run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{(L - .5) / FPS:.6f}", "-i", inter, "-i", inter, "-ss", f"{(X - .5) / FPS:.6f}", "-i", inter,
-         "-filter_complex", g, "-map", "[o]", "-r", str(FPS), *x264(crf, 2 * FPS, keys=[0, X]), out], out)
+         "-filter_complex", g, "-map", "[o]", "-r", str(FPS), *args, out], out)
+
+def encode_clip(fmt, name, kind, master, L, n, cap, quality, out, work):
+    """the clip's film in each tier, made from its master, under hashed names: {tier: {file, bytes}}"""
+    files = {}
+    for tier, size in FORMATS[fmt]["tiers"].items():
+        q = quality[tier]; tmp = os.path.join(work, f"{fmt}-{name}-{tier}.part.mp4")
+        if kind == "loop": loop_encode(master, tmp, L, fit(size, cap), x264(q, 2 * FPS, keys=[0, X]))
+        else: run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", master, "-vf", fit(size, cap), "-fps_mode", "passthrough",
+                   *x264(q, 6 if kind == "scrub" else 2 * FPS, scrub=kind == "scrub"), tmp], tmp)
+        nf, w, h = frames_of(tmp)
+        if nf != n: raise RuntimeError(f"{name} ({tier}): {nf} frames in the film, {n} rows of data")
+        if (w, h) != tuple(size): raise RuntimeError(f"{name} ({tier}): {w}x{h}")
+        h8 = sha8(tmp); os.makedirs(os.path.join(out, fmt, tier), exist_ok=True); dst = os.path.join(out, fmt, tier, f"{name}.{h8}.mp4"); os.replace(tmp, dst)
+        files[tier] = {"file": f"{fmt}/{tier}/{os.path.basename(dst)}", "bytes": os.path.getsize(dst)}
+        log(fmt, name, tier, nf, "frames", files[tier]["bytes"], "bytes")
+    return files
+
+def size_of(path):
+    r = run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", path], path)
+    s = json.loads(r.stdout)["streams"][0]; return (s["width"], s["height"])
 
 def frames_of(path):
     r = run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,width,height", "-of", "json", path], path)
@@ -148,9 +180,9 @@ class Clip:
         s.name, s.kind, s.meta, s.rows, s.sink, s.L = name, kind, meta, [], None, None
 
 class Take:
-    def __init__(s, fmt, want, crf, out, work, keep=False, crf_round=None):
-        s.fmt, s.F, s.want, s.crf, s.out, s.work, s.keep = fmt, FORMATS[fmt], want, crf, out, work, keep
-        s.crf_round = crf + 2 if crf_round is None else crf_round
+    def __init__(s, fmt, want, quality, out, work, keep=False, keep_masters=False):
+        s.fmt, s.F, s.want, s.quality, s.out, s.work, s.keep, s.keep_masters = fmt, FORMATS[fmt], want, quality, out, work, keep, keep_masters
+        s.mdir = os.path.join(work, "masters"); os.makedirs(s.mdir, exist_ok=True)
         s.n = 0; s.open = []; s.got = None; s.done = {}; s.pool = ThreadPoolExecutor(2); s.jobs = []; s.prev = None; s.cap = None; s.ref = None; s.first = {}; s.lock = threading.Lock(); s.retries = 0
         s.stats = {"frames": 0, "captured": 0, "t0": time.time()}
         os.makedirs(work, exist_ok=True); os.makedirs(os.path.join(out, fmt), exist_ok=True)
@@ -172,7 +204,7 @@ class Take:
             if c.sink: c.sink.write(body)
         if s.ref:  # a frame kept losslessly, to judge the film's compression by (tools/film_check.py)
             d = os.path.join(s.work, "refs"); os.makedirs(d, exist_ok=True)
-            out = s.F["out"]; name = f"{s.ref}-{n - s.first[s.ref]}"
+            out = s.F["tiers"]["hd"]; name = f"{s.ref}-{n - s.first[s.ref]}"
             run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb0", "-s", f"{w}x{h}", "-i", "-", "-vf", f"vflip,scale={out[0]}:{out[1]}:flags=lanczos+accurate_rnd+full_chroma_int,format=rgb24",
                  os.path.join(d, name + ".png")], name, stdin=body)
             s.ref = None
@@ -226,10 +258,7 @@ class Take:
         c = Clip(name, kind, **meta); s.first[name] = s.n
         if name == "intro": c.intro = []
         if s.want(name):
-            ext = ".mkv" if kind == "loop" else ".mp4"
-            path = os.path.join(s.work, f"{s.fmt}-{name}.part{ext}")
-            args = ["-c:v", "ffv1", "-level", "3", "-slices", "16", "-g", "1"] if kind == "loop" else x264(s.crf_round if kind == "scrub" else s.crf, 6 if kind == "scrub" else 2 * FPS, scrub=kind == "scrub")
-            c.sink = Sink(path, s.size, s.F["out"], args, os.path.join(s.work, f"{s.fmt}-{name}.ffmpeg.txt"))
+            c.sink = Sink(os.path.join(s.mdir, f"{name}.mp4"), s.size, os.path.join(s.work, f"{s.fmt}-{name}.ffmpeg.txt"))
         s.open.append(c); return c
 
     def end(s, c):
@@ -239,24 +268,19 @@ class Take:
         s.jobs.append(s.pool.submit(s.finish, c))
 
     def finish(s, c):
-        """the clip's film and data under their hashed names (a loop is first made seamless from its lossless frames)"""
-        if c.kind == "loop":
-            tmp = os.path.join(s.work, f"{s.fmt}-{c.name}.part.mp4"); loop_encode(c.sink.path, tmp, c.L, s.crf); os.remove(c.sink.path)
-            rows = loop_rows(c.rows, c.L)
-        else: tmp, rows = c.sink.path, c.rows
-        nf, w, h = frames_of(tmp)
-        if nf != len(rows): raise RuntimeError(f"{c.name}: {nf} frames in the film, {len(rows)} rows of data")
-        if (w, h) != tuple(s.F["out"]): raise RuntimeError(f"{c.name}: {w}x{h}")
-        h8 = sha8(tmp); dst = os.path.join(s.out, s.fmt, f"{c.name}.{h8}.mp4"); os.replace(tmp, dst)
+        """the clip's films (each tier, from its master; a loop is made seamless) and its data, under their hashed names"""
+        rows = loop_rows(c.rows, c.L) if c.kind == "loop" else c.rows
+        files = encode_clip(s.fmt, c.name, c.kind, c.sink.path, c.L, len(rows), s.size, s.quality, s.out, s.work)
+        if not (s.keep or s.keep_masters): os.remove(c.sink.path)
+        nf = len(rows)
         fields = list(FIELDS); data_rows = rows
         if c.name == "intro": fields = FIELDS + ["intro"]; data_rows = [r + [i] for r, i in zip(rows, c.intro)]
         now = s.last["f"]["now"]
         data = json.dumps({"fields": fields, "rows": data_rows, "IN": r4(now["IN"]), "fires": [r4(v) for v in now["fires"]]}, separators=(",", ":"))
         d8 = hashlib.sha256(data.encode()).hexdigest()[:8]; ddst = os.path.join(s.out, s.fmt, f"{c.name}.{d8}.json")
         open(ddst, "w", encoding="utf8").write(data)
-        e = {"kind": c.kind, **c.meta, "file": f"{s.fmt}/{os.path.basename(dst)}", "data": f"{s.fmt}/{os.path.basename(ddst)}", "frames": nf, "bytes": os.path.getsize(dst)}
+        e = {"kind": c.kind, **c.meta, "file": files["hd"]["file"], "data": f"{s.fmt}/{os.path.basename(ddst)}", "frames": nf, "bytes": files["hd"]["bytes"], "files": files}
         s.done[c.name] = e
-        log(s.fmt, c.name, nf, "frames", e["bytes"], "bytes")
         return e
 
     # -- the parts of the take --
@@ -267,9 +291,9 @@ class Take:
         s.drawn0 = f["drawn"]
         return ok and need(r)
 
-    def arrive(s, p, name, need=lambda r: True, most=40 * FPS):
+    def arrive(s, p, name, need=lambda r: True, most=None):
         """after the walker has come to rest, the lens is dry and everything slow has settled, the idle sway ramps out over one second; then the camera is still"""
-        s.drawn0 = -1; k = 0; dry = False
+        s.drawn0 = -1; k = 0; dry = False; most = most or 40 * FPS
         while True:
             r = s.step(p, 1); k += 1
             if s.settled(r, need):
@@ -413,11 +437,29 @@ def loop_rows(rows, L):
     return out
 
 
+def tiers_of(fmt, F):
+    """each tier's size and mean bitrate (kbit/s) over the clips that are played (not the scrubbed round)"""
+    out = {}
+    for t, (w, h) in FORMATS[fmt]["tiers"].items():
+        played = [e for n, e in F["clips"].items() if n != "round" and t in e.get("files", {})]
+        secs = sum(e["frames"] for e in played) / FPS
+        out[t] = {"w": w, "h": h, "kbps": round(sum(e["files"][t]["bytes"] for e in played) * 8 / secs / 1000) if secs else 0}
+    return out
+
+def tidy(out, fmt, F):
+    """only the files the manifest names stay in the format's folder"""
+    keep = {os.path.normpath(e[k]) for e in F["clips"].values() for k in ("file", "data")} | {os.path.normpath(f["file"]) for e in F["clips"].values() for f in e.get("files", {}).values()}
+    for p in glob.glob(os.path.join(out, fmt, "**", "*.*"), recursive=True):
+        if os.path.normpath(os.path.relpath(p, out)) not in keep: os.remove(p)
+
 def main():
     ap = argparse.ArgumentParser(description="Records the film of the walk into film/")
-    ap.add_argument("--formats", default="wide,tall"); ap.add_argument("--clips", default="all"); ap.add_argument("--crf", type=float, default=30); ap.add_argument("--crf-round", type=float, default=None)
-    ap.add_argument("--out", default=os.path.join(ROOT, "film")); ap.add_argument("--work", default=os.path.join(tempfile.gettempdir(), "rp-film-work")); ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--formats", default="wide,tall"); ap.add_argument("--clips", default="all")
+    ap.add_argument("--crf-hd", type=float, default=26); ap.add_argument("--crf-sd", type=float, default=27); ap.add_argument("--max-hd", type=int, default=30000); ap.add_argument("--max-sd", type=int, default=5000)
+    ap.add_argument("--out", default=os.path.join(ROOT, "film")); ap.add_argument("--work", default=os.path.join(tempfile.gettempdir(), "rp-film-work"))
+    ap.add_argument("--keep", action="store_true"); ap.add_argument("--keep-masters", action="store_true"); ap.add_argument("--encode-only", action="store_true")
     a = ap.parse_args()
+    quality = {"hd": {"crf": a.crf_hd, "level": LEVEL["hd"], "max": a.max_hd}, "sd": {"crf": a.crf_sd, "level": LEVEL["sd"], "max": a.max_sd}}
     formats = [f for f in a.formats.split(",") if f]
     for f in formats:
         if f not in FORMATS: sys.exit(f"no such format: {f}")
@@ -426,27 +468,42 @@ def main():
         if c not in CLIPS: sys.exit(f"no such clip: {c} (the clips: {', '.join(CLIPS)})")
     os.makedirs(a.out, exist_ok=True)
     mpath = os.path.join(a.out, "manifest.json")
-    man = json.load(open(mpath, encoding="utf8")) if os.path.exists(mpath) else {"v": 1, "fps": FPS, "formats": {}}
+    man = json.load(open(mpath, encoding="utf8")) if os.path.exists(mpath) else None
+    if man and (man.get("v") != 2 or man.get("fps") != FPS):
+        if a.clips != "all" or a.encode_only: sys.exit("the film there is of an earlier kind (another frame rate or no tiers): record every clip (no --clips, no --encode-only)")
+        man = None
+    man = man or {"v": 2, "fps": FPS, "formats": {}}
     took = {}
     for fmt in formats:
-        t0 = time.time(); T = Take(fmt, lambda n: n in clips, a.crf, a.out, os.path.join(a.work, fmt), a.keep, a.crf_round)
-        try:
-            T.start(); stops = T.take()
-        finally:
-            T.close()
-        F = man["formats"].setdefault(fmt, {"w": FORMATS[fmt]["out"][0], "h": FORMATS[fmt]["out"][1], "stops": [], "clips": {}})
-        F["w"], F["h"] = FORMATS[fmt]["out"]; F["stops"] = stops
-        old = F.get("clips", {}); F["clips"] = {n: T.done.get(n) or old.get(n) for n in CLIPS if T.done.get(n) or old.get(n)}
-        keep = {os.path.basename(e[k]) for e in F["clips"].values() for k in ("file", "data")}
-        for p in glob.glob(os.path.join(a.out, fmt, "*.*")):
-            if os.path.basename(p) not in keep: os.remove(p)
-        took[fmt] = dict(seconds=round(time.time() - t0), frames=T.stats["frames"], captured=T.stats["captured"])
+        t0 = time.time(); work = os.path.join(a.work, fmt)
+        if a.encode_only:
+            F = man["formats"].get(fmt) or sys.exit(f"no {fmt} film in {mpath}")
+            for n in clips:
+                e = F["clips"].get(n); m = os.path.join(work, "masters", f"{n}.mp4")
+                if not e: continue
+                if not os.path.exists(m): sys.exit(f"no master for {fmt} {n} in {os.path.dirname(m)} (record with --keep-masters)")
+                files = encode_clip(fmt, n, e["kind"], m, e["frames"], e["frames"], size_of(m), quality, a.out, work)
+                e["files"] = files; e["file"], e["bytes"] = files["hd"]["file"], files["hd"]["bytes"]
+            took[fmt] = dict(seconds=round(time.time() - t0), frames=0, captured=0)
+        else:
+            T = Take(fmt, lambda n: n in clips, quality, a.out, work, a.keep, a.keep_masters)
+            try:
+                T.start(); stops = T.take()
+            finally:
+                T.close()
+            F = man["formats"].setdefault(fmt, {"stops": [], "clips": {}}); F["stops"] = stops
+            old = F.get("clips", {}); F["clips"] = {n: T.done.get(n) or old.get(n) for n in CLIPS if T.done.get(n) or old.get(n)}
+            took[fmt] = dict(seconds=round(time.time() - t0), frames=T.stats["frames"], captured=T.stats["captured"])
+        F["w"], F["h"] = FORMATS[fmt]["tiers"]["hd"]; F["tiers"] = tiers_of(fmt, F)
+        tidy(a.out, fmt, F)
         tmp = mpath + ".part"; open(tmp, "w", encoding="utf8").write(json.dumps(man, indent=1)); os.replace(tmp, mpath)
         log(fmt, "done:", took[fmt])
-        if not a.keep: shutil.rmtree(os.path.join(a.work, fmt), ignore_errors=True)
+        if not (a.keep or a.keep_masters or a.encode_only): shutil.rmtree(work, ignore_errors=True)
     for fmt, t in took.items():
-        F = man["formats"][fmt]; tot = sum(e["bytes"] for e in F["clips"].values())
-        log(f"{fmt}: {len(F['clips'])} clips, {tot / 1e6:.1f} MB, recorded in {t['seconds']} s ({t['frames']} frames drawn, {t['captured']} filmed)")
+        F = man["formats"][fmt]
+        for tier in FORMATS[fmt]["tiers"]:
+            tot = sum(e["files"][tier]["bytes"] for e in F["clips"].values() if tier in e.get("files", {}))
+            log(f"{fmt} {tier}: {len(F['clips'])} clips, {tot / 1e6:.1f} MB, {F['tiers'][tier]['kbps']} kbit/s; {t['seconds']} s ({t['frames']} frames drawn, {t['captured']} filmed)")
 
 
 if __name__ == "__main__":
