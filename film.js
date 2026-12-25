@@ -24,6 +24,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   const kindOf = (id) => id === "intro" ? "intro" : id === "change" ? "change" : id === "round" ? "scrub" : id[0] === "s" ? "loop" : "walk";
   const stopOf = (id) => id === "intro" ? 0 : id === "change" ? 8 : id === "round" ? 9 : +id.slice(4); // the stop a clip stands at, or sets out from
   if (base && !base.endsWith("/")) base += "/";
+  const addr = (p) => /^(\/|[a-z][a-z0-9+.-]*:)/i.test(p) ? p : base + p; // a file's address: in the film's folder, unless the manifest gives it one of its own (the preview keeps some clips in the link's file store)
 
   const now = { p: 0, u: 0, z: 0, step: 0, soaked: 0, here: 0, breath: 0, phase: 0, change: 0, thuds: 0, strikes: 0, opened: 0, IN: 0, fires: [] }; // the current frame's data, as the 3D view's now
   let ok, no; const ready = new Promise((a, b) => { ok = a; no = b; }); ready.catch(() => {}); // main.js awaits it a little later; meanwhile a failure is not reported as unhandled
@@ -110,13 +111,13 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     s.p = (async () => {
       for (let tries = 0; ; tries++) {
         try {
-          const json = fetch(base + c.data, { signal: s.ctl.signal }).then((r) => { if (!r.ok) throw new Error(`${c.data}: ${r.status}`); return r.json(); });
-          const [blob, d] = await Promise.all([whole(base + s.file, s), json]);
+          const json = fetch(addr(c.data), { signal: s.ctl.signal }).then((r) => { if (!r.ok) throw new Error(`${c.data}: ${r.status}`); return r.json(); });
+          const [blob, d] = await Promise.all([whole(addr(s.file), s), json]);
           if (s.gone) return;
           s.url = URL.createObjectURL(blob); s.d = rowsOf(d, c); s.ok = true; return;
         } catch (e) {
           if (s.gone || stopped) return;
-          if (tries) throw e; // once more after a moment; then the film is lost
+          if (tries) { const lo = lowOf(f), g = fileOf(c, lo); if (s.tier === lo || !g.file) throw e; s.tier = lo; s.file = g.file; s.size = g.bytes || 0; weak[f] = true; tries = -1; } // once more after a moment; then the lighter tier (and for the clips after it too), if this was the sharper; then the film is lost
           s.got = 0; await new Promise((r) => setTimeout(r, 800));
         }
       }
