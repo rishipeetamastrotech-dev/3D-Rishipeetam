@@ -15,6 +15,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   const LEAVE = .35, BACK = .5, ON = .25, SWAP = .25; // crossfades, in seconds: out of a stop's loop; back, or after a jump; from a walk into the next one asked for; between the wide and the tall film
   const NEAR = .002; // how far the page may be from where the film put it before that counts as a move of the visitor's own (the scrollbar, a link)
   const AHEAD = 2; // seconds before the end of a walk that the loop it leads into is made ready
+  const FAST = 3, FILMED = 1.15; // a walk catches up as the 3D does (cave3d.js, stride): the further ahead the visitor has asked, the faster it plays, up to three times its pace, and it slows to its own pace before a stop. FILMED: the walks were filmed 15% slower than the 3D's easy pace (tools/film.py)
   const SEQ = ["intro", "stop0"]; for (let k = 0; k < 8; k++) SEQ.push(`walk${k}`, `stop${k + 1}`); SEQ.push("change", "stop9", "round"); // the clips in the order of the walk
   const RVFC = "requestVideoFrameCallback" in HTMLVideoElement.prototype; // tells when each frame reaches the screen, so a clip is followed exactly at its last frame
   const UNLOCK = ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown", "wheel"]; // where playing was refused, the visitor's first touch of any kind starts it
@@ -30,7 +31,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   let ok, no; const ready = new Promise((a, b) => { ok = a; no = b; }); ready.catch(() => {}); // main.js awaits it a little later; meanwhile a failure is not reported as unhandled
   const view = { film: true, forest: true, lost: false, ready, now, introAt: 0, drive: null, canvas: el, stats: { dpr: 1, triangles: 0, calls: 0 }, clip: "", frame: 0 };
   let man = null, F = null, fps = 30, fmt = matchMedia(TALL).matches ? "tall" : "wide", wantFmt = "";
-  let stopped = false, hidden = document.hidden, idle = false, blocked = false, armed = false, started = false, isReady = false, lastRender = 0;
+  let stopped = false, hidden = document.hidden, idle = false, blocked = false, armed = false, started = false, isReady = false, lastRender = 0, pace = 1, paceT = 0; const fastCap = { wide: FAST, tall: FAST }; // pace: how fast the walk on top plays; fastCap: the most this device keeps up with
   let top = null, under = [], cur = null, pend = null, queue = 0, wantOn = 0, jumpTo, opened = false, atEnd = false, sent = null, sent2 = null, Z = 1, busy = 0;
   let lastIn = 0, tookIn = 0, inDir = 0;
   let save = false, guess = false, slow = false, px = { w: 0, h: 0 }, rate = 0, rates = [], need = 0, chosen = { tier: "", why: [] }, walkDrops = null; const weak = { wide: false, tall: false }; // why the lower tier: the visitor saves data; the browser's guess of the line, until it is measured; the line, measured too slow for what was asked; the device (per film); the screen's size in device pixels
@@ -52,7 +53,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   const fileOf = (c, t) => c.files && c.files[t] ? c.files[t] : { file: c.file, bytes: c.bytes };
   const codecOf = (t, i) => i.codec || (t === "hd" ? "avc1.64002A" : "avc1.640028"); // H.264 High: level 4.2 for 1080p at 60 frames a second, 4.0 for the smaller tier
   const small = (f) => { const L = tierList(f), lo = tierInfo(f, lowOf(f)); return L.length > 1 && px.w > 0 && px.w <= (lo.w || 0) * 1.1 && px.h <= (lo.h || 0) * 1.1; }; // the screen shows no more than the lower tier holds
-  const needOf = (f, id, t) => { const c = man.formats[f].clips[id], b = fileOf(c, t).bytes || 0; return c.frames > 0 && b > 0 ? b * 8 * fps / c.frames / 1000 : kbpsOf(f, t); }; // the kbit/s a clip takes to come as fast as it plays (the forest's clips take far more than the cave's)
+  const needOf = (f, id, t) => { const c = man.formats[f].clips[id], b = fileOf(c, t).bytes || 0; return (c.frames > 0 && b > 0 ? b * 8 * fps / c.frames / 1000 : kbpsOf(f, t)) * (kindOf(id) === "walk" ? 2 : 1); }; // the kbit/s a clip takes to come as fast as it plays (the forest's clips take far more than the cave's; a walk mostly plays faster than its own pace)
   const pick = (f, id) => { // the tier for this clip, and why not the sharper: [tier, why]
     const L = tierList(f), hi = L[0], lo = L[L.length - 1]; if (L.length < 2) return [hi, []];
     const why = [save && "save-data", guess && "guess", weak[f] && "device", small(f) && "screen"].filter(Boolean); if (why.length) return [lo, why];
@@ -192,7 +193,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     L = layers.find((l) => l !== top && !under.includes(l) && !(pend && pend.L === l)); if (L) free(L); return L || null;
   };
   const prep = (L, s, at) => { // made ready unseen: the clip, paused at the frame it will start from (just inside that frame, so that once it plays the next frame is a whole frame away)
-    const v = L.v; L.s = s; L.at = at; L.to = at > 0 ? at + .02 / fps : 0; L.ok = L.go = L.scrub = L.done = L.ending = L.near = false; L.mt = at; L.shown = Math.round(at * fps); L.want = -1;
+    const v = L.v; L.s = s; L.at = at; L.to = at > 0 ? at + .02 / fps : 0; L.ok = L.go = L.scrub = L.done = L.ending = L.near = L.fast = false; L.pf = L.pt = 0; L.pl = null; v.playbackRate = 1; L.mt = at; L.shown = Math.round(at * fps); L.want = -1;
     L.loop = s.c.kind === "loop"; v.loop = false; v.dataset.clip = s.id; v.style.zIndex = 0; v.style.opacity = 0; L.alpha = 0; // a loop goes round by its twin (wrap), never by itself
     if (v.getAttribute("src") !== s.url) v.src = s.url; else check(L);
   };
@@ -204,11 +205,18 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   };
   const layerFor = (s, at) => { let L = layers.find((l) => l.s === s && l.at === at && l !== top && !under.includes(l)); if (!L && (L = spare())) prep(L, s, at); return L; };
   const frameOf = (L) => L.scrub ? L.shown : RVFC ? Math.round(L.mt * fps) : Math.floor(L.v.currentTime * fps + .001);
+  const catchUp = (g) => Math.max(1, 1 + .6 * Math.max(0, g - .8) + .7 * Math.max(0, g - 5)); // the 3D's pace with g seconds of easy walking still to go (cave3d.js, stride)
+  const ahead = (i) => { // seconds of film still to walk: the rest of this walk, and the walks asked for after it (not the change: that keeps its own time)
+    let sec = Math.max(0, top.s.d.n - 1 - i) / fps; const k = cur.k, q = pend ? 0 : queue;
+    for (let j = 1; j <= q && k + j < 8; j++) { const c = F.clips[`walk${k + j}`]; if (c) sec += c.frames / fps; }
+    return sec;
+  };
   const shownAt = (L, m) => { // a frame of this element has reached the screen
     if (!L.s) return;
     L.mt = m.mediaTime;
+    if (L === top && L.go && !L.v.paused && !hidden && !idle && cur && cur.kind === "walk") { const n = m.presentedFrames, at = m.presentationTime; if (L.pl != null && at - L.tl < 250) { L.pf += n - L.pl; L.pt += (at - L.tl) / 1000; } L.pl = n; L.tl = at; } // the frames that reached the screen while a walk played (by the count the browser keeps: on a phone, at speed, it calls back for only every other frame), and over how long, leaving out pauses
     if (L === top && !L.scrub && !L.ending && Math.round(m.mediaTime * fps) >= L.s.d.n - 1) { // its last frame: the next clip (or the loop's twin) follows when that frame's time is over
-      L.ending = true; const at = m.expectedDisplayTime + 1000 / fps - 12;
+      L.ending = true; const at = m.expectedDisplayTime + 1000 / fps / Math.max(.25, L.v.playbackRate || 1) - 12;
       const tick = (t) => { if (!L.ending || L !== top || stopped) return; if (t < at) requestAnimationFrame(tick); else if (L.loop) wrap(L); else end(L); };
       requestAnimationFrame(tick);
     }
@@ -289,7 +297,9 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   };
   const end = (L) => { // a clip that leads on has shown its last frame
     if (L.done || L !== top) return; L.done = true; L.go = false;
-    if (L.q0) { const q = L.v.getVideoPlaybackQuality(), d = q.droppedVideoFrames - L.q0[0], n = q.totalVideoFrames - L.q0[1]; walkDrops = [L.s.id, d, n]; L.q0 = null; if (n >= 30 && d > n * .05) weak.wide = weak.tall = true; } // the device could not keep up: further clips come in the lower tier
+    if (RVFC && cur.kind === "walk" && L.pt > 1.5) { const shown = L.pf / L.pt; walkDrops = [L.s.id, Math.round(shown), L.s.tier, Math.round(L.v.playbackRate * 100) / 100]; if (shown < 48) { if (tierList(L.s.f).length > 1 && L.s.tier === tierList(L.s.f)[0]) weak.wide = weak.tall = true; else fastCap.wide = fastCap.tall = Math.max(1.5, fastCap[L.s.f] - .75); } } // too few frames reached the screen: the device could not keep up, so further clips come in the lower tier (or, already there, play less fast)
+    else if (L.q0 && !L.fast) { const q = L.v.getVideoPlaybackQuality(), d = q.droppedVideoFrames - L.q0[0], n = q.totalVideoFrames - L.q0[1]; walkDrops = [L.s.id, d, n]; if (n >= 30 && d > n * .05) weak.wide = weak.tall = true; } // without frame callbacks: dropped frames, of a walk that kept its own pace
+    L.q0 = null;
     if (pend) return; // something else was asked meanwhile; this clip holds its last frame until that shows
     const [id, at, fade, q] = next();
     if (cur.kind === "intro") view.introAt = 1;
@@ -349,8 +359,11 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
         if (r) for (let j = 0; j < d.fields.length; j++) now[d.fields[j]] = r[j];
         now.IN = d.IN; if (!d.fired) now.fires = d.fires;
         view.clip = top.s.id; view.frame = i;
+        { const dt = Math.min(.1, Math.max(0, (t - (paceT || t)) / 1000)), walking = cur.kind === "walk" && top.go && !top.v.paused; paceT = t;
+          const want = walking ? Math.min(fastCap[top.s.f] || FAST, catchUp(ahead(i) / FILMED)) : 1; pace += (want - pace) * (1 - Math.exp(-dt * 6)); if (Math.abs(pace - want) < .01) pace = want;
+          const r = cur.kind === "walk" ? pace : 1; if (Math.abs(top.v.playbackRate - r) > .01) top.v.playbackRate = r; if (r > 1.05) top.fast = true; } // a walk asked on from a stop sets out, quickens and slows again into the next stop; one asked on again during it keeps the pace into the next walk
         if (cur.kind === "intro") view.introAt = Math.min(.999, i / Math.max(1, d.n - 1));
-        if (!top.near && !top.scrub && d.n - i <= AHEAD * fps) { top.near = true; standbys(); }
+        if (!top.near && !top.scrub && d.n - i <= AHEAD * fps * Math.max(1, top.v.playbackRate)) { top.near = true; standbys(); }
         if (!RVFC && !top.scrub && !top.done && top.ok && (top.v.ended || top.v.currentTime >= top.v.duration - .5 / fps)) { if (top.loop) wrap(top); else end(top); } // without frame callbacks: by its clock
         if (top.alpha < 1) { top.alpha = top.fl > 0 ? smooth((t - top.f0) / top.fl) : 1; top.v.style.opacity = top.alpha; }
         else if (under.length && t - top.f0 > top.fl + 100) { for (const L of under) free(L); under = []; tend(); kick(); } // the crossfade is over: what it left is let go
@@ -393,7 +406,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
       layers.length = 0; top = pend = cur = null; under = [];
       if (shake) shake.cancel(); shake = null; if (grainUrl) URL.revokeObjectURL(grainUrl); grainUrl = ""; if (calm.removeEventListener) calm.removeEventListener("change", lay); el.classList.remove("grainy"); reel.remove(); grain.remove();
     },
-    debug: () => ({ fmt, tier: chosen.tier, why: chosen.why, slow, guess, rate, rates, need: Math.round(need), px, walkDrops,
+    debug: () => ({ fmt, tier: chosen.tier, why: chosen.why, slow, guess, rate, rates, need: Math.round(need), px, walkDrops, pace: Math.round(pace * 100) / 100, fastCap: { ...fastCap },
       tiers: Object.fromEntries([...store.values()].map((s) => [s.key, s.tier])), grain: { on: el.classList.contains("grainy"), moving: shake ? shake.playState : "none", dpr: grainDpr, tile: !!grainUrl },
       cur: cur && cur.id, pend: pend && pend.id, queue, wantOn, jumpTo, opened, blocked, idle, hidden, started, drive: view.drive, frame: view.frame,
       layers: layers.map((L) => ({ id: L.s ? L.s.id : null, f: L.s ? L.s.f : null, tier: L.s ? L.s.tier : null, role: L === top ? "top" : under.includes(L) ? "under" : L.s ? "ready" : "free", alpha: L.alpha, z: +L.v.style.zIndex || 0, paused: L.v.paused, ok: L.ok, time: L.v.currentTime, dropped: L.s && L.v.getVideoPlaybackQuality ? L.v.getVideoPlaybackQuality().droppedVideoFrames : 0 })),
