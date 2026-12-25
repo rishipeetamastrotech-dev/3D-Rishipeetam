@@ -1,0 +1,6 @@
+/* Rishipeetam: the filmed walk (film.js), behind the whole page where the 3D view would be. style.css gives .deep-view its place and height */
+.deep-view.film{inset:0;width:100%;overflow:hidden;background:#000;pointer-events:none;contain:strict}
+/* the clips lie one over another; film.js shows one, crossfades between two, and keeps the next one ready unseen */
+.deep-view.film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;background:transparent}
+/* where the browser would put a play button over a video it was not allowed to start (iOS in Low Power Mode), nothing shows: the first touch starts it */
+.deep-view.film video::-webkit-media-controls,.deep-view.film video::-webkit-media-controls-panel,.deep-view.film video::-webkit-media-controls-start-playback-button,.deep-view.film video::-webkit-media-controls-overlay-play-button{display:none!important;-webkit-appearance:none;appearance:none}

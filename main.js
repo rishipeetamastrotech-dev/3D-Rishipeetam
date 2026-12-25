@@ -26,6 +26,8 @@
   // A computer starts at 0 and a phone at 1. A graphics chip of a kind that is usually weak starts lower: a computer's built-in Intel HD or UHD chip, or a phone's older chip, at 2;
   // most other chips built into a processor, and little memory, at 1. A device that could not keep up on an earlier visit starts where it ended (kept for 30 days as "rp-quality");
   // one too slow even for 2 is shown the photograph instead of the walk (3, kept for 7 days). ?quality=0, 1, 2 or 3 in the address chooses it outright.
+  // Round 34: at 2 and 3 the walk is not drawn by the device at all: it is the film of the walk, made in advance at full quality (film.js, the films in film/).
+  // Where the film cannot be had (no such video, a page opened from a folder, ?film=0, or it fails to load), 2 is the lighter 3D walk and 3 the photograph
   const QKEY = "rp-quality", asked = /[?&]quality=([0-3])\b/.exec(location.search);
   const chip = () => { try { const g = document.createElement("canvas").getContext("webgl2"); if (!g) return ""; const d = g.getExtension("WEBGL_debug_renderer_info"), n = String(g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ""); const l = g.getExtension("WEBGL_lose_context"); if (l) l.loseContext(); return n; } catch { return ""; } };
   const WEAKEST = /Intel.*\b(U?HD|GMA)\b|Radeon\(TM\) (R[2-5]|Vega [36])\b|Mali|Adreno|PowerVR|Basic Render|SwiftShader|llvmpipe/i, WEAK = /Intel(?!.*\bArc)|Radeon\(TM\) (Graphics|R[2-7]|Vega)|Radeon (R[2-7]|HD [2-8])|GeForce (GT |MX|[0-9]{3}M\b)|Apple (M[1-3]|GPU)(?! (Pro|Max|Ultra))/i;
@@ -38,6 +40,7 @@
     return Math.max(q, learnt());
   };
   const learn = (q) => { if (asked || q <= learnt()) return; try { localStorage.setItem(QKEY, JSON.stringify({ q: Math.min(3, q), t: Date.now() })); } catch {} };
+  let noFilm = /[?&]film=0\b/.test(location.search) || location.protocol === "file:" || !document.createElement("video").canPlayType('video/mp4; codecs="avc1.640028"');
   let intro = 1, lastT = 0, warm = 0, born = 0, holdTill = 0, firsts = []; // the walk through the forest: 0 to 1, played by itself when the cave first appears; firsts: how long its first frames took
   const INTRO = matchMedia("(max-width:760px)").matches ? 10.5 : 12, smooth = (v) => (v = Math.min(1, Math.max(0, v)), v * v * (3 - 2 * v));
   let cave = null, shade = null, leaves = null, sound = null, soundOn = false, queued = false, moved = 0, skip = false, unveiled = false;
@@ -68,7 +71,8 @@
     if (cave && cave.lost) endCave();
     if (!cave) return;
     const p = progress(), c = Math.min(1, p * 9.4), dt = Math.min(.1, (t - (lastT || t)) / 1000); lastT = t;
-    if (intro < 1 && warm < 8 && t - (born || (born = t)) < 2500) { // it sets out once the pictures have reached the graphics card and frames come evenly
+    if (cave.film) intro = free ? 1 : cave.introAt; // the film plays the forest walk itself, and says how far it has come (the skip link ends it at once)
+    else if (intro < 1 && warm < 8 && t - (born || (born = t)) < 2500) { // it sets out once the pictures have reached the graphics card and frames come evenly
       warm = dt > 0 && dt < .04 ? warm + 1 : 0; if (dt > 0) firsts.push(dt);
       if (!asked && t - born > 1800 && firsts.length > 4) { const e = firsts.slice(2).sort((a, b) => a - b), m = e[e.length >> 1]; if (cave.q < 2 && m > .07) return lighter(); const d = cave.stats ? cave.stats.dpr : 1, f = Math.min(1, .5 / d); if (cave.q > 1 && m * (.35 + .65 * f * f) > .1) { learn(3); return endCave(); } } // under 14 frames a second: built lighter; at the lightest, under 10 even once its sharpness is at the least: the photograph
     }
@@ -84,10 +88,12 @@
     const rest = (cave.phone || cave.q > 0) && p === 1 && t - moved > 500; // a phone (or a lighter device) being read, not scrolled, draws the cave half as often and stays cool
     if (rest && (skip = !skip)) return;
     cave.render(p, t, c * c * (3 - 2 * c), rooms(), rest, intro);
+    if (cave.film && cave.drive != null && !paused) follow(cave.drive); // while the film walks or stands at a stop, the page is where the film is
     if (told < 2) { if (!told) { told = 1; tell("first"); } if (intro > 0) { told = 2; tell("ready"); } } // the first picture is drawn (behind the photograph); then the walk sets out, and the photograph gives way to it
     if (soundOn && sound) sound.update(cave.now);
   };
   function ask() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
+  const follow = (d) => { const y = walk.offsetTop + d * (walk.offsetHeight - innerHeight); if (Math.abs(scrollY - y) > .5) scrollTo({ top: y, behavior: "instant" }); };
   const resize = () => {
     if (cave) cave.resize(cave.canvas.clientWidth, cave.canvas.clientHeight, stacked.matches);
     if (leaves) leaves.resize();
@@ -117,6 +123,26 @@
   addEventListener("keydown", (e) => { if (gated() && [" ", "PageDown", "ArrowDown", "End"].includes(e.key) && scrollY >= end() - 1 && !(e.target.closest && e.target.closest("a,button,input,textarea,select"))) { e.preventDefault(); held = performance.now(); } });
   addEventListener("scroll", () => { if (gated() && scrollY > end() + 1 && performance.now() - input < 1800) { scrollTo({ top: end(), behavior: "instant" }); held = performance.now(); } }, { passive: true }); // a fling or a key that went on past it
   still.addEventListener("change", () => { if (still.matches) { endCave(); setPath(false); } else beginCave(); });
+
+  // ---- Round 34: while the film leads (it walks, or stands at a stop), the visitor's own scrolling does not move the page: a turn of the wheel, a swipe or a key
+  // says "on" or "back", and the film walks on to the next stop or goes back to the one before. A long fling says it twice. After the bundle has opened the page is free again ----
+  const driving = () => !!cave && cave.film && cave.drive != null && !paused && intro >= 1;
+  let wAcc = 0, wLast = 0, wSent = 0, tY = null, tSent = 0;
+  addEventListener("wheel", (e) => {
+    if (!driving()) return; if (e.cancelable) e.preventDefault();
+    const now = performance.now(), dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+    if (now - wLast > 320 || Math.sign(dy) !== Math.sign(wAcc)) { wAcc = 0; wSent = 0; } wLast = now; wAcc += dy; // one gesture: the turns of the wheel that follow each other closely
+    const n = Math.abs(wAcc) < 24 ? 0 : 1 + Math.floor(Math.abs(wAcc) / 900); while (wSent < n) { wSent++; cave.intent(Math.sign(wAcc)); }
+  }, { passive: false });
+  addEventListener("touchstart", (e) => { tY = e.touches[0] ? e.touches[0].clientY : null; tSent = 0; }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (!driving() || tY === null || !e.touches[0]) return; if (e.cancelable) e.preventDefault();
+    const dy = tY - e.touches[0].clientY, n = Math.abs(dy) < 28 ? 0 : 1 + Math.floor(Math.abs(dy) / 320); while (tSent < n) { tSent++; cave.intent(Math.sign(dy)); } // the finger going up: on
+  }, { passive: false });
+  addEventListener("keydown", (e) => {
+    if (!driving() || e.key === " " && e.target.closest && e.target.closest("a,button,input,textarea,select")) return;
+    const d = { ArrowDown: 1, PageDown: 1, End: 1, " ": e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1, Home: -1 }[e.key]; if (d) { e.preventDefault(); cave.intent(d); }
+  });
   if (matchMedia("(hover:hover) and (pointer:fine)").matches) addEventListener("pointermove", (e) => { if (cave) cave.point(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
 
   // ---- The button at the falls: it walks the visitor in, through the water and up to the first rishi. Any scroll, key or touch of his own takes over ----
@@ -127,6 +153,7 @@
   for (const e of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(e, () => { stroll = 0; }, { passive: true });
   down.addEventListener("click", () => {
     if (!cave) return parts[0].scrollIntoView({ behavior: still.matches ? "instant" : "smooth" });
+    if (cave.film) return cave.intent(1); // the film walks on to the first rishi by itself
     const [p, seconds] = cave.firstStop(), from = scrollY, way = walk.offsetTop + p * (walk.offsetHeight - innerHeight) - from, T = Math.max(1.5, seconds * 1.15) * 1000, mine = stroll = performance.now();
     const step = (t) => {
       if (stroll !== mine) return; const k = Math.min(1, Math.max(0, t - mine) / T), a = .14, e = k < a ? k * k / (2 * a) : k > 1 - a ? 1 - a - (1 - k) * (1 - k) / (2 * a) : k - a / 2; // sets out and comes to rest gently, and keeps an even pace between
@@ -161,12 +188,12 @@
   // While it loads, loader.js shows that it is coming. main.js tells it how far the loading has come, by the event "rishipeetam:loading" (and window.__rpLoad, for a late reader):
   // state "fetch" (p: the share of the files that has arrived), "build" (p: the share of the cave that is built), "shaders", "first" (the first picture is drawn, still behind the photograph),
   // "ready" (the walk sets out), "none" (there will be no walk). paused: a page of the site is open over the walk
-  let loading = false, told = 0, heard = { state: "", p: 0, paused: false };
+  let loading = false, told = 0, heard = { state: "", p: 0, paused: false }, filmStyle = null;
   const tell = (state, p = 0) => { heard = window.__rpLoad = { state, p, paused }; document.dispatchEvent(new CustomEvent("rishipeetam:loading", { detail: heard })); };
   for (const e of ["rishipeetam:pause", "rishipeetam:resume"]) document.addEventListener(e, () => { if (heard.state && heard.paused !== paused) tell(heard.state, heard.p); });
   const script = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
   // The files of the 3D view are all asked for at once, and counted as they arrive; they run one after another, in the order given. Where fetch cannot be used (a page opened from a folder), a plain script tag loads the file
-  const SIZE = { "vendor/three.min.js": 670e3, "cave-textures.js": 1520e3, "fire.js": 117e3, "fire-s.js": 66e3, "shrine3d.js": 60e3, "lens-water.js": 17e3, "cave3d.js": 230e3, "forest-kit.js": 5045e3, "forest-kit-s.js": 2199e3, "forest3d.js": 65e3, "animals3d.js": 44e3, "leaves3d.js": 12e3 }; // about how big each is, for its share of the loading line
+  const SIZE = { "vendor/three.min.js": 670e3, "cave-textures.js": 1520e3, "fire.js": 117e3, "fire-s.js": 66e3, "shrine3d.js": 60e3, "lens-water.js": 17e3, "cave3d.js": 230e3, "forest-kit.js": 5045e3, "forest-kit-s.js": 2199e3, "forest3d.js": 65e3, "animals3d.js": 44e3, "leaves3d.js": 12e3, "film.js": 30e3 }; // about how big each is, for its share of the loading line
   const fetchAll = (list, first) => {
     const got = list.map(() => 0), size = list.map((f) => SIZE[f] || 5e4); let last = 0;
     const count = (now) => { const t = performance.now(); if (heard.state !== "fetch" || !now && t - last < 120) return; last = t; tell("fetch", got.reduce((a, g, i) => a + Math.min(g, size[i]), 0) / size.reduce((a, b) => a + b, 0)); };
@@ -197,12 +224,12 @@
     if (cave || loading) return;
     if (!able()) { tell("none"); setPath(false); reveal(); return cue(); }
     loading = true; if (scrollY < 2 && !location.hash) holdTill = performance.now() + 8000; setPath(true); // only a visitor who starts at the top is held while it loads: a link into the page, or a reload further down, is left where it is
-    const c = document.createElement("canvas"); c.className = "deep-view"; c.setAttribute("aria-hidden", "true");
-    let view = null;
+    let c = document.createElement("canvas"); c.className = "deep-view"; c.setAttribute("aria-hidden", "true"); // the 3D draws on a canvas; the film plays in a div instead
+    let view = null, film = false;
     try {
-      const phone = matchMedia("(max-width:1024px),(pointer:coarse)").matches; if (typeof q !== "number") q = quality(phone); if (q > 2) throw new Error("this device was too slow for the walk"); const small = q > 0; // small: the lighter build and its lighter files (called by the page's load event, q is that event, and the quality is chosen here)
+      const phone = matchMedia("(max-width:1024px),(pointer:coarse)").matches; if (typeof q !== "number") q = quality(phone); film = q >= 2 && !noFilm; if (q > 2 && !film) throw new Error("this device was too slow for the walk"); const small = q > 0; if (film) { c = document.createElement("div"); c.className = "deep-view film"; c.setAttribute("aria-hidden", "true"); } // small: the lighter build and its lighter files (called by the page's load event, q is that event, and the quality is chosen here)
       // [needed, file, may fail]: without the water on the lens, the animals or the palm leaves the page does well enough; without the forest it opens at the falls
-      const need = [[!window.THREE, "vendor/three.min.js"], [!window.CAVE_TEX, "cave-textures.js"], [!window.FIRE, small ? "fire-s.js" : "fire.js"], [!window.makeShrine, "shrine3d.js"], [!window.makeLensWater, "lens-water.js", 1], [!window.makeCave, "cave3d.js"],
+      const need = film ? [[!window.makeFilm, "film.js"]].filter((f) => f[0]) : [[!window.THREE, "vendor/three.min.js"], [!window.CAVE_TEX, "cave-textures.js"], [!window.FIRE, small ? "fire-s.js" : "fire.js"], [!window.makeShrine, "shrine3d.js"], [!window.makeLensWater, "lens-water.js", 1], [!window.makeCave, "cave3d.js"],
         [!window.FOREST_KIT, small ? "forest-kit-s.js" : "forest-kit.js", 1], [!window.makeForest, "forest3d.js", 1], [!window.makeAnimals, "animals3d.js", 1], [!window.makeLeaves, "leaves3d.js", 1]].filter((f) => f[0]);
       tell("fetch", 0);
       const shown = new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok)); setTimeout(ok, 300); }).then(() => paused && new Promise((ok) => setTimeout(ok, 800))); // the page and its loading line are painted once before the long work begins; a page of the site opened by a link is first given the time to appear
@@ -210,6 +237,7 @@
       await Promise.all(runs.map((r, i) => need[i][2] ? r.catch(() => {}) : r));
       const leafing = async () => { // the palm leaves have a small canvas of their own, so that they move exactly with the page
         try {
+          if (!window.THREE) await script("vendor/three.min.js"); // the film needs no 3D of its own, but the palm leaves do: fetched beside the film's first clips, not before them
           if (!window.makeLeaves) await script("leaves3d.js");
           await document.fonts.ready;
           if ((loading || cave) && !(view && view.lost) && !still.matches && !leaves) {
@@ -220,7 +248,8 @@
       };
       const r = parts[1].getBoundingClientRect(), early = (r.top > innerHeight * 1.5 || r.bottom < -innerHeight * .5) && leafing(); // made before the building, while the graphics card is idle, only where the visitor is not looking at them: they leave their flat drawing at once
       tell("build", 0);
-      view = await makeCave(c, small, (k) => tell("build", k), { q, strained: () => learn(q + 1) }); // a device that cannot keep up even at the least sharpness is built lighter at its next visit
+      if (film) { if (!filmStyle) { filmStyle = document.createElement("link"); filmStyle.rel = "stylesheet"; filmStyle.href = "film.css"; document.head.append(filmStyle); } document.body.prepend(c); } // the film's pictures are under the photograph while they load
+      view = film ? await makeFilm(c, { base: "film/", manifest: "manifest.json", built: (k) => tell("build", k) }) : await makeCave(c, small, (k) => tell("build", k), { q, strained: () => learn(q + 1) }); // a device that cannot keep up even at the least sharpness is built lighter at its next visit
       if (still.matches) { endLeaves(); view.stop(); loading = false; return tell("none"); }
       view.canvas = c; view.phone = phone; view.q = q;
       // While the graphics card prepares the shaders (view.ready), the carvings and the Siddha get under way, so that little is left to do once the walk sets out
@@ -234,7 +263,11 @@
       cave = view; resize(); root.classList.add("deep"); if (view.forest && scrollY < innerHeight * .25) { intro = 0; lastT = warm = born = 0; firsts = []; if (!paused) scrollTo({ top: 0, behavior: "instant" }); } // under a page of the site that is open, the walk is not moved
       soundBtn.hidden = !(window.AudioContext || window.webkitAudioContext); ask();
       await (early || leafing());
-    } catch (e) { endLeaves(); if (view && !cave) view.stop(); c.remove(); cave = null; tell("none"); setPath(false); cue(); reveal(); console.info("3D cave not available; its photograph stays.", e && e.message); }
+    } catch (e) {
+      if (view && !cave) view.stop(); c.remove(); cave = null;
+      if (film && q === 2) { noFilm = true; loading = false; console.info("The film of the walk is not available; the lighter 3D walk instead.", e && e.message); return beginCave(q); } // keeps the palm leaves it has made
+      endLeaves(); tell("none"); setPath(false); cue(); reveal(); console.info("3D cave not available; its photograph stays.", e && e.message);
+    }
     loading = false;
   }
   if (document.readyState === "complete") beginCave(); else addEventListener("load", beginCave);

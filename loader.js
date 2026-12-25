@@ -30,7 +30,7 @@
   }, 250);
   // The photograph has drawn a little nearer: the 3D view starts at that same size, and settles to its own once the photograph has gone
   const match = () => {
-    const c = document.querySelector("canvas.deep-view"), b = getComputedStyle(stage, "::before");
+    const c = document.querySelector(".deep-view"), b = getComputedStyle(stage, "::before"); // the 3D canvas, or the film's box
     if (!c || !b.transform || b.transform === "none") return;
     const k = new DOMMatrixReadOnly(b.transform).a; if (!(k > 1.002)) return;
     const r = stage.getBoundingClientRect(), q = c.getBoundingClientRect(), o = b.transformOrigin.split(" ").map(parseFloat);
