@@ -13,7 +13,11 @@ window.makeCave = async (canvas, small, built = () => {}, { q: level = small ? 1
 #if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 1
 float lit0 = 1., lit1 = 1.; if ( receiveShadow ) { lit0 = getPointShadow( pointShadowMap[ 0 ], pointLightShadows[ 0 ].shadowMapSize, pointLightShadows[ 0 ].shadowBias, pointLightShadows[ 0 ].shadowRadius, vPointShadowCoord[ 0 ], pointLightShadows[ 0 ].shadowCameraNear, pointLightShadows[ 0 ].shadowCameraFar ); lit1 = getPointShadow( pointShadowMap[ 1 ], pointLightShadows[ 1 ].shadowMapSize, pointLightShadows[ 1 ].shadowBias, pointLightShadows[ 1 ].shadowRadius, vPointShadowCoord[ 1 ], pointLightShadows[ 1 ].shadowCameraNear, pointLightShadows[ 1 ].shadowCameraFar ); }
 #endif
-for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) { pointLight = pointLights[ i ]; vec3 gap = pointLight.position - geometryPosition; if ( dot( gap, gap ) > pointLight.distance * pointLight.distance ) continue; getPointLightInfo( pointLight, geometryPosition, directLight );
+for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) { pointLight = pointLights[ i ]; vec3 gap = pointLight.position - geometryPosition; if ( dot( gap, gap ) > pointLight.distance * pointLight.distance ) continue;
+// Round 37: the lamp before the Siddha is the one light that reaches far, and it throws no shadow, so it shone through two bends of rock onto the wet stones past the second inner fall:
+// a cold patch of light that came as the walker turned there and was gone a step later. Now it fades out 12 to 16 m before him, about where the seventh rishi sits
+float turns = pointLight.distance > 12. ? smoothstep( -16., -12., dot( viewMatrix[ 2 ].xyz, gap ) ) : 1.; if ( turns <= 0. ) continue;
+getPointLightInfo( pointLight, geometryPosition, directLight ); directLight.color *= turns;
 #if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 1
 if ( i < 2 ) directLight.color *= i == 0 ? lit0 : lit1;
 #endif
