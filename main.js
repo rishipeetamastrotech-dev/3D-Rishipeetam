@@ -88,12 +88,10 @@
     const rest = (cave.phone || cave.q > 0) && p === 1 && t - moved > 500; // a phone (or a lighter device) being read, not scrolled, draws the cave half as often and stays cool
     if (rest && (skip = !skip)) return;
     cave.render(p, t, c * c * (3 - 2 * c), rooms(), rest, intro);
-    if (cave.film && cave.drive != null && !paused) follow(cave.drive); // while the film walks or stands at a stop, the page is where the film is
     if (told < 2) { if (!told) { told = 1; tell("first"); } if (intro > 0) { told = 2; tell("ready"); } } // the first picture is drawn (behind the photograph); then the walk sets out, and the photograph gives way to it
     if (soundOn && sound) sound.update(cave.now);
   };
   function ask() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
-  const follow = (d) => { const y = walk.offsetTop + d * (walk.offsetHeight - innerHeight); if (Math.abs(scrollY - y) > .5) scrollTo({ top: y, behavior: "instant" }); };
   const resize = () => {
     if (cave) cave.resize(cave.canvas.clientWidth, cave.canvas.clientHeight, stacked.matches);
     if (leaves) leaves.resize();
@@ -124,25 +122,7 @@
   addEventListener("scroll", () => { if (gated() && scrollY > end() + 1 && performance.now() - input < 1800) { scrollTo({ top: end(), behavior: "instant" }); held = performance.now(); } }, { passive: true }); // a fling or a key that went on past it
   still.addEventListener("change", () => { if (still.matches) { endCave(); setPath(false); } else beginCave(); });
 
-  // ---- Round 34: while the film leads (it walks, or stands at a stop), the visitor's own scrolling does not move the page: a turn of the wheel, a swipe or a key
-  // says "on" or "back", and the film walks on to the next stop or goes back to the one before. A long fling says it twice. After the bundle has opened the page is free again ----
-  const driving = () => !!cave && cave.film && cave.drive != null && !paused && intro >= 1;
-  let wAcc = 0, wLast = 0, wSent = 0, tY = null, tSent = 0;
-  addEventListener("wheel", (e) => {
-    if (!driving()) return; if (e.cancelable) e.preventDefault();
-    const now = performance.now(), dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
-    if (now - wLast > 320 || Math.sign(dy) !== Math.sign(wAcc)) { wAcc = 0; wSent = 0; } wLast = now; wAcc += dy; // one gesture: the turns of the wheel that follow each other closely
-    const n = Math.abs(wAcc) < 24 ? 0 : 1 + Math.floor(Math.abs(wAcc) / 900); while (wSent < n) { wSent++; cave.intent(Math.sign(wAcc)); }
-  }, { passive: false });
-  addEventListener("touchstart", (e) => { tY = e.touches[0] ? e.touches[0].clientY : null; tSent = 0; }, { passive: true });
-  addEventListener("touchmove", (e) => {
-    if (!driving() || tY === null || !e.touches[0]) return; if (e.cancelable) e.preventDefault();
-    const dy = tY - e.touches[0].clientY, n = Math.abs(dy) < 28 ? 0 : 1 + Math.floor(Math.abs(dy) / 320); while (tSent < n) { tSent++; cave.intent(Math.sign(dy)); } // the finger going up: on
-  }, { passive: false });
-  addEventListener("keydown", (e) => {
-    if (!driving() || e.key === " " && e.target.closest && e.target.closest("a,button,input,textarea,select")) return;
-    const d = { ArrowDown: 1, PageDown: 1, End: 1, " ": e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1, Home: -1 }[e.key]; if (d) { e.preventDefault(); cave.intent(d); }
-  });
+  // Round 36: over the film the page scrolls as it does over the 3D (round 34 turned each scroll into a step to the next stop). The film moves its walker exactly as the 3D does
   if (matchMedia("(hover:hover) and (pointer:fine)").matches) addEventListener("pointermove", (e) => { if (cave) cave.point(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
 
   // ---- The button at the falls: it walks the visitor in, through the water and up to the first rishi. Any scroll, key or touch of his own takes over ----
@@ -153,7 +133,6 @@
   for (const e of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(e, () => { stroll = 0; }, { passive: true });
   down.addEventListener("click", () => {
     if (!cave) return parts[0].scrollIntoView({ behavior: still.matches ? "instant" : "smooth" });
-    if (cave.film) return cave.intent(1); // the film walks on to the first rishi by itself
     const [p, seconds] = cave.firstStop(), from = scrollY, way = walk.offsetTop + p * (walk.offsetHeight - innerHeight) - from, T = Math.max(1.5, seconds * 1.15) * 1000, mine = stroll = performance.now();
     const step = (t) => {
       if (stroll !== mine) return; const k = Math.min(1, Math.max(0, t - mine) / T), a = .14, e = k < a ? k * k / (2 * a) : k > 1 - a ? 1 - a - (1 - k) * (1 - k) / (2 * a) : k - a / 2; // sets out and comes to rest gently, and keeps an even pace between

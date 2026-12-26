@@ -1,29 +1,38 @@
 // Rishipeetam: the walk as a film (round 34), for the devices that should not draw the cave themselves. The walk was filmed in advance at full quality
 // (tools/film.py makes the clips, film/manifest.json lists them), so every visitor sees the same walk and no device has to work for it: it only plays a video.
-// window.makeFilm(el, { base, manifest, built }) gives a view with the names main.js uses for the 3D view (ready, render, resize, now, firstStop, stop ...), and two more:
-//   drive: null, or the page position (0..1 through the walk) the page must show right now. main.js scrolls the page there, and while it is not null holds the visitor's
-//   own wheel, touch and keys and passes them on as intent(+1) (on) or intent(-1) (back). The film then walks to the next stop, or goes back to the last.
+// window.makeFilm(el, { base, manifest, built }) gives a view with the names main.js uses for the 3D view (ready, render, resize, now, firstStop, stop ...).
+// Round 36 (the owner: "I want the exact experience I get on a powerful pc 3d ... exact time & exact experience"): the page scrolls as it does over the 3D, and the film
+// moves its own walker exactly as cave3d.js moves the 3D's (the same effort table, from the take, and the same stride), so the same scrolling brings the visitor to the
+// same place at the same moment. It shows the frame that was filmed at that place: every walk says, frame by frame, where its walker stood ("at", in seconds of easy
+// walking, and "mv", how far the eye had gone along its path). The video plays faster or slower so that its frame keeps up with the walker, waits when he stands
+// still, and jumps ahead when he hurries further than the device can play. Going back plays the walks that were filmed going back (walk0b ... walk7b), so time goes
+// on as in the 3D. Where the eye stands at a stop (closer than a centimetre), the stop's loop plays, so the torches and the water live while the visitor looks.
 // The clips: intro (through the forest to the falls); stop0..stop9, a loop at each stop (the falls, the seven rishis, the Siddha, the open bundle); walk0..walk7, from stop k
-// to stop k+1; change (the Siddha turns to light, the bundle lands and opens); round (the eye goes round the bundle, moved by the page below the walk, never played).
-// Each clip is fetched whole and played from memory; only the clips near the visitor are kept. A walk ends exactly where its stop's loop begins, so that join is cut
-// without a crossfade; leaving a stop, going back, and a jump of the page are crossfades, in which only the light of the fires changes.
+// to stop k+1, and walk0b..walk7b back from stop k+1 to stop k; change (the Siddha turns to light, the bundle lands and opens); round (the eye goes round the bundle,
+// moved by the page below the walk, never played). Each clip is fetched whole and played from memory; only the clips near the visitor are kept.
 // Round 35: the film comes in two sharpnesses from the same recording (manifest v2: "hd" and "sd", frame for frame alike, so a clip of one may follow a clip of the other).
 // Each clip is fetched in the tier chosen when it is asked for: the sharper one, unless the visitor saves data, the line is too slow for it, the device would not play it
 // smoothly, or the screen is too small to show the difference. And the lens grain of the 3D view, which the film is recorded without, is laid back over the pictures.
 window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built = () => {} } = {}) => {
   const TALL = "(max-width:760px),(max-aspect-ratio:1/1)"; // phones and upright tablets get the tall film; keep in step with main.js's stacked
-  const LEAVE = .35, BACK = .5, ON = .25, SWAP = .25; // crossfades, in seconds: out of a stop's loop; back, or after a jump; from a walk into the next one asked for; between the wide and the tall film
-  const NEAR = .002; // how far the page may be from where the film put it before that counts as a move of the visitor's own (the scrollbar, a link)
-  const AHEAD = 2; // seconds before the end of a walk that the loop it leads into is made ready
-  const FAST = 3, FILMED = 1.15; // a walk catches up as the 3D does (cave3d.js, stride): the further ahead the visitor has asked, the faster it plays, up to three times its pace, and it slows to its own pace before a stop. FILMED: the walks were filmed 15% slower than the 3D's easy pace (tools/film.py)
-  const SEQ = ["intro", "stop0"]; for (let k = 0; k < 8; k++) SEQ.push(`walk${k}`, `stop${k + 1}`); SEQ.push("change", "stop9", "round"); // the clips in the order of the walk
+  const LEAVE = .35, BACK = .5, TURN = .2, JUMP = .1, ARRIVE = .4, SWAP = .25; // crossfades, in seconds: out of a stop's loop into a walk; back to a stop after a jump of the page; turning round in a walk; a jump ahead in the same walk; the end of a walk back into its stop's loop; between the wide and the tall film
+  const NEAR = .002; // how close to the end of the page counts as there
+  const AHEAD = 2; // seconds before the end of a clip that the loop it leads into is made ready
+  const EPS = .01; // closer than this (metres along the eye's path, a radian of turn counting as a metre) the eye stands at the stop: its loop shows
+  const TAU = .25; // the video aims at where the walker will be this many seconds on: it keeps pace with him, and makes up a lag within about this time
+  const MINR = .0625, CAP0 = 4, CAPMAX = 8; // the slowest a video may play (the browser's own limit); how much faster than filmed it may play at first, and at most once the device has shown it keeps every frame
+  const SEQ = ["intro", "stop0"]; for (let k = 0; k < 8; k++) SEQ.push(`walk${k}`, `stop${k + 1}`); SEQ.push("change", "stop9", "round"); for (let k = 0; k < 8; k++) SEQ.push(`walk${k}b`); // every clip
   const RVFC = "requestVideoFrameCallback" in HTMLVideoElement.prototype; // tells when each frame reaches the screen, so a clip is followed exactly at its last frame
   const UNLOCK = ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown", "wheel"]; // where playing was refused, the visitor's first touch of any kind starts it
   const GRAIN = 512; // the grain's tile, in device pixels
   const SLOW = /^(slow-2g|2g|3g)$/; // lines too slow for the sharper tier, as the browser names them
   const smooth = (v) => (v = Math.min(1, Math.max(0, v)), v * v * (3 - 2 * v));
-  const kindOf = (id) => id === "intro" ? "intro" : id === "change" ? "change" : id === "round" ? "scrub" : id[0] === "s" ? "loop" : "walk";
-  const stopOf = (id) => id === "intro" ? 0 : id === "change" ? 8 : id === "round" ? 9 : +id.slice(4); // the stop a clip stands at, or sets out from
+  const numOf = (id) => parseInt(id.replace(/\D/g, ""), 10);
+  const baseOf = (id) => id.endsWith("~") ? id.slice(0, -1) : id; // "walk0~": walk0 filmed dry (the lens without its drops), the same frames
+  const kindOf = (id) => (id = baseOf(id)) === "intro" ? "intro" : id === "change" ? "change" : id === "round" ? "scrub" : id[0] === "s" ? "loop" : id.endsWith("b") ? "back" : "walk";
+  const stopOf = (id) => id === "intro" ? 0 : id === "change" ? 8 : id === "round" ? 9 : numOf(id); // a stop's number; a walk's (or a walk back's) own number k: it goes between stop k and stop k+1
+  const arrivesAt = (c) => c.kind === "intro" ? 0 : c.kind === "walk" ? c.k + 1 : c.kind === "back" ? c.k : c.kind === "change" ? 9 : -1; // the stop a clip comes to
+  const steered = (kind) => kind === "walk" || kind === "back" || kind === "change";
   if (base && !base.endsWith("/")) base += "/";
   const addr = (p) => /^(\/|[a-z][a-z0-9+.-]*:)/i.test(p) ? p : base + p; // a file's address: in the film's folder, unless the manifest gives it one of its own (the preview keeps some clips in the link's file store)
 
@@ -31,10 +40,9 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   let ok, no; const ready = new Promise((a, b) => { ok = a; no = b; }); ready.catch(() => {}); // main.js awaits it a little later; meanwhile a failure is not reported as unhandled
   const view = { film: true, forest: true, lost: false, ready, now, introAt: 0, drive: null, canvas: el, stats: { dpr: 1, triangles: 0, calls: 0 }, clip: "", frame: 0 };
   let man = null, F = null, fps = 30, fmt = matchMedia(TALL).matches ? "tall" : "wide", wantFmt = "";
-  let stopped = false, hidden = document.hidden, idle = false, blocked = false, armed = false, started = false, isReady = false, lastRender = 0, pace = 1, paceT = 0; const fastCap = { wide: FAST, tall: FAST }; // pace: how fast the walk on top plays; fastCap: the most this device keeps up with
-  let top = null, under = [], cur = null, pend = null, queue = 0, wantOn = 0, jumpTo, opened = false, atEnd = false, sent = null, sent2 = null, Z = 1, busy = 0;
-  let lastIn = 0, tookIn = 0, inDir = 0;
-  let save = false, guess = false, slow = false, px = { w: 0, h: 0 }, rate = 0, rates = [], need = 0, chosen = { tier: "", why: [] }, walkDrops = null; const weak = { wide: false, tall: false }; // why the lower tier: the visitor saves data; the browser's guess of the line, until it is measured; the line, measured too slow for what was asked; the device (per film); the screen's size in device pixels
+  let stopped = false, hidden = document.hidden, idle = false, blocked = false, armed = false, started = false, isReady = false, lastRender = 0, lastT = 0, lastStand = 0, cap = CAP0, plan = null, seekT = .1, dry = { id: "", on: false, still: 0, fade: 1, done: false }, dryL = null; // seekT: how long this device takes, in seconds, to show a clip from a new frame (measured as it goes), so that a jump lands where the walker is by then
+  let top = null, under = [], cur = null, pend = null, opened = false, atEnd = false, Z = 1, busy = 0;
+  let save = false, guess = false, slow = false, px = { w: 0, h: 0 }, rate = 0, rates = [], need = 0, chosen = { tier: "", why: [] }, keptUp = null; const weak = { wide: false, tall: false }; // why the lower tier: the visitor saves data; the browser's guess of the line, until it is measured; the line, measured too slow for what was asked; the device (per film); the screen's size in device pixels
   const store = new Map(), layers = [], seen = { dropped: 0, total: 0 }; // store: the clips fetched ("wide/walk3" → its object URL and frame data); layers: the video elements
   const fail = (e) => { // a clip that cannot be fetched or played even the second time: main.js then shows the photograph
     if (view.lost || stopped) return;
@@ -43,8 +51,28 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     if (!isReady) no(e || new Error("film"));
   };
 
+  // ---- The walker: the 3D's own (cave3d.js, stride). The page says where he should be; he goes there at a walker's pace, faster the further behind he is. His place is
+  // "at", seconds of easy walking from the start, read from the 3D's own table (the effort it takes to come to each point of the scrolling, filmed with the walk) ----
+  let A = null, V = 0, dir = 1, changeState = 0, rearm = true, goalA = 0; // A: where he is (seconds of easy walking); V: how fast he goes; dir: the way he last went; changeState: 0 the Siddha sits, 1 he turns to light and the visitor is held, 2 the visitor goes on to the bundle, 3 it is open; rearm: after coming back from the open bundle, the change waits until he is back before the Siddha
+  const W = () => F.walk;
+  // dry: the walk whose lens is drying (id), whether its dry film is wanted (on), how long the walker has stood (still), and how long its drying takes (fade, seconds)
+  const share = (p) => { const C = W().CAVE; return p < C ? p * .82 / C : .82 + (p - C) * .18 / (1 - C); }; // the first part of the scrolling leads through the cave, the rest belongs to the Siddha and the book
+  const spent = (x, w = W()) => { const E = w.effort, n = w.PACES, e = Math.min(1, Math.max(0, x)) * n, i = Math.min(n - 1, Math.floor(e)); return E[i] + (E[i + 1] - E[i]) * (e - i); };
+  const effortAt = (p) => spent(share(p));
+  const shareOf = (a, w = W()) => { const E = w.effort, n = w.PACES; let lo = 0, hi = n; while (hi - lo > 1) { const m = lo + hi >> 1; if (E[m] <= a) lo = m; else hi = m; } return (lo + Math.min(1, Math.max(0, (a - E[lo]) / ((E[lo + 1] - E[lo]) || 1)))) / n; };
+  const holdP = () => { const w = W(); return w.CAVE + (w.HOLDS - .82) * (1 - w.CAVE) / .18; }; // while the Siddha turns to light the visitor goes no further than this
+  let AK = [], Atrig = 0, Aback = 0, Ahold = 0; // where each stop is, where the change begins, where going back undoes it, where the visitor is held
+  const marks = () => { AK = F.stops.map((s) => effortAt(s.p)); const w = W(); Atrig = spent(w.CHANGE); Aback = spent(w.CHANGE - .006); Ahold = effortAt(holdP()); };
+  const reach = (t) => { const x = A + V * t; return V >= 0 ? Math.min(x, Math.max(A, goalA)) : Math.max(x, Math.min(A, goalA)); }; // where the walker will be in t seconds at his present speed, but never past where he is going: braking, he is slower than his speed says
+  const stride = (p, dt) => {
+    const goal = goalA = effortAt(p); if (A === null) { A = goal; V = 0; return; }
+    for (let left = dt; left > 1e-4; left -= .02) { const h = Math.min(left, .02), gap = goal - A, want = Math.sign(gap) * Math.min(Math.abs(gap) * 3.2, 1 + .6 * Math.max(0, Math.abs(gap) - .8) + .7 * Math.max(0, Math.abs(gap) - 5)); V += (want - V) * (1 - Math.exp(-h * 13)); A += V * h; if ((goal - A) * gap < 0) { A = goal; V = 0; } }
+    if (V > .03) dir = 1; else if (V < -.03) dir = -1;
+  };
+
   // ---- Fetching: each clip whole (its video and its frame data), kept as an object URL while it is near the visitor ----
   const has = (id) => { const s = store.get(fmt + "/" + id); return !!(s && s.ok); };
+  const dataOf = (id) => { const s = store.get(fmt + "/" + id); return s && s.ok ? s.d : null; };
   const entry = (k) => Math.round((F.clips[`stop${k}`].entry || 0) * fps) / fps; // where a stop's loop starts: just after the frames that the walk into it ends with
   const tierList = (f) => { const T = man.formats[f].tiers; return T ? Object.keys(T) : [""]; }; // in the order of preference; a v1 manifest has one tier, ""
   const tierInfo = (f, t) => (man.formats[f].tiers || {})[t] || {};
@@ -53,7 +81,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   const fileOf = (c, t) => c.files && c.files[t] ? c.files[t] : { file: c.file, bytes: c.bytes };
   const codecOf = (t, i) => i.codec || (t === "hd" ? "avc1.64002A" : "avc1.640028"); // H.264 High: level 4.2 for 1080p at 60 frames a second, 4.0 for the smaller tier
   const small = (f) => { const L = tierList(f), lo = tierInfo(f, lowOf(f)); return L.length > 1 && px.w > 0 && px.w <= (lo.w || 0) * 1.1 && px.h <= (lo.h || 0) * 1.1; }; // the screen shows no more than the lower tier holds
-  const needOf = (f, id, t) => { const c = man.formats[f].clips[id], b = fileOf(c, t).bytes || 0; return (c.frames > 0 && b > 0 ? b * 8 * fps / c.frames / 1000 : kbpsOf(f, t)) * (kindOf(id) === "walk" ? 2 : 1); }; // the kbit/s a clip takes to come as fast as it plays (the forest's clips take far more than the cave's; a walk mostly plays faster than its own pace)
+  const needOf = (f, id, t) => { const c = man.formats[f].clips[id], b = fileOf(c, t).bytes || 0; return (c.frames > 0 && b > 0 ? b * 8 * fps / c.frames / 1000 : kbpsOf(f, t)) * (steered(kindOf(id)) ? 2 : 1); }; // the kbit/s a clip takes to come as fast as it plays (the forest's clips take far more than the cave's; a walk is often walked faster than it was filmed)
   const pick = (f, id) => { // the tier for this clip, and why not the sharper: [tier, why]
     const L = tierList(f), hi = L[0], lo = L[L.length - 1]; if (L.length < 2) return [hi, []];
     const why = [save && "save-data", guess && "guess", weak[f] && "device", small(f) && "screen"].filter(Boolean); if (why.length) return [lo, why];
@@ -64,7 +92,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   };
   const sizeUp = (w, h) => { const d = devicePixelRatio || 1; if (w > 0 && h > 0) px = { w: Math.round(w * d), h: Math.round(h * d) }; };
   const usable = (f) => {
-    const M = man && man.formats && man.formats[f]; if (!M || !M.clips || !M.stops || M.stops.length < 10) return false;
+    const M = man && man.formats && man.formats[f]; if (!M || !M.clips || !M.stops || M.stops.length < 10 || !M.walk || !M.walk.effort) return false;
     const L = M.tiers ? Object.keys(M.tiers) : [""]; return SEQ.every((id) => { const c = M.clips[id]; return !!(c && c.data && L.every((t) => fileOf(c, t).file)); });
   };
   // ---- How fast the clips come: all the fetches together (two run at once), leaving out what the browser already had in its cache. Each clip asked for comes in the sharper tier
@@ -101,7 +129,18 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     if (!meter.n) measure(true);
     return new Blob(parts, { type: "video/mp4" });
   };
-  const rowsOf = (d, c) => { const fields = d.fields || [], rows = d.rows || []; return { fields, rows, n: Math.max(1, Math.min(rows.length, c.frames || rows.length)), U: fields.indexOf("u"), IN: d.IN || 0, fires: d.fires || [], fired: fields.includes("fires") }; };
+  const rowsOf = (d, c) => { // the clip's frame data; for a walk, a walk back and the change, where its walker stands in each frame
+    const fields = d.fields || [], rows = d.rows || [], n = Math.max(1, Math.min(rows.length, c.frames || rows.length));
+    const SK = fields.indexOf("soaked"), wet = (r) => SK >= 0 && r[SK] > .01;
+    const o = { ws: rows.findIndex(wet), we: rows.length - 1 - [...rows].reverse().findIndex(wet), fields, rows, n, U: fields.indexOf("u"), IN: d.IN || 0, fires: d.fires || [], fired: fields.includes("fires"), AT: fields.indexOf("at"), MV: fields.indexOf("mv") };
+    if (o.AT >= 0 && o.MV >= 0) {
+      const R = rows, M = o.MV, T = o.AT; o.mv0 = R[0][M]; o.mvE = R[n - 1][M];
+      let i = 0; while (i < n - 1 && R[i + 1][M] - o.mv0 < EPS) i++; o.lead = i; // the first frames, in which the eye has not yet left the stop
+      let j = n - 1; while (j > 0 && Math.abs(R[j - 1][T] - R[n - 1][T]) < 1e-4) j--; o.settle = j; // from here the walker stands where the clip ends: the rest is time (the lens dries, the eye comes still)
+      const C = fields.indexOf("change"); if (C >= 0 && kindOf(c.id || "") === "change") { o.trig = Math.max(0, R.findIndex((r) => r[C] > 0)); const land = (W().land || 5.95) + .35; o.free = R.findIndex((r) => r[C] >= land); if (o.free < 0) o.free = o.trig; } // the change: where he begins to turn to light, and where the visitor may go on
+    }
+    return o;
+  };
   const load = (f, id, want) => { // want: the tier, if it is not to be chosen
     const key = f + "/" + id; let s = store.get(key); if (s) return s;
     const c = man.formats[f].clips[id], [tier, why] = want ? [want, ["line"]] : pick(f, id), file = fileOf(c, tier); // the tier is chosen now, for this clip; clips fetched before keep theirs
@@ -115,7 +154,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
           const json = fetch(addr(c.data), { signal: s.ctl.signal }).then((r) => { if (!r.ok) throw new Error(`${c.data}: ${r.status}`); return r.json(); });
           const [blob, d] = await Promise.all([whole(addr(s.file), s), json]);
           if (s.gone) return;
-          s.url = URL.createObjectURL(blob); s.d = rowsOf(d, c); s.ok = true; return;
+          s.url = URL.createObjectURL(blob); s.d = rowsOf(d, { ...c, id }); s.ok = true; return;
         } catch (e) {
           if (s.gone || stopped) return;
           if (tries) { const lo = lowOf(f), g = fileOf(c, lo); if (s.tier === lo || !g.file) throw e; s.tier = lo; s.file = g.file; s.size = g.bytes || 0; weak[f] = true; tries = -1; } // once more after a moment; then the lighter tier (and for the clips after it too), if this was the sharper; then the film is lost
@@ -127,18 +166,25 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     return s;
   };
   const drop = (s) => { s.gone = true; s.ctl.abort(); if (s.url) URL.revokeObjectURL(s.url); s.url = ""; store.delete(s.key); };
-  // Kept near: the clip shown (and the one asked for), the next three in the walk's order, back to the stop before, and the round once past the Siddha. The rest is let go
+  // Kept near: what shows and what is asked for; in the walk, the stretch the walker is on (both ways, and its two stops), then the next stretch the way he goes; past the
+  // Siddha, the change, the open bundle and the round. Two are fetched at a time, the nearest first. The rest is let go
   const tend = () => {
     if (!man || stopped || view.lost) return;
-    const a = aimId() || "intro", i = SEQ.indexOf(a), k = stopOf(a), kind = kindOf(a), need = [a];
-    for (let j = i + 1; j <= i + 3 && j < SEQ.length; j++) need.push(SEQ[j]);
-    if (kind === "loop" && k > 0 && k < 9) need.push(`walk${k - 1}`, `stop${k - 1}`);
-    if (kind === "walk" || kind === "change") need.push(`stop${k}`);
-    if (k === 9) need.push("stop8");
-    for (const L of layers) if (L.s && L.s.f === fmt) need.push(L.s.id);
+    const need = [], add = (id) => { if (F.clips[id] && !need.includes(id)) need.push(id); };
+    if (pend) add(pend.id); if (cur) add(cur.id);
+    if (!cur || cur.kind === "intro" || A === null) ["intro", "stop0", "walk0", "stop1", "walk0b"].forEach(add);
+    else if (opened || cur.k === 9 && cur.kind !== "walk" && cur.kind !== "back") ["stop9", "round", "stop8", "change", "walk7b"].forEach(add);
+    else if (A >= AK[8] || changeState > 0) ["stop8", "change", "stop9", "walk7b", "stop7", "round"].forEach(add);
+    else {
+      let k = 0; while (k < 7 && A >= AK[k + 1]) k++;
+      if (dir >= 0) { add(`walk${k}`); add(`stop${k + 1}`); add(`stop${k}`); add(`walk${k}b`); add(k < 7 ? `walk${k + 1}` : "change"); add(k < 7 ? `stop${k + 2}` : "stop9"); }
+      else { add(`walk${k}b`); add(`stop${k}`); add(`stop${k + 1}`); add(`walk${k}`); if (k > 0) { add(`walk${k - 1}b`); add(`stop${k - 1}`); } }
+    }
+    if (cur && steered(cur.kind)) add(baseOf(cur.id) + "~"); // the walk he is on, filmed dry: last, once the rest is here
+    for (const L of layers) if (L.s && L.s.f === fmt) add(L.s.id);
     const keep = new Set(need.map((id) => fmt + "/" + id));
     for (const s of [...store.values()]) if (!keep.has(s.key) && !layers.some((L) => L.s === s)) drop(s);
-    for (const id of need) { if (busy >= 2) break; if (!store.has(fmt + "/" + id)) load(fmt, id); } // two at a time, the nearest first
+    for (const id of need) { if (busy >= 2) break; if (!store.has(fmt + "/" + id)) { const w = id.endsWith("~") && store.get(fmt + "/" + baseOf(id)); load(fmt, id, w ? w.tier : undefined); } } // the dry film in the tier of the wet, so that one fades into the other unseen
   };
 
   // ---- The lens grain. The 3D view lays a fine grain over its picture, a new one every frame; the film is recorded without it (grain costs a film its sharpness), so it is laid back
@@ -169,9 +215,9 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
   const grainOn = () => { const on = started && !stopped && !view.lost; el.classList.toggle("grainy", on); if (shake) { if (on && !idle && !hidden) shake.play(); else shake.pause(); } }; // shown with the film; still while the film rests
   if (calm.addEventListener) calm.addEventListener("change", lay);
 
-  // ---- The pictures: a few video elements, stacked. On top the clip shown; under it, while a crossfade lasts, the one it leaves; unseen, the next one made ready ----
+  // ---- The pictures: a few video elements, stacked. On top the clip shown; under it, while a crossfade lasts, the one it leaves; unseen, the next ones made ready ----
   const make = () => {
-    const v = document.createElement("video"), L = { v, s: null, at: 0, to: 0, ok: false, go: false, loop: false, scrub: false, alpha: 0, f0: 0, fl: 0, mt: 0, want: -1, shown: 0, done: false, ending: false, near: false };
+    const v = document.createElement("video"), L = { v, s: null, at: 0, to: 0, ok: false, go: false, loop: false, scrub: false, alpha: 0, f0: 0, fl: 0, mt: 0, want: -1, shown: 0, done: false, ending: false, near: false, pf: 0, pt: 0, pl: null, tl: 0 };
     v.muted = v.defaultMuted = true; v.playsInline = true; v.preload = "auto"; v.disablePictureInPicture = true; v.disableRemotePlayback = true;
     for (const a of ["muted", "playsinline", "webkit-playsinline", "disablepictureinpicture", "disableremoteplayback"]) v.setAttribute(a, "");
     v.setAttribute("aria-hidden", "true"); v.tabIndex = -1;
@@ -193,7 +239,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     L = layers.find((l) => l !== top && !under.includes(l) && !(pend && pend.L === l)); if (L) free(L); return L || null;
   };
   const prep = (L, s, at) => { // made ready unseen: the clip, paused at the frame it will start from (just inside that frame, so that once it plays the next frame is a whole frame away)
-    const v = L.v; L.s = s; L.at = at; L.to = at > 0 ? at + .02 / fps : 0; L.ok = L.go = L.scrub = L.done = L.ending = L.near = L.fast = false; L.pf = L.pt = 0; L.pl = null; v.playbackRate = 1; L.mt = at; L.shown = Math.round(at * fps); L.want = -1;
+    const v = L.v; L.s = s; L.at = at; L.to = at > 0 ? at + .02 / fps : 0; L.ok = L.go = L.scrub = L.done = L.ending = L.near = false; L.pf = L.pt = 0; L.pl = null; v.playbackRate = 1; L.mt = at; L.shown = Math.round(at * fps); L.want = -1;
     L.loop = s.c.kind === "loop"; v.loop = false; v.dataset.clip = s.id; v.style.zIndex = 0; v.style.opacity = 0; L.alpha = 0; // a loop goes round by its twin (wrap), never by itself
     if (v.getAttribute("src") !== s.url) v.src = s.url; else check(L);
   };
@@ -203,18 +249,15 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     if (Math.abs(v.currentTime - L.to) > .001) { v.currentTime = L.to; return; }
     if (v.readyState >= 2) { L.ok = true; kick(); syncPlay(); }
   };
-  const layerFor = (s, at) => { let L = layers.find((l) => l.s === s && l.at === at && l !== top && !under.includes(l)); if (!L && (L = spare())) prep(L, s, at); return L; };
-  const frameOf = (L) => L.scrub ? L.shown : RVFC ? Math.round(L.mt * fps) : Math.floor(L.v.currentTime * fps + .001);
-  const catchUp = (g) => Math.max(1, 1 + .6 * Math.max(0, g - .8) + .7 * Math.max(0, g - 5)); // the 3D's pace with g seconds of easy walking still to go (cave3d.js, stride)
-  const ahead = (i) => { // seconds of film still to walk: the rest of this walk, and the walks asked for after it (not the change: that keeps its own time)
-    let sec = Math.max(0, top.s.d.n - 1 - i) / fps; const k = cur.k, q = pend ? 0 : queue;
-    for (let j = 1; j <= q && k + j < 8; j++) { const c = F.clips[`walk${k + j}`]; if (c) sec += c.frames / fps; }
-    return sec;
+  const layerFor = (s, at, tol = 0) => { // a layer of this clip made ready at this second, or a little before it (tol): the walker's frame is soon reached from there
+    let L = layers.find((l) => l.s === s && l !== top && !under.includes(l) && l.at <= at + 1e-6 && at - l.at <= tol + 1e-6);
+    if (!L && (L = spare())) prep(L, s, at); return L;
   };
+  const frameOf = (L) => L.scrub ? L.shown : RVFC ? Math.round(L.mt * fps) : Math.floor(L.v.currentTime * fps + .001);
   const shownAt = (L, m) => { // a frame of this element has reached the screen
     if (!L.s) return;
     L.mt = m.mediaTime;
-    if (L === top && L.go && !L.v.paused && !hidden && !idle && cur && cur.kind === "walk") { const n = m.presentedFrames, at = m.presentationTime; if (L.pl != null && at - L.tl < 250) { L.pf += n - L.pl; L.pt += (at - L.tl) / 1000; } L.pl = n; L.tl = at; } // the frames that reached the screen while a walk played (by the count the browser keeps: on a phone, at speed, it calls back for only every other frame), and over how long, leaving out pauses
+    if (L === top && L.go && !L.v.paused && !hidden && !idle && cur && steered(cur.kind) && L.v.playbackRate > 1.05) { const n = m.presentedFrames, at = m.presentationTime; if (L.pl != null && at - L.tl < 250) { L.pf += n - L.pl; L.pt += (at - L.tl) / 1000; } L.pl = n; L.tl = at; } else L.pl = null; // the frames that reached the screen while a walk played faster than filmed (by the count the browser keeps: on a phone, at speed, it calls back for only every other frame), and over how long
     if (L === top && !L.scrub && !L.ending && Math.round(m.mediaTime * fps) >= L.s.d.n - 1) { // its last frame: the next clip (or the loop's twin) follows when that frame's time is over
       L.ending = true; const at = m.expectedDisplayTime + 1000 / fps / Math.max(.25, L.v.playbackRate || 1) - 12;
       const tick = (t) => { if (!L.ending || L !== top || stopped) return; if (t < at) requestAnimationFrame(tick); else if (L.loop) wrap(L); else end(L); };
@@ -239,72 +282,63 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
 
   // ---- What plays: the clip shown (cur), and the one asked for (pend), which shows once it is fetched and its first frame is ready ----
   const aimId = () => pend ? pend.id : cur ? cur.id : "";
-  const go = (id, at, fade, q = 0) => { pend = { id, at, fade, q, L: null }; tend(); kick(); }; // at: the second it starts from (or a function that gives it once the clip is here)
-  const toward = (id, at, fade) => { if (cur && cur.id === id && top) { pend = null; jumpTo = undefined; standbys(); } else go(id, at, fade); }; // already there: nothing is asked
+  const go = (id, at, fade, tol = 0, timed = false) => { pend = { id, at, fade, tol, L: null, t0: performance.now(), timed }; tend(); kick(); }; // at: the second it starts from (or a function that gives it once the clip is here); tol: a layer made ready up to this much earlier will do
   const kick = () => {
     if (stopped || view.lost || !man) return;
     if (pend) {
       const s = store.get(fmt + "/" + pend.id);
       if (s && s.ok) {
-        if (!pend.L) { if (typeof pend.at === "function") pend.at = pend.at(); pend.L = layerFor(s, pend.at); }
+        if (!pend.L) { if (typeof pend.at === "function") pend.at = pend.at(); pend.L = layerFor(s, pend.at, pend.tol); if (pend.L && pend.L.ok) pend.timed = false; } // one made ready before tells nothing of how long a seek takes
         if (pend.L && pend.L.ok) commit();
       }
     }
-    if (!pend && cur && cur.kind === "loop" && wantOn > 0) forward();
     standbys();
   };
   const commit = () => {
-    const P = pend, L = P.L; pend = null; jumpTo = undefined;
+    const P = pend, L = P.L; pend = null;
+    if (P.timed) seekT += (Math.min(.4, (performance.now() - P.t0) / 1000) - seekT) * .35;
     if (top) under.push(top);
     if (under.length > 2) { for (const l of under.splice(0, under.length - 2)) free(l); } // many changes at once: only the last two stay under it
     top = L; L.v.style.zIndex = ++Z; L.f0 = performance.now(); L.fl = P.fade * 1000; L.alpha = P.fade > 0 ? 0 : 1; L.v.style.opacity = L.alpha;
     cur = { id: L.s.id, kind: kindOf(L.s.id), k: stopOf(L.s.id) };
-    L.q0 = null; if (cur.kind === "walk" && tierList(fmt).length > 1 && L.s.tier === tierList(fmt)[0] && L.v.getVideoPlaybackQuality) { const q = L.v.getVideoPlaybackQuality(); L.q0 = [q.droppedVideoFrames, q.totalVideoFrames]; } // a walk in the sharper tier: are its frames kept up with?
-    L.scrub = cur.kind === "scrub"; L.go = !L.scrub; queue = P.q || 0;
-    if (cur.kind !== "change") opened = cur.k === 9; // the open bundle is open; elsewhere the frames say
-    if (cur.k !== 9) atEnd = false;
+    L.scrub = cur.kind === "scrub"; L.go = !L.scrub && !steered(cur.kind); // a walk is set going by the walker (drive), so that it never runs a frame past where he stands
+    if (cur.kind === "loop") opened = cur.k === 9; else if (cur.kind !== "scrub") opened = false; // the open bundle is open; elsewhere the frames say
+    if (cur.k !== 9 || cur.kind === "walk" || cur.kind === "back") atEnd = false;
+    if (cur.kind === "loop" && cur.k === 9) changeState = 3;
     if (cur.kind !== "intro") view.introAt = 1;
     if (!isReady && cur.kind === "intro") { isReady = true; ok(view); } // the intro's first frame is showing
     syncPlay();
     if (P.fade > 0 || !started) { tend(); kick(); }
     else setTimeout(() => { if (!stopped) { tend(); kick(); } }, 300); // a seamless join: the clip starts playing on its own before the next one is made ready beside it
   };
-  // The clip likely to come next is made ready unseen, paused at its first frame: the walk, at a stop; near the end of a walk, the loop it leads into
+  // Made ready unseen, paused where they would start: at a stop, the walk on and the walk back, each where the eye leaves the stop; in a walk, the stop it comes to, near its end,
+  // and while the walker stands or goes slowly, the same stretch the other way, at his place
   const standbys = () => {
     if (!cur || stopped) return;
-    const want = [], add = (id, at) => { if (has(id)) want.push(layerFor(store.get(fmt + "/" + id), at)); };
+    const want = [], add = (id, frame, tol = 0) => { if (has(id)) { const L = layerFor(store.get(fmt + "/" + id), frame / fps, tol); if (L) want.push(L); } };
+    const leadOf = (id) => { const d = dataOf(id); return d && d.lead >= 0 ? Math.min(d.n - 1, d.lead + 1) : 0; };
     if (pend) want.push(pend.L);
-    else if (cur.kind === "loop") { add(cur.k < 8 ? `walk${cur.k}` : cur.k === 8 ? "change" : "round", 0); if (top && top.near) add(cur.id, 0); } // and near its end, the loop's twin
-    else if (cur.kind === "scrub") add("stop9", entry(9));
+    if (cur.kind === "loop") {
+      const k = cur.k;
+      if (k < 8) add(`walk${k}`, leadOf(`walk${k}`)); else if (k === 8) add("change", leadOf("change")); else add("round", 0);
+      if (k > 0 && k <= 8) add(`walk${k - 1}b`, leadOf(`walk${k - 1}b`));
+      if (top && top.near) add(cur.id, 0); // and near its end, the loop's twin
+    } else if (cur.kind === "scrub") add("stop9", entry(9) * fps);
+    else if (cur.kind === "intro") { if (top && top.near) add("stop0", entry(0) * fps); }
     else {
-      const k = cur.kind === "intro" ? 0 : cur.k + 1;
-      if (top && top.near) add(`stop${k}`, entry(k));
-      if (cur.kind === "walk" && queue > 0) add(k < 8 ? `walk${k}` : "change", 0);
+      const j = arrivesAt(cur); if (top && top.near && j >= 0) add(`stop${j}`, entry(j) * fps);
+      if ((cur.kind === "walk" || cur.kind === "back") && A !== null && Math.abs(V) < .3) { const o = cur.kind === "walk" ? `walk${cur.k}b` : `walk${cur.k}`, d = dataOf(o); if (d && d.AT >= 0) add(o, targetIn(d, A, o.endsWith("b")), .5); }
     }
     for (const L of layers) if (L.s && L !== top && !under.includes(L) && !want.includes(L)) free(L);
   };
-  const forward = () => { // on from the stop: its walk (or the change), once it and the stop after it are here; until then the stop's loop goes on
-    const k = cur.k, id = k < 8 ? `walk${k}` : "change";
-    if (k > 8 || !has(id) || !has(`stop${k + 1}`)) return;
-    const q = k < 8 ? Math.min(2, wantOn - 1) : 0; wantOn = 0; go(id, 0, LEAVE, q);
-  };
-  const next = () => { // what follows the intro, a walk or the change: [clip, second, crossfade, walks still asked for]
-    if (cur.kind === "intro") return ["stop0", entry(0), 0, 0];
-    if (cur.kind === "change") return ["stop9", entry(9), 0, 0];
-    const k = cur.k + 1, nx = k < 8 ? `walk${k}` : k === 8 ? "change" : "";
-    if (queue > 0 && nx && has(nx) && has(`stop${k + 1}`)) return [nx, 0, ON, k < 8 ? queue - 1 : 0]; // asked on again during the walk: on it goes
-    return [`stop${k}`, entry(k), 0, 0]; // at rest at the next stop: its loop takes over where the walk's last frames leave off
-  };
-  const end = (L) => { // a clip that leads on has shown its last frame
+  // A clip that leads on has shown its last frame: the stop it comes to. Out of a walk (and the intro, and the change) seamlessly, as its last frames are the loop's first;
+  // out of a walk back by a crossfade, as it was filmed at another time
+  const end = (L) => {
     if (L.done || L !== top) return; L.done = true; L.go = false;
-    if (RVFC && cur.kind === "walk" && L.pt > 1.5) { const shown = L.pf / L.pt; walkDrops = [L.s.id, Math.round(shown), L.s.tier, Math.round(L.v.playbackRate * 100) / 100]; if (shown < 48) { if (tierList(L.s.f).length > 1 && L.s.tier === tierList(L.s.f)[0]) weak.wide = weak.tall = true; else fastCap.wide = fastCap.tall = Math.max(1.5, fastCap[L.s.f] - .75); } } // too few frames reached the screen: the device could not keep up, so further clips come in the lower tier (or, already there, play less fast)
-    else if (L.q0 && !L.fast) { const q = L.v.getVideoPlaybackQuality(), d = q.droppedVideoFrames - L.q0[0], n = q.totalVideoFrames - L.q0[1]; walkDrops = [L.s.id, d, n]; if (n >= 30 && d > n * .05) weak.wide = weak.tall = true; } // without frame callbacks: dropped frames, of a walk that kept its own pace
-    L.q0 = null;
     if (pend) return; // something else was asked meanwhile; this clip holds its last frame until that shows
-    const [id, at, fade, q] = next();
+    const j = arrivesAt(cur); if (j < 0) return;
     if (cur.kind === "intro") view.introAt = 1;
-    if (fade === 0 && cur.kind === "walk") wantOn = queue; // walks asked for that could not go on yet: they go from the stop
-    queue = 0; go(id, at, fade, q);
+    go(`stop${j}`, entry(j), cur.kind === "back" ? ARRIVE : 0);
   };
   // A loop at its last frame: its twin, made ready at frame 0 shortly before, takes over exactly then. (An element left to loop by itself skips a frame or two at the seam)
   const wrap = (L) => {
@@ -314,82 +348,165 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     under.push(L); L.go = false; top = T2; T2.v.style.zIndex = ++Z; T2.alpha = 1; T2.v.style.opacity = 1; T2.f0 = performance.now(); T2.fl = 0; T2.go = true;
     syncPlay(); standbys();
   };
-  const stopAt = (p) => { const S = F.stops; if (p > S[8].p + NEAR) return 9; let j = 0; while (j < 8 && S[j + 1].p <= p + NEAR) j++; return j; }; // the last stop at or before p
-  const jump = (p) => { // the page was moved by something else: the film goes to the stop the page is at
-    const j = stopAt(p); queue = wantOn = 0;
-    if (j === 9) { opened = true; atEnd = false; jumpTo = null; const a = aimId(); if (a !== "stop9" && a !== "round") go("stop9", entry(9), BACK); return; }
-    if (aimId() === `stop${j}`) return;
-    jumpTo = F.stops[j].p; toward(`stop${j}`, entry(j), BACK);
+
+  // ---- Following the walker ----
+  const mvAt = (d, i) => d.rows[Math.min(d.n - 1, Math.max(0, i))][d.MV];
+  const targetIn = (d, a, back) => { // the frame filmed nearest where the clip's walker is at a (of frames where he stands, the first); past the end, the frame from which he stands there
+    const R = d.rows, T = d.AT, n = d.settle + 1; let lo = 0, hi = n - 1;
+    if (!back) { if (a <= R[0][T]) return 0; if (a >= R[hi][T]) return hi; while (lo < hi) { const m = lo + hi >> 1; if (R[m][T] >= a) hi = m; else lo = m + 1; } }
+    else { if (a >= R[0][T]) return 0; if (a <= R[hi][T]) return hi; while (lo < hi) { const m = lo + hi >> 1; if (R[m][T] <= a) hi = m; else lo = m + 1; } }
+    return lo > 0 && Math.abs(R[lo - 1][T] - a) < Math.abs(R[lo][T] - a) ? lo - 1 : lo; // lo: the first frame at or past him; the one before may be nearer
   };
-  const back = (p) => { // from the open bundle back up into the walk: to the Siddha, or to wherever further up the page went
-    const j = p >= F.stops[8].p - NEAR ? 8 : stopAt(p); atEnd = opened = false; queue = wantOn = 0; jumpTo = F.stops[j].p; go(`stop${j}`, entry(j), BACK);
+  // What should show: the stop's loop where the eye stands at a stop; the walk (or the walk back, as he goes) at his frame; at the end of a walk, its last frames as they
+  // come; past the Siddha the change: up to where he turns to light it follows the walker, then it plays as it was filmed while the visitor is held, then follows him again
+  const edge = (id) => cur && cur.id === id ? EPS * 1.5 : EPS; // a little further to leave a stop than to come to it, so that a walker at its edge does not flicker between the two
+  const planOf = () => {
+    if (A >= AK[8] || changeState > 0) {
+      const d = dataOf("change"); if (!d || d.AT < 0) return null;
+      if (changeState === 0) {
+        if (!rearm || dir < 0) return { id: "stop8", mode: "loop" };
+        if (A >= Atrig) changeState = 1;
+        else { const T = targetIn(d, A, false); return mvAt(d, T) - d.mv0 < edge("stop8") ? { id: "stop8", mode: "loop" } : { id: "change", mode: "play", T, Tp: targetIn(d, reach(TAU), false) }; }
+      }
+      if (A < Aback) { changeState = 0; return { id: "stop8", mode: "loop", fade: BACK }; } // going back, he returns out of the light
+      if (changeState === 1) { if (cur && cur.id === "change" && top && frameOf(top) >= d.free) changeState = 2; else return { id: "change", mode: "time", T: d.trig }; }
+      const T = Math.max(d.free, targetIn(d, A, false)); if (d.mvE - mvAt(d, T) < edge("stop9")) return { id: "stop9", mode: "loop", via: "change", T };
+      return { id: "change", mode: "play", T, Tp: Math.max(d.free, targetIn(d, reach(TAU), false)) };
+    }
+    let k = 0; while (k < 7 && A >= AK[k + 1]) k++;
+    const back = dir < 0, id = back ? `walk${k}b` : `walk${k}`, d = dataOf(id); if (!d || d.AT < 0) return null;
+    const T = targetIn(d, A, back), m = mvAt(d, T), from = `stop${back ? k + 1 : k}`, to = `stop${back ? k : k + 1}`;
+    if (m - d.mv0 < edge(from)) return { id: from, mode: "loop" };
+    if (d.mvE - m < edge(to)) return { id: to, mode: "loop", via: id, T };
+    return { id, mode: "play", T, Tp: targetIn(d, reach(TAU), back) };
   };
-  const begin = (p) => { // the page was opened further down: no forest walk; the film starts at the stop the page is at
-    view.introAt = 1; if (top) free(top); top = null; cur = null; for (const L of under) free(L); under = [];
-    const j = stopAt(p); if (j === 9) { opened = true; jumpTo = null; go("stop9", entry(9), BACK); } else { jumpTo = F.stops[j].p; go(`stop${j}`, entry(j), BACK); }
+  const speed = (L, r) => { r = Math.min(16, Math.max(MINR, r)); if (Math.abs(L.v.playbackRate - r) > .01 * r) L.v.playbackRate = r; if (!L.go) { L.go = true; syncPlay(); } };
+  const halt = (L) => { if (L.go) { L.go = false; syncPlay(); } };
+  const lead = (r) => Math.min(.3, (seekT + 1 / fps) * (1 + .5 * Math.max(0, 1 - cap / Math.max(cap, r)))); // how far ahead a jump aims, in seconds of the walker's going: the time a seek takes; in a flight faster than the film can play, half again, so that it is as much ahead on landing as behind before the next
+  const drive = (L, P) => { // the video keeps up with the walker: faster or slower, waiting while he stands, jumping ahead when he is further on than it can play
+    const d = L.s.d, f = frameOf(L);
+    if (L.done || L.v.seeking) return;
+    if (P.mode !== "play") { speed(L, f < P.T ? Math.min(cap, Math.max(1, (P.T - f) / (TAU * fps))) : 1); return; } // the end of a walk, and the change while it holds the visitor, play as filmed
+    const lag = P.Tp - f;
+    if (lag <= 0 || !L.go && lag < 1.5) { halt(L); return; }
+    const r = lag / (TAU * fps);
+    if (r > cap && !pend && P.Tp - f > Math.max(12, cap * fps * .1) && mvAt(d, P.T) - mvAt(d, f) > EPS) go(L.s.id, targetIn(d, reach(lead(r)), kindOf(L.s.id) === "back") / fps, JUMP, 0, true);
+    speed(L, Math.min(cap, r));
   };
+  const apply = (P) => {
+    const s = store.get(fmt + "/" + P.id); if (!s || !s.ok) return; // not here yet: what shows stays until it comes
+    if (top && top.done && pend) return; // a clip at its end, and the stop it comes to on its way
+    const mine = top && cur && top.s && top.s.f === fmt;
+    if (P.mode === "loop") {
+      const k = stopOf(P.id);
+      if (mine && cur.id === P.id || pend && pend.id === P.id) return;
+      if (P.via && mine && cur.id === P.via && !top.done) { drive(top, { mode: "end", T: P.T }); return; } // he has come to the stop: the walk's last frames lead into its loop
+      if (!P.via && mine && steered(cur.kind) && arrivesAt(cur) === k && !top.done && top.s.d.mvE - mvAt(top.s.d, frameOf(top)) < EPS) { drive(top, { mode: "end", T: frameOf(top) }); return; }
+      if (mine && cur.kind === "loop" && pend) pend = null;
+      go(P.id, entry(k), P.fade || (mine && cur.kind === "loop" ? BACK : LEAVE));
+      return;
+    }
+    if (mine && cur.id === P.id) { if (pend && pend.id !== P.id) pend = null; drive(top, P); return; }
+    const back = kindOf(P.id) === "back", d = s.d;
+    if (pend && pend.id === P.id) { if (typeof pend.at === "number" && pend.at * fps - P.T <= fps * .25 && P.T - pend.at * fps <= fps) return; pend = null; } // on its way, and near enough the walker's frame: once it shows it makes up the rest
+    if (mine && cur.id !== P.id && baseOf(cur.id) === baseOf(P.id)) { if (pend && pend.id === P.id) return; go(P.id, frameOf(top) / fps, P.id.endsWith("~") ? dry.fade : .3); return; } // the same walk, wet or dry: the same frame
+    const from = mine ? cur.kind : "", fade = !from ? SWAP : from === "loop" ? LEAVE : (from === "walk" || from === "back") && cur.k === stopOf(P.id) && cur.kind !== kindOf(P.id) ? TURN : steered(from) ? LEAVE : BACK;
+    const T = P.mode === "play" ? targetIn(d, reach(lead(0)), back) : P.T;
+    go(P.id, T / fps, fade, from === "loop" || P.mode !== "play" ? .5 : .25, P.mode === "play");
+  };
+  // The lens dries. In the 3D the drops a fall leaves on the lens dry within seconds wherever the visitor stops; a film that stops keeps them as they were filmed. So once the
+  // walker has stood a moment on a frame with water on the lens, the same frame filmed dry fades in, over the time the drops of that frame took to dry when it was filmed.
+  // If he walks on before it is half done, the wet film comes back; past half, the drying ends at once. Once dry, the walk goes on in its dry film until he leaves it:
+  // dryL is the picture the drying fades in on, so that the quick fades of a jump within the dry film, as he hurries on, are never taken for a drying half done
+  const drying = (dt) => {
+    if (!cur || !top || !top.s) return;
+    if (!steered(cur.kind)) { if (dry.id) { dry = { id: "", on: false, still: 0, fade: 1, done: false }; dryL = null; } return; } // at a stop: the next walk sets out wet again if it passes water
+    const id = baseOf(cur.id); if (dry.id !== id) { dry = { id, on: false, still: 0, fade: 1, done: false }; dryL = null; }
+    dry.still = Math.abs(V) < .01 ? dry.still + dt : 0; // the walker comes to rest only by degrees: below a hundredth of his easy pace he stands
+    if (!F.clips[id + "~"]) return;
+    const d = top.s.d, f = frameOf(top);
+    if (!dry.on) { if (dry.still > .4 && d.ws >= 0 && f >= d.ws && f <= d.we && has(id + "~")) { dry.on = true; dry.done = false; dryL = null; dry.fade = Math.min(5, Math.max(1, (d.we - f) / fps + .8)); } return; }
+    if (cur.id === id + "~") { if (!dryL) dryL = top; if (top === dryL && top.alpha >= 1) dry.done = true; } // the first picture of the dry film is the drying; once it is fully shown, the lens is dry
+    if (Math.abs(V) < .05 || dry.done) return;
+    if (pend && pend.id === id + "~" && cur.id !== id + "~") { dry.on = false; return; } // he walks on before the dry film was even shown
+    if (top === dryL && top.alpha < 1) {
+      if (top.alpha < .5) { dry.on = false; return; }
+      let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (smooth(m) < top.alpha) lo = m; else hi = m; } // the rest of the fade in a quarter of a second, from where it is
+      const t = performance.now(); top.fl = 250 / Math.max(.05, 1 - lo); top.f0 = t - lo * top.fl;
+    }
+  };
+  const steer = () => {
+    if (A === null || !AK.length) return;
+    plan = planOf();
+    if (plan && dry.on && dry.id) { if (plan.id === dry.id) plan.id += "~"; if (plan.via === dry.id) plan.via += "~"; } // the lens has dried on this walk: its dry film from here
+    if (plan) apply(plan);
+    const t = performance.now(); if (t - lastStand > 250) { lastStand = t; standbys(); } // the way back made ready at the walker's place, as he goes
+  };
+  const keepUp = () => { // too few frames reached the screen while a walk played faster than filmed: the device could not keep up, so further clips come in the lower tier, or play less fast; if it kept every frame, it may play faster
+    if (!top || top.pt < 2) return;
+    const shown = top.pf / top.pt, r = top.v.playbackRate; keptUp = [top.s.id, Math.round(shown), top.s.tier, Math.round(r * 100) / 100, cap]; top.pf = top.pt = 0;
+    if (shown < 48) { const L = tierList(top.s.f); if (L.length > 1 && top.s.tier === L[0] && !weak[top.s.f]) weak.wide = weak.tall = true; else cap = Math.max(1.5, cap - .75); }
+    else if (shown >= 56 && r >= cap - .5) cap = Math.min(CAPMAX, cap + 1);
+  };
+
   const frameAt = (d, u) => { const R = d.rows, U = d.U; if (U < 0 || !R.length || u <= R[0][U]) return 0; let lo = 0, hi = d.n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (R[m][U] <= u) lo = m; else hi = m - 1; } return lo; }; // the last frame of the round with its u at or below u
   const chase = (L) => { if (L.v.seeking) return; L.shown = Math.floor(L.v.currentTime * fps + .001); if (L.want >= 0 && L.want !== L.shown) L.v.currentTime = (L.want + .25) / fps; }; // one seek at a time, always on to the last asked
-  const swap = (f) => { // the other shape of screen: the same clip from the other film, at the moment it has reached by then
-    const P = pend, was = top, c = cur; fmt = f; F = man.formats[f];
-    if (P) { go(P.id, P.at, P.fade, P.q); return; }
+  const back = (p) => { atEnd = opened = false; changeState = 0; rearm = false; go("stop8", entry(8), BACK); }; // from the open bundle back up into the walk: the Siddha, and the walker goes on back from there
+  const begin = (p, keep = false) => { // the page was opened further down: no forest walk; the film starts where the page is. keep: the page leapt there during the forest walk (the skip link), whose picture holds until the stop's film is here
+    view.introAt = 1;
+    if (keep) { if (top) { top.go = false; syncPlay(); } }
+    else { if (top) free(top); top = null; cur = null; for (const L of under) free(L); under = []; }
+    if (p > .97) { opened = true; changeState = 3; A = effortAt(p); V = 0; go("stop9", entry(9), BACK); return; } // as the 3D: whoever opens the page further down finds the book already there, and open
+    A = effortAt(Math.min(p, holdP())); V = 0;
+    const k = Math.max(0, AK.findIndex((a, i) => i === AK.length - 1 || AK[i + 1] > A)); go(`stop${Math.min(8, k)}`, entry(Math.min(8, k)), BACK); // its stop shows first, and the walk takes over as soon as its frames are here
+  };
+  const swap = (f) => { // the other shape of screen: the walker keeps his place on the path; the same clip from the other film, at the moment it has reached by then
+    const P = pend, was = top, c = cur, q = A !== null ? shareOf(A) : null; fmt = f; F = man.formats[f]; marks(); if (q !== null) A = spent(q);
+    if (P) { go(P.id, P.at, P.fade); return; }
     if (!c || !was) return;
     if (c.kind === "scrub") { go("round", was.shown / fps, SWAP); return; }
-    go(c.id, () => { if (!was.s) return 0; const d = was.v.duration || was.s.d.n / fps; let x = was.v.currentTime + (was.v.paused ? 0 : .1); x = was.loop ? x % d : Math.min(x, d - 1 / fps); return Math.floor(x * fps) / fps; }, SWAP, queue);
+    if (steered(c.kind)) { tend(); return; } // the walker's frame in the other film, as soon as it is here (steer)
+    go(c.id, () => { if (!was.s) return 0; const d = was.v.duration || was.s.d.n / fps; let x = was.v.currentTime + (was.v.paused ? 0 : .1); x = was.loop ? x % d : Math.min(x, d - 1 / fps); return Math.floor(x * fps) / fps; }, SWAP);
   };
 
   // ---- The view, with the names main.js uses ----
   Object.assign(view, {
     render(p, t, ease, rooms, rest, intro = 1) { // only state, the frame's data and the opacity of a crossfade: no layout is read and nothing is drawn
       if (stopped || view.lost || !isReady) return;
+      const dt = Math.min(.1, Math.max(0, (t - (lastT || t)) / 1000)); lastT = t; // as the 3D: never more than a tenth of a second at once
       lastRender = performance.now(); if (idle) { idle = false; syncPlay(); grainOn(); }
       if (!started) { started = true; grainOn(); if (wantFmt && wantFmt !== fmt) swap(wantFmt); if (p > NEAR || intro >= 1) begin(p); syncPlay(); }
-      const S = F.stops, a = aimId();
+      if (cur && cur.kind === "intro" && (intro >= 1 || p > NEAR) && (!pend || pend.id === "intro")) begin(p, true); // the skip link, or a link further down, during the forest walk
+      const a = aimId();
+      if (cur && cur.kind !== "intro") stride(changeState < 2 ? Math.min(p, holdP()) : p, dt); // the walker goes where the page says; while the Siddha has not yet turned to light, no further than before him
       if (a === "stop9" || a === "round") { // the page is free: the round goes with the page below the walk, and the walk takes over again when the page goes back up into it
         if (p >= 1 - NEAR) atEnd = true;
-        if (p < 1 - NEAR && (atEnd || p < S[8].p - NEAR)) back(p);
+        if (p < 1 - NEAR && (atEnd || p < F.stops[8].p - NEAR)) back(p);
         else if (!pend && cur && rooms) {
           const u = (rooms[0] + rooms[1] + rooms[2] + rooms[3] + rooms[4]) / 5;
           if (cur.kind === "loop" && u > NEAR && has("round")) { const i = frameAt(store.get(fmt + "/round").d, u); go("round", i <= 3 ? 0 : i / fps, LEAVE); }
           else if (cur.kind === "scrub") { if (u < .001) go("stop9", entry(9), LEAVE); else { const i = frameAt(top.s.d, u); if (i !== top.want) { top.want = i; chase(top); } } }
         }
-      } else if (sent !== null && Math.abs(p - sent) > NEAR && (sent2 === null || Math.abs(p - sent2) > NEAR)) jump(p);
+      } else if (cur && cur.kind !== "intro") { if (A < Aback) rearm = true; drying(dt); steer(); }
       if (top && top.s) {
         const d = top.s.d, i = Math.min(d.n - 1, Math.max(0, frameOf(top))), r = d.rows[i];
         if (r) for (let j = 0; j < d.fields.length; j++) now[d.fields[j]] = r[j];
         now.IN = d.IN; if (!d.fired) now.fires = d.fires;
         view.clip = top.s.id; view.frame = i;
-        { const dt = Math.min(.1, Math.max(0, (t - (paceT || t)) / 1000)), walking = cur.kind === "walk" && top.go && !top.v.paused; paceT = t;
-          const want = walking ? Math.min(fastCap[top.s.f] || FAST, catchUp(ahead(i) / FILMED)) : 1; pace += (want - pace) * (1 - Math.exp(-dt * 6)); if (Math.abs(pace - want) < .01) pace = want;
-          const r = cur.kind === "walk" ? pace : 1; if (Math.abs(top.v.playbackRate - r) > .01) top.v.playbackRate = r; if (r > 1.05) top.fast = true; } // a walk asked on from a stop sets out, quickens and slows again into the next stop; one asked on again during it keeps the pace into the next walk
         if (cur.kind === "intro") view.introAt = Math.min(.999, i / Math.max(1, d.n - 1));
         if (!top.near && !top.scrub && d.n - i <= AHEAD * fps * Math.max(1, top.v.playbackRate)) { top.near = true; standbys(); }
         if (!RVFC && !top.scrub && !top.done && top.ok && (top.v.ended || top.v.currentTime >= top.v.duration - .5 / fps)) { if (top.loop) wrap(top); else end(top); } // without frame callbacks: by its clock
         if (top.alpha < 1) { top.alpha = top.fl > 0 ? smooth((t - top.f0) / top.fl) : 1; top.v.style.opacity = top.alpha; }
         else if (under.length && t - top.f0 > top.fl + 100) { for (const L of under) free(L); under = []; tend(); kick(); } // the crossfade is over: what it left is let go
+        keepUp();
       }
       if (opened) now.opened = 1;
-      const drive = jumpTo !== undefined ? jumpTo : !cur ? null : cur.kind === "intro" ? 0 : cur.kind === "loop" ? (cur.k < 9 ? S[cur.k].p : null) : cur.kind === "scrub" ? null : now.p;
-      view.drive = drive; sent2 = sent; sent = drive;
+      view.drive = null;
     },
-    intent(dir) { // the visitor wants on (+1) or back (-1). A quick burst of them (a held key repeats every 30 ms or so) counts once, and again after each second it goes on
-      dir = dir > 0 ? 1 : -1; const t = performance.now(), fresh = dir !== inDir || t - lastIn > 150 || t - tookIn > 1000; lastIn = t; inDir = dir;
-      if (!fresh) return; tookIn = t;
-      if (!isReady || view.lost || stopped || jumpTo !== undefined) return;
-      const a = aimId(), kind = kindOf(a), k = stopOf(a);
-      if (!a || kind === "intro" || kind === "scrub" || k === 9 && kind === "loop") return;
-      if (dir > 0) {
-        if (kind === "loop") { wantOn = Math.min(2, wantOn + 1); kick(); }
-        else if (kind === "walk") { if (pend) pend.q = Math.min(2, pend.q + 1); else { queue = Math.min(2, queue + 1); standbys(); } }
-      } else {
-        wantOn = queue = 0;
-        if (kind === "loop" && k > 0) toward(`stop${k - 1}`, entry(k - 1), BACK);
-        else if (kind === "walk" || kind === "change") toward(`stop${k}`, entry(k), BACK);
-      }
-    },
+    intent() {}, // round 34's steps from stop to stop: the page now scrolls as it does over the 3D
     resize(w, h, stacked) {
       sizeUp(w, h); lay(); // the grain follows the device pixels (a zoom changes them)
-      const f = stacked ? "tall" : "wide"; sent = sent2 = null; // a new size moves the page under the film (the walk's height is in screens): that is no move of the visitor's, and main.js puts the page back at drive
+      const f = stacked ? "tall" : "wide";
       if (!man) { fmt = f; return; }
       if (!usable(f)) return;
       if (!started) { wantFmt = f; return; } // still setting out: the first frame chooses
@@ -398,7 +515,7 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     point() {},
     carve: async () => {},
     enshrine: async () => {},
-    firstStop: () => F ? [F.stops[1].p, F.clips.walk0.frames / fps] : [.17, 6],
+    firstStop: () => F && AK.length ? [F.stops[1].p, Math.abs(AK[1] - (A === null ? 0 : A))] : [.17, 6], // where the scrolling must be for the first rishi, and how many seconds of easy walking that is from here (the button at the falls)
     stop() { // everything let go: the clips, their object URLs, the elements and the listeners
       if (stopped) return; stopped = true; clearInterval(watch); document.removeEventListener("visibilitychange", vis); disarm();
       for (const s of [...store.values()]) drop(s);
@@ -406,10 +523,11 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
       layers.length = 0; top = pend = cur = null; under = [];
       if (shake) shake.cancel(); shake = null; if (grainUrl) URL.revokeObjectURL(grainUrl); grainUrl = ""; if (calm.removeEventListener) calm.removeEventListener("change", lay); el.classList.remove("grainy"); reel.remove(); grain.remove();
     },
-    debug: () => ({ fmt, tier: chosen.tier, why: chosen.why, slow, guess, rate, rates, need: Math.round(need), px, walkDrops, pace: Math.round(pace * 100) / 100, fastCap: { ...fastCap },
+    debug: () => ({ fmt, tier: chosen.tier, why: chosen.why, slow, guess, rate, rates, need: Math.round(need), px, keptUp, cap, seekT: Math.round(seekT * 1000), dry: { ...dry, still: Math.round(dry.still * 100) / 100 },
+      walker: { A: A === null ? null : Math.round(A * 1e4) / 1e4, V: Math.round(V * 1e3) / 1e3, dir, changeState, rearm, plan: plan ? { id: plan.id, mode: plan.mode, T: plan.T, Tp: plan.Tp } : null },
       tiers: Object.fromEntries([...store.values()].map((s) => [s.key, s.tier])), grain: { on: el.classList.contains("grainy"), moving: shake ? shake.playState : "none", dpr: grainDpr, tile: !!grainUrl },
-      cur: cur && cur.id, pend: pend && pend.id, queue, wantOn, jumpTo, opened, blocked, idle, hidden, started, drive: view.drive, frame: view.frame,
-      layers: layers.map((L) => ({ id: L.s ? L.s.id : null, f: L.s ? L.s.f : null, tier: L.s ? L.s.tier : null, role: L === top ? "top" : under.includes(L) ? "under" : L.s ? "ready" : "free", alpha: L.alpha, z: +L.v.style.zIndex || 0, paused: L.v.paused, ok: L.ok, time: L.v.currentTime, dropped: L.s && L.v.getVideoPlaybackQuality ? L.v.getVideoPlaybackQuality().droppedVideoFrames : 0 })),
+      cur: cur && cur.id, pend: pend && pend.id, opened, blocked, idle, hidden, started, frame: view.frame, rateNow: top ? top.v.playbackRate : 0, playing: top ? !top.v.paused : false,
+      layers: layers.map((L) => ({ id: L.s ? L.s.id : null, f: L.s ? L.s.f : null, tier: L.s ? L.s.tier : null, role: L === top ? "top" : under.includes(L) ? "under" : L.s ? "ready" : "free", alpha: L.alpha, z: +L.v.style.zIndex || 0, paused: L.v.paused, ok: L.ok, time: L.v.currentTime, at: L.at, dropped: L.s && L.v.getVideoPlaybackQuality ? L.v.getVideoPlaybackQuality().droppedVideoFrames : 0 })),
       urls: [...store.values()].filter((s) => s.url).length, fetching: busy, videos: layers.length, inPage: el.querySelectorAll("video").length, kept: [...store.keys()],
       quality: layers.reduce((q, L) => { const g = L.s && L.v.getVideoPlaybackQuality && L.v.getVideoPlaybackQuality(); if (g) { q.dropped += g.droppedVideoFrames; q.total += g.totalVideoFrames; } return q; }, { dropped: seen.dropped, total: seen.total }) }),
   });
@@ -435,9 +553,10 @@ window.makeFilm = async (el, { base = "film/", manifest = "manifest.json", built
     if (!document.createElement("video").canPlayType('video/mp4; codecs="avc1.640028"')) throw new Error("this browser cannot play the film");
     const r = await fetch(base + manifest, { cache: "no-cache" }); if (!r.ok) throw new Error(`${manifest}: ${r.status}`);
     man = await r.json(); fps = man.fps || 30;
+    for (const f of Object.values(man.formats || {})) for (const [id, c] of Object.entries(f.clips || {})) if (c.dry && c.dry.hd) f.clips[id + "~"] = { ...c, files: c.dry, file: c.dry.hd.file, bytes: c.dry.hd.bytes }; // each walk filmed dry is a clip of its own, with the walk's frame data
     if (!usable(fmt)) fmt = fmt === "tall" ? "wide" : "tall";
     if (!usable(fmt)) throw new Error("the film is incomplete");
-    F = man.formats[fmt];
+    F = man.formats[fmt]; marks();
     sizeUp(el.clientWidth || innerWidth, el.clientHeight || innerHeight); await choose(); tile();
     let first = [load(fmt, "intro")], last = 0, shown = 0; const t0 = performance.now();
     const count = () => { const t = performance.now(); if (t - last < 100) return; last = t; shown = Math.max(shown, Math.min(.99, first.reduce((n, s) => n + s.got, 0) / Math.max(1, first.reduce((n, s) => n + (s.size || 2e6), 0)))); built(shown); };
