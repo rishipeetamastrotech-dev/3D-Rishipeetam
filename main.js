@@ -43,13 +43,13 @@
   let noFilm = /[?&]film=0\b/.test(location.search) || location.protocol === "file:" || !document.createElement("video").canPlayType('video/mp4; codecs="avc1.640028"');
   let intro = 1, lastT = 0, warm = 0, born = 0, holdTill = 0, firsts = []; // the walk through the forest: 0 to 1, played by itself when the cave first appears; firsts: how long its first frames took
   const INTRO = matchMedia("(max-width:760px)").matches ? 10.5 : 12, smooth = (v) => (v = Math.min(1, Math.max(0, v)), v * v * (3 - 2 * v));
-  let cave = null, shade = null, leaves = null, sound = null, soundOn = false, queued = false, moved = 0, skip = false, unveiled = false, openedAt = 0;
+  let cave = null, shade = null, leaves = null, sound = null, soundOn = false, queued = false, moved = 0, skip = false, unveiled = false, openNow = false, openedAt = 0;
   // The services may show once the palm-leaf bundle has fully opened, or at once where there is no walk: the page gets the class "opened" and the event "rishipeetam:open"
   // A page of the site opened over the walk (services.js sends "rishipeetam:pause" when one opens and "rishipeetam:resume" when it closes): meanwhile the cave draws nothing and the page holds no scrolling
   let paused = false;
   document.addEventListener("rishipeetam:pause", () => { paused = true; });
   document.addEventListener("rishipeetam:resume", () => { if (!paused) return; paused = false; lastT = 0; ask(); });
-  const reveal = () => { if (unveiled) return; unveiled = true; openedAt = performance.now(); root.classList.add("opened"); document.dispatchEvent(new CustomEvent("rishipeetam:open")); };
+  const reveal = () => { if (unveiled) return; unveiled = true; root.classList.add("opened"); document.dispatchEvent(new CustomEvent("rishipeetam:open")); };
 
   // Where there can be no walk, the cave's photograph fills one screen and the page goes straight on to the questions
   const setPath = (on) => {
@@ -82,7 +82,9 @@
     hero.style.transform = fade < 1 ? `translateY(${-(1 - fade) * 40}px)` : "";
     hero.style.visibility = fade === 0 ? "hidden" : "";
     down.classList.toggle("away", intro < 1 || p > .0038);
-    if (!unveiled && cave.now && cave.now.opened >= .999) reveal();
+    const open = !!(cave.now && cave.now.opened >= .999); if (open !== openNow) { openNow = open; if (open) openedAt = t; }
+    if (open && !unveiled) reveal();
+    root.classList.toggle("walk-held", !free && !open); // round 37: whatever comes after the walk stays unseen until the bundle is open, on every pass (style.css)
     if (leaves && leaves.lost) endLeaves(); else if (leaves) leaves.draw(t);
     ask();
     const rest = (cave.phone || cave.q > 0) && p === 1 && t - moved > 500; // a phone (or a lighter device) being read, not scrolled, draws the cave half as often and stays cool
@@ -111,18 +113,19 @@
   // services come up, and a button under them says that the way goes on down. A link into the page (the skip link, a page of services) is never held ----
   // and a scroll still going on when the bundle opens (a trackpad's glide, a fling) is held a moment longer, half a second (GRACE), then the page goes on down.
   // Round 37: that moment used to last until the hand paused for 0.65 s, and each new scroll began it again, so a visitor who kept scrolling stayed over the bundle
-  // for as long as he scrolled (the owner: "literally taking 1 min of scrolling from the end of this animation to display of services"). Now nothing he does lengthens it
-  let input = 0, free = false;
+  // for as long as he scrolled (the owner: "literally taking 1 min of scrolling from the end of this animation to display of services"). Now nothing he does lengthens it.
+  // Round 37 too: it holds whenever the bundle is not open now (openNow), not only before it first opens: going back to the rishis and coming down fast showed the services
+  // over the cave (the owner: "they appear prematurely"). And a page carried past the walk's end by any means, the scrollbar's thumb included, is brought back to it
+  let free = false;
   const GRACE = 500;
   const end = () => walk.offsetTop + walk.offsetHeight - innerHeight; // where the walk ends: the bundle before the eye
-  const gated = () => !!cave && !paused && !free && root.classList.contains("path") && (!unveiled || performance.now() - openedAt < GRACE);
-  for (const e of ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"]) addEventListener(e, () => { input = performance.now(); }, { passive: true, capture: true });
+  const gated = () => !!cave && !paused && !free && root.classList.contains("path") && (!openNow || performance.now() - openedAt < GRACE);
   addEventListener("wheel", (e) => { if (gated() && e.deltaY > 0 && scrollY >= end() - 1 && e.cancelable) e.preventDefault(); }, { passive: false });
   let touchY = 0;
   addEventListener("touchstart", (e) => { touchY = e.touches[0] ? e.touches[0].clientY : 0; }, { passive: true });
   addEventListener("touchmove", (e) => { const y = e.touches[0] ? e.touches[0].clientY : touchY, up = y < touchY; touchY = y; if (gated() && up && scrollY >= end() - 1 && e.cancelable) e.preventDefault(); }, { passive: false });
   addEventListener("keydown", (e) => { if (gated() && [" ", "PageDown", "ArrowDown", "End"].includes(e.key) && scrollY >= end() - 1 && !(e.target.closest && e.target.closest("a,button,input,textarea,select"))) e.preventDefault(); });
-  addEventListener("scroll", () => { if (gated() && scrollY > end() + 1 && performance.now() - input < 1800) { scrollTo({ top: end(), behavior: "instant" }); } }, { passive: true }); // a fling or a key that went on past it
+  addEventListener("scroll", () => { if (gated() && scrollY > end() + 1) scrollTo({ top: end(), behavior: "instant" }); }, { passive: true }); // a fling, a key or the scrollbar that went on past it
   still.addEventListener("change", () => { if (still.matches) { endCave(); setPath(false); } else beginCave(); });
 
   // Round 36: over the film the page scrolls as it does over the 3D (round 34 turned each scroll into a step to the next stop). The film moves its walker exactly as the 3D does
@@ -242,7 +245,8 @@
       if (still.matches || view.lost) { endLeaves(); view.stop(); loading = false; if (!still.matches) { setPath(false); cue(); reveal(); } return tell("none"); }
       shade = document.createElement("div"); shade.className = "shade"; hero.before(shade);
       document.body.prepend(c); // the cave stays behind the whole page, from the mouth to the last line
-      cave = view; resize(); root.classList.add("deep"); if (view.forest && scrollY < innerHeight * .25) { intro = 0; lastT = warm = born = 0; firsts = []; if (!paused) scrollTo({ top: 0, behavior: "instant" }); } // under a page of the site that is open, the walk is not moved
+      cave = view; resize(); root.classList.add("deep"); if (scrollY > end() + 1) free = true; // opened further down (a link, a reload): never held, as with the skip link
+      if (view.forest && scrollY < innerHeight * .25) { intro = 0; lastT = warm = born = 0; firsts = []; if (!paused) scrollTo({ top: 0, behavior: "instant" }); } // under a page of the site that is open, the walk is not moved
       soundBtn.hidden = !(window.AudioContext || window.webkitAudioContext); ask();
       await (early || leafing());
     } catch (e) {
